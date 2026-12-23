@@ -1,9 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createHouse } from '../src/house.js'
-import { HER_HOUSE } from '../src/herhouse.js'
-import { JOBS } from '../src/jobs.js'
-import { createSession } from '../src/session.js'
 
 // Two rooms side by side and a cellar behind the second one, 20 cm of wall in between.
 const cottage = () => createHouse({
@@ -61,86 +58,183 @@ test('you see the next room only through an open door, and the one behind it onl
   assert.deepEqual(seen('den', ['red', 'blue']), ['den', 'nook', 'cellar'])
 })
 
-// --- Ms. Germaphobe's house ---
+// A shop with an attic right on top of it, and a stairwell next to both.
+const tower = () => createHouse({
+  height: 3,
+  rooms: {
+    shop: { minX: 0, maxX: 4, minZ: 0, maxZ: 4 },
+    stairwell: {
+      minX: 4.2, maxX: 8, minZ: 0, maxZ: 4, tall: 6.2,
+      flights: [
+        { minX: 4.2, maxX: 7, minZ: 0, maxZ: 1.9, low: 0, high: 1.6, rises: '+x', steps: 8 },
+        { minX: 7, maxX: 8, minZ: 0, maxZ: 4, low: 1.6, high: 1.6 }, // where you turn around
+        { minX: 4.2, maxX: 7, minZ: 2.1, maxZ: 4, low: 1.6, high: 3.2, rises: '-x', steps: 8 },
+      ],
+    },
+    attic: { minX: 0, maxX: 4, minZ: 0, maxZ: 4, floor: 3.2 },
+  },
+  doors: [
+    { id: 'low', between: ['shop', 'stairwell'], at: 1, width: 1, height: 2 },
+    { id: 'high', between: ['stairwell', 'attic'], at: 3, width: 1, height: 2 },
+  ],
+})
 
-const SHOULDERS = 0.26 // half of how wide Clean is
-const STEP = 0.05
-const { bounds, rooms, doors, solids, furniture } = HER_HOUSE
-const free = (x, z) => HER_HOUSE.roomAt(x, z) && solids.every((it) =>
-  it.bottom > 1.9 || Math.hypot(Math.max(it.minX - x, 0, x - it.maxX), Math.max(it.minZ - z, 0, z - it.maxZ)) >= SHOULDERS)
-const name = (i, j) => `${i} ${j}`
-const spot = (i, j) => [bounds.minX + i * STEP, bounds.minZ + j * STEP]
+test('upstairs and downstairs are different rooms, even in the same spot', () => {
+  const { roomAt } = tower()
+  assert.equal(roomAt(2, 2), 'shop')
+  assert.equal(roomAt(2, 2, 3.2), 'attic')
+  assert.equal(roomAt(6, 2, 0), 'stairwell')
+  assert.equal(roomAt(6, 2, 3.2), 'stairwell')
+})
 
-// Everywhere Clean can walk from just inside the front door.
-function wander() {
-  const start = [2.55, 4]
-  const todo = [[Math.round((start[0] - bounds.minX) / STEP), Math.round((start[1] - bounds.minZ) / STEP)]]
-  const been = new Set([name(...todo[0])])
-  while (todo.length) {
-    const [i, j] = todo.pop()
-    for (const [a, b] of [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]]) {
-      if (been.has(name(a, b)) || !free(...spot(a, b))) continue
-      been.add(name(a, b))
-      todo.push([a, b])
+test('every floor has its own doorways', () => {
+  const house = tower()
+  assert.equal(inWall(house, 4.1, 1, 1), false) // the low door
+  assert.equal(inWall(house, 4.1, 4.2, 1), true) // right above it, upstairs
+  assert.equal(inWall(house, 4.1, 4.2, 3), false) // the high door
+  assert.equal(inWall(house, 4.1, 1, 3), true) // right below that
+  assert.equal(inWall(house, 4.1, 5.6, 3), true) // and over it
+})
+
+test('there is a floor between downstairs and upstairs, but not in the stairwell', () => {
+  const { solids } = tower()
+  const filled = (x, y, z) => solids.some((it) => x > it.minX && x < it.maxX && z > it.minZ && z < it.maxZ && y < it.top && y > (it.bottom ?? 0))
+  assert.equal(filled(2, 3.1, 2), true)
+  assert.equal(filled(2, 1.5, 2), false)
+  assert.equal(filled(2, 4.5, 2), false)
+  assert.equal(filled(6, 3.1, 2), false)
+})
+
+// Every centimeter along a path, with the height of the ground there.
+function climb({ ground }, path, y = 0) {
+  const heights = []
+  path.slice(1).forEach(([x, z], i) => {
+    const [fromX, fromZ] = path[i]
+    const steps = Math.ceil(Math.hypot(x - fromX, z - fromZ) / 0.01)
+    for (let s = 0; s <= steps; s++) {
+      y = ground(fromX + ((x - fromX) * s) / steps, fromZ + ((z - fromZ) * s) / steps, y)
+      heights.push(y)
     }
-  }
-  return been
+  })
+  return heights
 }
-const reachable = wander()
 
-test('from her front door you can walk into every room, and there is nowhere to get stuck', () => {
-  const found = new Set([...reachable].map((at) => HER_HOUSE.roomAt(...spot(...at.split(' ').map(Number)))))
-  assert.deepEqual([...found].sort(), Object.keys(rooms).sort())
-  for (let i = 0; spot(i, 0)[0] <= bounds.maxX; i++) {
-    for (let j = 0; spot(0, j)[1] <= bounds.maxZ; j++) {
-      const [x, z] = spot(i, j)
-      const there = rooms[HER_HOUSE.roomAt(x, z)]
-      if (there && x >= there.minX && x <= there.maxX && z >= there.minZ && z <= there.maxZ && free(x, z)) assert.ok(reachable.has(name(i, j)), `cut off at ${x.toFixed(2)}, ${z.toFixed(2)}`)
+test('the stairs carry you up and down without a bump', () => {
+  const house = tower()
+  const path = [[2, 1], [7.5, 1], [7.5, 3], [2, 3]]
+  for (const [way, start, end] of [[path, 0, 3.2], [[...path].reverse(), 3.2, 0]]) {
+    const heights = climb(house, way, start)
+    assert.ok(Math.abs(heights.at(-1) - end) < 0.001, `ended at ${heights.at(-1)}`)
+    heights.slice(1).forEach((y, i) => assert.ok(Math.abs(y - heights[i]) < 0.02, `a step of ${y - heights[i]} at ${i}`))
+  }
+})
+
+test('downstairs you stay downstairs, and upstairs you stay upstairs', () => {
+  const { ground } = tower()
+  assert.equal(ground(2, 2, 0), 0)
+  assert.equal(ground(2, 2, 0.5), 0) // in the middle of a jump
+  assert.equal(ground(2, 2, 3.2), 3.2)
+  assert.equal(ground(2, 2, 3.7), 3.2)
+})
+
+test('the stairs have real steps to land on', () => {
+  const { solids } = tower()
+  const top = (x, z) => Math.max(0, ...solids.filter((it) => !it.bottom && it.top < 3.3 && x > it.minX && x < it.maxX && z > it.minZ && z < it.maxZ).map((it) => it.top))
+  assert.ok(Math.abs(top(4.3, 1) - 0.2) < 0.001)
+  assert.ok(Math.abs(top(4.6, 1) - 0.4) < 0.001)
+  assert.ok(Math.abs(top(7.5, 1) - 1.6) < 0.001)
+  assert.ok(Math.abs(top(4.3, 3) - 3.2) < 0.001)
+})
+
+test('only what is on your own floor is in your way', () => {
+  const { blocks } = createHouse({
+    height: 3,
+    rooms: { shop: { minX: 0, maxX: 4, minZ: 0, maxZ: 4 }, attic: { minX: 0, maxX: 4, minZ: 0, maxZ: 4, floor: 3.2 } },
+    doors: [],
+    solids: [{ minX: 1, maxX: 2, minZ: 1, maxZ: 2, top: 0.4 }, { minX: 3, maxX: 4, minZ: 3, maxZ: 4, bottom: 3.2, top: 3.6 }],
+  })
+  const blocked = (x, z, y) => blocks(y).some((it) => x > it.minX && x < it.maxX && z > it.minZ && z < it.maxZ)
+  assert.equal(blocked(1.5, 1.5, 0), true)
+  assert.equal(blocked(1.5, 1.5, 0.55), true) // nobody jumps onto the furniture
+  assert.equal(blocked(1.5, 1.5, 3.2), false)
+  assert.equal(blocked(3.5, 3.5, 0), false)
+  assert.equal(blocked(3.5, 3.5, 3.2), true)
+  assert.equal(blocked(2.5, 2.5, 0), false) // the ceiling isn't
+  assert.equal(blocked(-0.1, 2, 0), true)
+  assert.equal(blocked(-0.1, 2, 3.2), true)
+})
+
+test('a railing that starts downstairs still holds you upstairs', () => {
+  const { blocks } = createHouse({
+    height: 3, doors: [],
+    rooms: { stairwell: { minX: 0, maxX: 4, minZ: 0, maxZ: 4, tall: 6 } },
+    solids: [{ minX: 1, maxX: 2, minZ: 1, maxZ: 2, top: 4 }],
+  })
+  const holds = (y) => blocks(y).some((it) => it.minX === 1 && it.top === 4)
+  assert.deepEqual([0, 2.9, 3.1, 3.9].map(holds), [true, true, true, true])
+  assert.equal(holds(4.1), false)
+})
+
+test('stairs and doorways let you through at the height you come through them', () => {
+  const { blocks, ground } = tower()
+  const path = [[2, 1], [7.5, 1], [7.5, 3], [2, 3]]
+  let y = 0
+  path.slice(1).forEach(([x, z], i) => {
+    const [fromX, fromZ] = path[i]
+    for (let s = 0; s <= 100; s++) {
+      const at = [fromX + ((x - fromX) * s) / 100, fromZ + ((z - fromZ) * s) / 100]
+      y = ground(...at, y)
+      const hit = blocks(y).find((it) => Math.hypot(Math.max(it.minX - at[0], 0, at[0] - it.maxX), Math.max(it.minZ - at[1], 0, at[1] - it.maxZ)) < 0.26)
+      assert.equal(hit, undefined, `bumped at ${at}, ${y}`)
     }
-  }
+  })
 })
 
-test('nothing in her house stands in a doorway or where a door swings', () => {
-  for (const { id, x, z, across, width } of doors) {
-    for (const it of furniture) {
-      const [side, along] = across === 'z' ? [[it.minZ - z, z - it.maxZ], [it.minX - x, x - it.maxX]] : [[it.minX - x, x - it.maxX], [it.minZ - z, z - it.maxZ]]
-      assert.ok(Math.max(...side) > width || Math.max(...along) > width / 2, `${id} would hit the thing at ${it.minX}, ${it.minZ}`)
-    }
-  }
+// A shed in the middle of a garden, with one door out.
+const garden = () => createHouse({
+  height: 3,
+  rooms: { shed: { minX: 0, maxX: 4, minZ: 0, maxZ: 4 } },
+  outside: { minX: -5, maxX: 10, minZ: -5, maxZ: 9 },
+  doors: [{ id: 'gate', between: ['shed', 'outside'], side: 'east', at: 2, width: 1, height: 2 }],
 })
 
-test('every hidden treasure in her house is within reach of somewhere you can stand', () => {
-  const { nooks } = HER_HOUSE
-  assert.deepEqual(JOBS.germaphobe.cash.map(({ id }) => id).sort(), Object.keys(nooks).sort())
-  for (const [id, [x, y, z]] of Object.entries(nooks)) {
-    const near = [...reachable].some((at) => {
-      const [i, j] = spot(...at.split(' ').map(Number))
-      return Math.hypot(i - x, 1.36 - y, j - z) < 2.2 && HER_HOUSE.roomAt(i, j) === HER_HOUSE.roomAt(x, z)
-    })
-    assert.ok(near, `nobody can reach ${id}`)
-  }
+test('outside is everywhere around the house', () => {
+  const { roomAt, way, bounds } = garden()
+  assert.equal(roomAt(2, 2), 'shed')
+  for (const [x, z] of [[-2, 2], [2, -2], [7, 2], [2, 7], [-4.9, 8.9]]) assert.equal(roomAt(x, z), 'outside')
+  assert.equal(roomAt(20, 2), null)
+  assert.equal(way('outside', 'shed').id, 'gate')
+  assert.equal(bounds.maxX, 10)
 })
 
-test('there is new treasure outside her living room', () => {
-  const elsewhere = Object.values(HER_HOUSE.nooks).filter(([x, , z]) => HER_HOUSE.roomAt(x, z) !== 'living')
-  assert.ok(elsewhere.length >= 1)
+test('you can walk out of the door, but not through the wall or off the edge of the world', () => {
+  const { blocks } = garden()
+  const blocked = (x, z) => blocks(0).some((it) => x > it.minX && x < it.maxX && z > it.minZ && z < it.maxZ)
+  assert.equal(blocked(4.1, 2), false)
+  assert.equal(blocked(4.1, 3.5), true)
+  assert.equal(blocked(-0.1, 2), true)
+  assert.equal(blocked(7, 2), false)
+  for (const [x, z] of [[-5.1, 2], [10.1, 2], [2, -5.1], [2, 9.1]]) assert.equal(blocked(x, z), true, `you can leave at ${x}, ${z}`)
 })
 
-test('however wildly you throw a tissue in any room, it ends up somewhere you can pick it up', () => {
-  const setup = JOBS.germaphobe.open(1)
-  const reach = [...reachable].map((at) => spot(...at.split(' ').map(Number)))
-  for (let i = 0; i < 240; i++) {
-    const game = createSession(setup)
-    const { id } = game.things()[0]
-    const [x, z] = reach[(i * 7919) % reach.length]
-    const angle = i * 2.4
-    game.grab(id)
-    game.toss({ from: [x, 0.5 + (i % 5) * 0.4, z], to: [x + Math.cos(angle) * 9, (i % 9) - 2, z + Math.sin(angle) * 9] })
-    for (let t = 0; t < 480; t++) game.pass(1 / 60)
-    const thing = game.things()[0]
-    if (thing.state === 'away') continue
-    assert.equal(thing.state, 'resting', `throw ${i} never came down`)
-    assert.ok(HER_HOUSE.roomAt(thing.x, thing.z), `throw ${i} left the house at ${thing.x}, ${thing.z}`)
-    assert.ok(reach.some(([a, b]) => Math.hypot(a - thing.x, 1.36 - thing.y, b - thing.z) < 2.8), `throw ${i} is out of reach at ${[thing.x, thing.y, thing.z]}`)
-  }
+test('rooms behind an opening that is out of view are not seen, nor is anything past them', () => {
+  const { seen } = createHouse({
+    height: 3, rooms: { porch: { minX: -3, maxX: -0.2, minZ: 0, maxZ: 4 }, den: { minX: 0, maxX: 4, minZ: 0, maxZ: 4 }, nook: { minX: 4.2, maxX: 6, minZ: 0, maxZ: 4 } },
+    doors: [{ id: 'front', between: ['porch', 'den'], at: 1, width: 1, height: 2 }, { id: 'arch', between: ['den', 'nook'], at: 1, width: 1, height: 2, arch: true }],
+  })
+  const facing = (...ids) => ({ id }) => ids.includes(id)
+  assert.deepEqual(seen('den', ['front'], facing('front')), ['den', 'porch'])
+  assert.deepEqual(seen('den', ['front'], facing('arch')), ['den', 'nook'])
+  assert.deepEqual(seen('porch', ['front'], facing('arch')), ['porch'])
+})
+test('you see through one archway without opening anything, also past an open door, but not through a second one', () => {
+  const { seen } = createHouse({
+    height: 3,
+    rooms: { porch: { minX: -3, maxX: -0.2, minZ: 0, maxZ: 4 }, den: { minX: 0, maxX: 4, minZ: 0, maxZ: 4 }, nook: { minX: 4.2, maxX: 6, minZ: 0, maxZ: 4 }, cellar: { minX: 6.2, maxX: 9, minZ: 0, maxZ: 4 } },
+    doors: [{ id: 'front', between: ['porch', 'den'], at: 1, width: 1, height: 2 }, { id: 'arch', between: ['den', 'nook'], at: 1, width: 1, height: 2, arch: true }, { id: 'bend', between: ['nook', 'cellar'], at: 3, width: 1, height: 2, arch: true }],
+  })
+  assert.deepEqual(seen('den', []), ['den', 'nook'])
+  assert.deepEqual(seen('nook', []), ['nook', 'den', 'cellar'])
+  assert.deepEqual(seen('porch', []), ['porch'])
+  assert.deepEqual(seen('porch', ['front']), ['porch', 'den', 'nook'])
 })

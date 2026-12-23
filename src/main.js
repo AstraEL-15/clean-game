@@ -8,7 +8,7 @@ import { JOBS } from './jobs.js'
 import { createBackRoom } from './backroom.js'
 import { createGermaphobePlace } from './germaphobe.js'
 import { createCash } from './cash.js'
-import { createClean } from './clean.js'
+import { LENS, createClean } from './clean.js'
 import { createParticles } from './particles.js'
 import { createSound } from './sound.js'
 import { createScreen } from './screen.js'
@@ -70,7 +70,7 @@ renderer.toneMapping = THREE.NeutralToneMapping
 renderer.toneMappingExposure = 1.02
 document.body.prepend(renderer.domElement)
 
-const camera = new THREE.PerspectiveCamera(72, 1, 0.04, 30)
+const camera = new THREE.PerspectiveCamera(LENS, 1, 0.04, 110)
 const crew = new THREE.Group() // whatever comes along from place to place: Clean, bubbles, the pointing arrow
 const clean = createClean(crew, camera)
 const particles = createParticles(crew)
@@ -179,7 +179,7 @@ function enter(name, { through = false, pockets } = {}) {
   home = built[name] ??= PLACES[name](game)
   layout = layOut(home.plan)
   home.scene.add(crew)
-  clean.enter({ bounds: home.plan.bounds, colliders: home.colliders, at: through ? home.arrive : home.start })
+  clean.enter({ bounds: home.plan.bounds, colliders: home.colliders, blocks: home.blocks, ground: home.plan.ground, at: through ? home.arrive : home.start })
   begin({ mess: messOf(records[name]), saved: records[name].room, pockets })
   warmUp()
 }
@@ -499,13 +499,13 @@ function cleanTool({ thing }) {
 
 const cube = ({ minX, maxX, minZ, maxZ, top, bottom = 0 }) => new THREE.Box3(new THREE.Vector3(minX, bottom, minZ), new THREE.Vector3(maxX, top, maxZ))
 // Where thrown things can come down in this place.
-function layOut({ basket, bed, bounds, solids, walls = [] }) {
+function layOut({ basket, bed, bounds, solids, partitions = [] }) {
   const { x, z, radius, rim } = basket
   return {
     targets: { basket: cube({ minX: x - radius, maxX: x + radius, minZ: z - radius, maxZ: z + radius, top: rim }), ...(bed && { bed: cube(bed) }) },
     walls: cube({ ...bounds, top: bounds.height }),
     furniture: solids.map(cube),
-    partitions: walls.map(cube),
+    partitions: partitions.map(cube),
   }
 }
 let layout
@@ -561,8 +561,10 @@ const plainly = (id) => id.replace(/ \d+$/, '') // nobody grabs "the tissue 3"
 // The walls around him right now. In a house, that's the room he's in.
 const roomBounds = () => {
   const { bounds, height, rooms, roomAt } = home.plan
-  const room = rooms?.[roomAt(clean.body.x, clean.body.z)]
-  return room ? { ...room, height } : bounds
+  const room = rooms?.[roomAt(clean.body.x, clean.body.z, clean.body.y)]
+  if (!room) return bounds
+  const { floor = 0, tall = height } = room
+  return { ...room, floor, height: floor + tall }
 }
 
 function useHand() {
@@ -572,7 +574,7 @@ function toss(id, { at: where, on }) {
   const bounds = roomBounds()
   const from = clean.freeHandAt
   const inside = (value, low, high) => Math.min(high - 0.12, Math.max(low + 0.12, value))
-  session.toss({ from: [inside(from.x, bounds.minX, bounds.maxX), Math.max(0.12, from.y), inside(from.z, bounds.minZ, bounds.maxZ)], to: where.toArray() })
+  session.toss({ from: [inside(from.x, bounds.minX, bounds.maxX), Math.max((bounds.floor ?? 0) + 0.12, from.y), inside(from.z, bounds.minZ, bounds.maxZ)], to: where.toArray() })
   thrown = { id, told: false }
   throws++
   home.tossed?.(on)
@@ -767,7 +769,7 @@ function pokeTarget(ray) {
     if (thing.gone) continue
     const center = thing.center
     const along = center.clone().sub(ray.origin).dot(ray.direction)
-    if (along < 0 || along > far || ray.distanceToPoint(center) > thing.radius) continue
+    if (along < 0 || along > far || ray.distanceToPoint(center) > thing.radius || home.sees?.(thing) === false) continue
     if (!best || along < best.along) best = { thing, along, center }
   }
   return best
@@ -787,11 +789,11 @@ function bother({ thing, along }, ray) {
 
 // Where the end of a long tool goes when it isn't cleaning.
 function restingReach(ray, hit, fits) {
-  const { colliders } = home
+  const inTheWay = home.blocks?.(clean.body.y) ?? home.colliders
   const bounds = tool === 'vacuum' ? home.plan.bounds : roomBounds() // the vacuum rolls through doorways, and bumps into walls by itself
   const inRoom = (at) => at.set(
     Math.min(bounds.maxX - 0.1, Math.max(bounds.minX + 0.1, at.x)),
-    Math.min(bounds.height - 0.06, Math.max(0.01, at.y)),
+    Math.min(bounds.height - 0.06, Math.max((bounds.floor ?? 0) + 0.01, at.y)),
     Math.min(bounds.maxZ - 0.1, Math.max(bounds.minZ + 0.1, at.z)),
   )
   if (fits) return { at: home.places[hit.id].toWorld(hit.spot, tool === 'duster' ? 0.24 : 0), grounded: true }
@@ -805,14 +807,15 @@ function restingReach(ray, hit, fits) {
     return { at: inRoom(at), grounded: false }
   }
   // The vacuum rolls along the floor and stops at furniture.
-  const down = ray.direction.y < -0.02 ? (0.02 - ray.origin.y) / ray.direction.y : 9
+  const down = ray.direction.y < -0.02 ? (clean.body.y + 0.02 - ray.origin.y) / ray.direction.y : 9
   const far = Math.min(1.9, Math.max(0.75, down < 9 ? down * Math.hypot(ray.direction.x, ray.direction.z) : 1.4))
-  const at = clean.body.clone().setY(0.01)
+  const at = clean.body.clone()
   for (let step = 0; step < 24; step++) {
     const next = at.clone().addScaledVector(ahead, far / 24)
-    if (colliders.some((c) => next.x > c.minX - 0.1 && next.x < c.maxX + 0.1 && next.z > c.minZ - 0.1 && next.z < c.maxZ + 0.1)) break
+    if (inTheWay.some((c) => next.x > c.minX - 0.1 && next.x < c.maxX + 0.1 && next.z > c.minZ - 0.1 && next.z < c.maxZ + 0.1)) break
     at.copy(next)
   }
+  at.y = (home.plan.ground?.(at.x, at.z, clean.body.y) ?? 0) + 0.01 // it rolls up and down stairs, too
   return { at: inRoom(at), grounded: true }
 }
 
@@ -841,6 +844,7 @@ function tick(dt) {
   const walk = {
     x: free() ? down('KeyD', 'ArrowRight') - down('KeyA', 'ArrowLeft') : 0,
     z: free() ? down('KeyS', 'ArrowDown') - down('KeyW', 'ArrowUp') : 0,
+    run: !scrub.on && down('ShiftLeft', 'ShiftRight') > 0,
   }
   if (trip) travel(dt)
   if (free() && !locked) {
@@ -971,6 +975,11 @@ function tick(dt) {
       if (!home.tired()) screen.hint('Clean is pooped. Stop for a breather and he perks right up', 9)
       continue
     }
+    if (event.type === 'splash') {
+      const { x, y, z } = session.things().find(({ id }) => id === event.thing)
+      sound.sploort()
+      particles.bubbles(spot.set(x, y, z), 14, 0.7)
+    }
     if (event.type === 'landed') {
       home.landed(event)
       continue
@@ -1084,7 +1093,7 @@ function tick(dt) {
   camera.getWorldDirection(world.gaze)
   world.lookAt.copy(wipe ? wipe.at : running ? clean.tip : camera.position)
   const mouth = screen.update(dt)
-  const nozzle = running && clean.tip.y < 0.3 ? clean.tip : null
+  const nozzle = running && clean.tip.y - clean.body.y < 0.3 ? clean.tip : null
   for (const place of Object.values(home.places)) {
     place.talking = mouth.speaker === place.who ? mouth.open : 0
     place.update(dt, { lookAt: world.lookAt, camera, calm, nozzle })

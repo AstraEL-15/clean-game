@@ -24,7 +24,7 @@ export const HALLWAY = {
   arch: { x: 2.08, wide: 0.24 },
   clock: { x: -0.4, z: 4.88 },
   rack: { x: -0.95, z: 3.18 },
-  stairs: { from: 2.98, to: 4.02 }, // where they start, along z
+  stairs: { from: 2.97, to: 3.95 }, // where they start, along z
 }
 export const KITCHEN = {
   minX: -1, maxX: 3, minZ: 5.3, maxZ: 9.7,
@@ -46,16 +46,71 @@ export const LAUNDRY = {
   drain: { x: -2.45, z: 6.75 },
 }
 
+
+// Upstairs is on top of the living room, the hallway and the kitchen.
+export const UPSTAIRS = 3.1
+const HALFWAY = UPSTAIRS / 2
+const [WEST, EAST, TURN] = [-6.6, -3.2, -5.44]
+// Up along one wall, turn around, and up along the other.
+export const STAIRWELL = {
+  minX: WEST, maxX: EAST, minZ: 2.9, maxZ: 5.1, tall: 6,
+  flights: [
+    { minX: TURN, maxX: EAST, minZ: 2.9, maxZ: 3.96, low: 0, high: HALFWAY, rises: '-x', steps: 8 },
+    { minX: WEST, maxX: TURN, minZ: 2.9, maxZ: 5.1, low: HALFWAY, high: HALFWAY },
+    { minX: TURN, maxX: EAST, minZ: 4.04, maxZ: 5.1, low: HALFWAY, high: UPSTAIRS, rises: '+x', steps: 8 },
+  ],
+  railing: { minX: TURN, maxX: EAST, minZ: 3.96, maxZ: 4.04, top: 4 },
+}
+export const LANDING = { minX: -3, maxX: 3, minZ: 2.9, maxZ: 5.1, floor: UPSTAIRS, table: { x: 2.72, z: 4 } }
+export const BEDROOM = {
+  minX: -3, maxX: 3, minZ: -2.7, maxZ: 2.7, floor: UPSTAIRS,
+  bed: { x: 0, z: -1.6 },
+  nightstand: { x: 1.4, z: -2.42 },
+  wardrobe: { x: -2.7, z: -1.1 },
+  mirror: { x: 2.72, z: -0.2 },
+}
+export const BATHROOM = {
+  minX: -1, maxX: 3, minZ: 5.3, maxZ: 9.7, floor: UPSTAIRS,
+  tub: { x: 2.35, z: 8.45 },
+  toilet: { x: 0.5, z: 9.32 },
+  sinks: { x: -0.73, z: 7.6 },
+}
+
+export const GARAGE = {
+  minX: -1, maxX: 3, minZ: -7.3, maxZ: -2.9,
+  car: { x: 0.85, z: -5.1 },
+  shelf: { x: 0.2, z: -7.1 },
+}
+// The front is on the right, where the street is.
+export const OUTSIDE = {
+  minX: -16, maxX: 13, minZ: -12, maxZ: 14,
+  gate: { x: 12.9, z: 4 },
+  path: { z: 4, wide: 1.3 },
+  drive: { z: -5.1, wide: 3 },
+  pool: { x: -11.2, z: 3, wide: 4.6, deep: 3.2, water: 0.42 },
+  lounger: { x: -11, z: 6.5 },
+  mailbox: { x: 12.2, z: 5.3 },
+  gnome: { x: 6.3, z: 6.2 },
+  trees: [{ x: 8.2, z: -9.4 }, { x: 9, z: 10.8 }, { x: -12.8, z: -7.8 }, { x: -8, z: 11.4 }, { x: 7.4, z: -0.4 }],
+}
+
 const around = ({ x, z }, wide, deep, top) => ({ minX: x - wide / 2, maxX: x + wide / 2, minZ: z - deep / 2, maxZ: z + deep / 2, top })
 
 export const HER_HOUSE = createHouse({
   height: LIVING_ROOM.bounds.height,
   basket: LIVING_ROOM.basket,
-  rooms: { living: LIVING_ROOM.bounds, hallway: HALLWAY, kitchen: KITCHEN, laundry: LAUNDRY },
+  rooms: { living: LIVING_ROOM.bounds, hallway: HALLWAY, kitchen: KITCHEN, laundry: LAUNDRY, stairwell: STAIRWELL, landing: LANDING, bedroom: BEDROOM, bathroom: BATHROOM, garage: GARAGE },
+  outside: OUTSIDE,
   doors: [
     { id: 'Doris', between: ['living', 'hallway'], at: 0.9, width: 1, height: 2.1 },
     { id: 'Isadora', between: ['hallway', 'kitchen'], at: 1.25, width: 1, height: 2.1 },
     { id: 'Dorian', between: ['hallway', 'laundry'], at: -2.05, width: 1, height: 2.1 },
+    { id: 'stairs', between: ['hallway', 'stairwell'], at: 3.46, width: 0.98, height: 2.5, arch: true },
+    { id: 'top', between: ['stairwell', 'landing'], at: 4.57, width: 0.98, height: 2.3, arch: true },
+    { id: 'Snoreen', between: ['landing', 'bedroom'], at: -0.6, width: 1, height: 2.1 },
+    { id: 'Lucinda', between: ['landing', 'bathroom'], at: 0.5, width: 1, height: 2.1 },
+    { id: 'Knox', between: ['hallway', 'outside'], side: 'east', at: 4, width: 1, height: 2.1 },
+    { id: 'Rolanda', between: ['garage', 'outside'], side: 'east', at: -5.1, width: 2.7, height: 2.2, rolls: true },
   ],
   solids: [
     ...LIVING_ROOM.solids,
@@ -73,6 +128,24 @@ export const HER_HOUSE = createHouse({
     around(LAUNDRY.dryer, 0.8, 0.72, 0.98),
     around(LAUNDRY.board, 0.42, 1.3, 0.9),
     around(LAUNDRY.suit, 0.44, 0.56, 1.8),
+    STAIRWELL.railing,
+    ...[
+      around(LANDING.table, 0.5, 1.1, 0.8),
+      around(BEDROOM.bed, 1.9, 2.2, 0.62),
+      around(BEDROOM.nightstand, 0.5, 0.5, 0.56),
+      around(BEDROOM.wardrobe, 0.6, 1.7, 2.1),
+      around(BEDROOM.mirror, 0.5, 1.3, 0.78),
+      around(BATHROOM.tub, 1.3, 2.5, 0.62),
+      around(BATHROOM.toilet, 0.56, 0.72, 0.8),
+      around(BATHROOM.sinks, 0.52, 2.2, 0.88),
+    ].map((it) => ({ ...it, bottom: UPSTAIRS, top: UPSTAIRS + it.top })),
+    around(GARAGE.car, 2.7, 1.6, 1.35),
+    around(GARAGE.shelf, 2, 0.4, 1.9),
+    { ...around(OUTSIDE.pool, OUTSIDE.pool.wide, OUTSIDE.pool.deep, OUTSIDE.pool.water), water: true },
+    around(OUTSIDE.lounger, 1.8, 0.7, 0.4),
+    around(OUTSIDE.mailbox, 0.3, 0.3, 1.15),
+    around(OUTSIDE.gnome, 0.4, 0.4, 0.75),
+    ...OUTSIDE.trees.map((tree) => around(tree, 0.5, 0.5, 2.2)),
   ],
   // Where money is hidden, by the names it's saved under: [x, y, z].
   nooks: {
@@ -120,10 +193,10 @@ export const DORIAN = {
 export const KNOX = {
   name: 'Knox',
   pitch: 110,
-  poked: ["Who's there? ...No, I mean it. Nobody EVER says who.", 'Five locks. Four of them are painted on. Do not tell her.', 'You came in through me. We are basically family now.'],
+  poked: ["Who's there? ...No, I mean it. Nobody EVER says who.", 'Five locks. Four of them are painted on. Do not tell her.', 'I open by myself, and I STILL say do not touch. It is the principle.'],
   wiped: ['Not the peephole! ...Okay. The peephole.'],
   sprayed: ["I'm the front door. I've seen RAIN. Is that all you've got?"],
-  vacuumed: ['Trying to break IN? You are already in.'],
+  vacuumed: ['Is that thing registered?'],
   thrown: ['No soliciting.'],
 }
 export const MISTY = {
@@ -164,11 +237,20 @@ export const RACKEL = {
 export const STAIRLENE = {
   name: 'Stairlene',
   pitch: 225,
-  poked: ["Upstairs is drying. It's been drying since MARCH.", 'I only go UP. For down, you want my sister.', "Take it one step at a time. Not today, though. Today: zero steps."],
-  wiped: ['Under the rope? You rebel.'],
-  sprayed: ['Now we ALSO have to dry!'],
+  poked: ["I'm finally DRY! It took since MARCH! Come up, come up!", 'I only go UP. For down, you want my sister.', 'Step four is ticklish. Tell nobody. ...You are going to step on it now.'],
+  wiped: ['Now the next one! And the next one! There are only sixteen!'],
+  sprayed: ['NO! I JUST dried! Do you know how long March WAS?'],
   vacuumed: ['Get the edges! Nobody EVER gets the edges!'],
-  thrown: ['It went up a step! That is more than I let people do!'],
+  thrown: ['It went up a step! All by itself! I am so proud.'],
+}
+export const FLIGHTNEY = {
+  name: 'Flightney',
+  pitch: 185,
+  poked: ['I only go DOWN. For up, you want my sister. ...You came UP me? We tell no one.', "Stairlene gets all the carpet compliments. It's the SAME carpet.", "Everything goes downhill with me. That's not sad. That's my job."],
+  wiped: ['Ooh. Lower. No, LOWER. I said I only go down.'],
+  sprayed: ['Slippery! Now I go down FAST!'],
+  vacuumed: ['That dust was holding me together!'],
+  thrown: ['And down it goes! Textbook!'],
 }
 
 // --- The kitchen ---
@@ -292,4 +374,8 @@ export const NOSY = {
   living: ['There you are! Stay on the MAT! Okay. Come closer. Slowly. Like a nurse.'],
   kitchen: ["Is that the KITCHEN door?! Don't breathe on the SPOONS! I can HEAR you breathing on the spoons!"],
   laundry: ['Are you in the LAUNDRY room?! Say hello to the gloves! But do NOT shake hands!'],
+  stairwell: ['Are those FEET on my STAIRS?! Use the MIDDLE of the step! The edges are for LOOKING at!'],
+  bedroom: ['Is somebody in my BEDROOM?! Do not sit! Do not lean! Do not even be TIRED near it!'],
+  bathroom: ["You found the BATHROOM! Four sinks! FOUR! Use them ALL! I'll wait!"],
+  garage: ['The GARAGE?! Do not start the car! She has never been OUT!'],
 }

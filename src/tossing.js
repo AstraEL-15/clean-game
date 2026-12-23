@@ -9,7 +9,7 @@ const SETTLED = 0.35 // meters per second
 const TUGS = 2 // pulls it takes to straighten the sheet, and again for the blanket
 const NEAR_MISS = 0.55 // meters from where it belongs that still count
 
-// bounds, solids, basket and bed are plain boxes and circles, in meters. Solids stand on the floor, unless they have a bottom.
+// bounds, solids, basket and bed are plain boxes and circles, in meters. Solids stand on the floor, unless they have a bottom. Things float on the ones that are water.
 // saved: what save() gave last time, if there was a last time.
 export function createTossing({ things = [], bounds, solids = [], basket, bed, announce, saved }) {
   // Where each kind of thing belongs: aim for the middle, let go of it inside the box.
@@ -115,6 +115,14 @@ export function createTossing({ things = [], bounds, solids = [], basket, bed, a
     thing.state = 'resting'
   }
 
+  // No hopping on water.
+  function splash(thing, height) {
+    thing.y = height
+    thing.vx = thing.vy = thing.vz = 0
+    thing.state = 'resting'
+    announce({ type: 'splash', thing: thing.id })
+  }
+
   function stayInside(thing) {
     for (const [axis, low, high] of [['x', bounds.minX, bounds.maxX], ['z', bounds.minZ, bounds.maxZ]]) {
       if (thing[axis] < low + WIDE) {
@@ -133,7 +141,7 @@ export function createTossing({ things = [], bounds, solids = [], basket, bed, a
   }
 
   // Leaves a solid box through whichever side is nearest, but never into a wall.
-  function pushOut(thing, { minX, maxX, minZ, maxZ, top, bottom = -Infinity }) {
+  function pushOut(thing, { minX, maxX, minZ, maxZ, top, bottom = -Infinity, water }) {
     const { x, y, z } = thing
     if (x <= minX - WIDE || x >= maxX + WIDE || z <= minZ - WIDE || z >= maxZ + WIDE || y >= top + THICK || y <= bottom - THICK) return
     const ways = [
@@ -145,7 +153,7 @@ export function createTossing({ things = [], bounds, solids = [], basket, bed, a
       ['y', bottom - THICK, -1, true],
     ].filter((way) => way[3]).sort((a, b) => Math.abs(a[1] - thing[a[0]]) - Math.abs(b[1] - thing[b[0]]))
     const [axis, edge, push] = ways[0]
-    if (axis === 'y' && push > 0) return land(thing, edge)
+    if (axis === 'y' && push > 0) return water ? splash(thing, edge) : land(thing, edge)
     thing[axis] = edge
     hit(thing, axis, push)
   }

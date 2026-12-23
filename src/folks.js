@@ -1,5 +1,6 @@
 // Turns furniture into somebody: googly eyes, a mouth that talks, and a wobble when you touch it.
 import * as THREE from 'three'
+import { moving } from './melt.js'
 import { GooglyEye, Spring, clamp, mesh } from './look.js'
 
 // spots: [x, y, z, tilt] for each eye.
@@ -11,7 +12,7 @@ export const eyes = (size, lid, spots, options) => spots.map(([x, y, z, tilt = 0
 })
 // A round mouth that opens up and down.
 export const mouth = (size, [x, y, z], color = 0x5a1238, wide = 1.4) =>
-  mesh(new THREE.SphereGeometry(size, 20, 14).scale(wide, 1, 0.35), new THREE.MeshBasicMaterial({ color }), [x, y, z], [0, 0, 0], { cast: false })
+  moving(mesh(new THREE.SphereGeometry(size, 20, 14).scale(wide, 1, 0.35), new THREE.MeshBasicMaterial({ color }), [x, y, z], [0, 0, 0], { cast: false }))
 
 // Everyone in one room. move in with add(); the room asks for the rest every frame.
 export function createHousehold(root) {

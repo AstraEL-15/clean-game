@@ -106,8 +106,9 @@ export function lumpy(geometry, amount = 0.012, scale = 5) {
   return geometry
 }
 
-export const box = (w, h, d, radius = 0.04, lump = 0) => {
-  const geometry = new RoundedBoxGeometry(w, h, d, 3, Math.min(radius, w / 2.01, h / 2.01, d / 2.01))
+// round: how finely the corners are rounded. 1 is plenty when there are hundreds.
+export const box = (w, h, d, radius = 0.04, lump = 0, round = 3) => {
+  const geometry = new RoundedBoxGeometry(w, h, d, round, Math.min(radius, w / 2.01, h / 2.01, d / 2.01))
   return lump ? lumpy(geometry, lump) : geometry
 }
 

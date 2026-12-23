@@ -15,8 +15,8 @@ export const start = () => {
   document.getElementById('go').click()
 }
 
-export function stand(x, z, yaw, pitch) {
-  T.clean.body.set(x, 0, z)
+export function stand(x, z, yaw, pitch, y = 0) {
+  T.clean.body.set(x, y, z)
   Object.assign(T.clean.look, { yaw, pitch })
   mouse('mousemove', innerWidth / 2, innerHeight / 2)
   T.run(0.6)
@@ -431,4 +431,23 @@ export function binTissues() {
     }
   }
   return tries
+}
+
+// Many views on one sheet, over the page, so one screenshot shows them all. views: [name, x, z, yaw, pitch, y]. No views takes it away.
+export function sheet(views = [], across = 3) {
+  document.getElementById('sheet')?.remove()
+  if (!views.length) return 0
+  const from = T.renderer.domElement
+  const made = Object.assign(document.createElement('canvas'), { id: 'sheet', width: 2400, height: Math.ceil(views.length / across) * (2400 / across) * 0.62 })
+  made.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;object-fit:contain;background:#222;z-index:99'
+  const [g, w, h] = [made.getContext('2d'), 2400 / across, (2400 / across) * 0.62]
+  g.font = '700 26px sans-serif'
+  views.forEach(([name, x, z, yaw, pitch, y], i) => {
+    stand(x, z, yaw, pitch, y)
+    const tall = (from.width / w) * h
+    g.drawImage(from, 0, (from.height - tall) / 2, from.width, tall, (i % across) * w, Math.floor(i / across) * h, w - 6, h - 6)
+    g.fillText(name, (i % across) * w + 14, Math.floor(i / across) * h + 34)
+  })
+  document.body.append(made)
+  return views.length
 }

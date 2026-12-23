@@ -378,6 +378,23 @@ test('a thing thrown through a doorway lands in the next room', () => {
   assert.ok(thrownFrom([0, 1.3, 1.5], [0, 0, -1.5]).z < -0.5)
 })
 
+test('a thing thrown in the water makes one splash and floats where it came down', () => {
+  const pond = { bounds: { minX: -5, maxX: 5, minZ: -5, maxZ: 5, height: 9 }, solids: [{ minX: -2, maxX: 2, minZ: -2, maxZ: 2, top: 0.4, water: true }] }
+  const game = createSession({ surfaces: [], things: [{ id: 'sock', goes: 'basket', at: [0, 1, 4] }], room: pond })
+  game.grab('sock')
+  game.toss({ from: [0, 1.3, 4], to: [0.5, 0.4, 0.5] })
+  const events = []
+  for (let i = 0; i < 240; i++) {
+    wait(game, 1 / 60)
+    events.push(...game.takeEvents())
+  }
+  const [sock] = game.things()
+  assert.equal(sock.state, 'resting')
+  assert.ok(Math.hypot(sock.x - 0.5, sock.z - 0.5) < 0.35, `it slid to ${sock.x}, ${sock.z}`)
+  assert.ok(Math.abs(sock.y - 0.46) < 0.02, `it floats at ${sock.y}`)
+  assert.equal(events.filter(({ type }) => type === 'splash').length, 1)
+})
+
 test('a thing thrown at the wall next to a doorway stays in this room', () => {
   assert.ok(thrownFrom([1.5, 1.3, 1.5], [1.5, 1.2, -1.5]).z > 0)
 })

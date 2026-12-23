@@ -57,7 +57,7 @@ for (const [name, job] of Object.entries(JOBS)) {
       for (const { id, at: [x, y, z] } of things) {
         const { bounds, solids } = room
         assert.ok(x > bounds.minX && x < bounds.maxX && z > bounds.minZ && z < bounds.maxZ, `${id} is outside`)
-        const inside = solids.find((s) => x > s.minX && x < s.maxX && z > s.minZ && z < s.maxZ && y < s.top - 0.001)
+        const inside = solids.find((s) => x > s.minX && x < s.maxX && z > s.minZ && z < s.maxZ && y < s.top - 0.001 && y >= (s.bottom ?? 0))
         assert.equal(inside, undefined, `${id} is inside furniture`)
       }
     }

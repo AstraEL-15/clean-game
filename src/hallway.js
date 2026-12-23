@@ -1,8 +1,8 @@
-// Ms. Germaphobe's hallway: the front door, the machine that hoses you down, and stairs that are still drying.
+// Ms. Germaphobe's hallway: a machine that hoses you down, a clock and a coat rack.
 import * as THREE from 'three'
 import { COLORS, Spring, box, clamp, group, lumpy, mesh, painting, toon } from './look.js'
 import { createHousehold, eyes, mouth } from './folks.js'
-import { CLOCK, HALLWAY, HER_HOUSE, KNOX, MISTY, RACKEL, STAIRLENE } from './herhouse.js'
+import { CLOCK, HALLWAY, HER_HOUSE, MISTY, RACKEL } from './herhouse.js'
 import { LOUD, cappedLamp, framed, plastic, sign } from './sterile.js'
 import { shell, tiles } from './walls.js'
 
@@ -11,7 +11,7 @@ const { height } = HER_HOUSE
 const middle = (minZ + maxZ) / 2
 
 // Stripes, and very small bars of soap.
-function soapyStripes() {
+export function soapyStripes() {
   const texture = painting(512, 512, (g) => {
     g.fillStyle = '#ffd2ab'
     g.fillRect(0, 0, 512, 512)
@@ -59,9 +59,8 @@ export function createHallway(root) {
   const white = toon(0xffffff, { rim: 0.4 })
   const gold = toon(0xffc21a, { rim: 0.8 })
 
-  const { from, to } = HALLWAY.stairs
   add(shell(HALLWAY, height, {
-    house: HER_HOUSE, thin: ['north', 'south'], gaps: { west: [{ at: (from + to) / 2, width: to - from, height: 2.5 }] },
+    house: HER_HOUSE, thin: ['north', 'south'],
     wall: soapyStripes(), floor: tiles(['#fff8ec', '#ffc9a6'], '#f2ac80'), ceiling: 0xfff8ec, rail: COLORS.teal, post: 0xffe1c4,
   }))
   add(mesh(new THREE.PlaneGeometry(1.5, 0.375), new THREE.MeshBasicMaterial({ map: footprints(), transparent: true, opacity: 0.75, depthWrite: false }), [1.35, 0.006, middle - 0.12], [-Math.PI / 2, 0, 0], { cast: false, receive: false }))
@@ -107,26 +106,7 @@ export function createHallway(root) {
   hang(hands(false), 0.34, 0.425, [-1.35, 1.8, maxZ - 0.04], Math.PI, -0.03, 0xffc21a)
   hang(hands(true), 0.34, 0.425, [0.3, 1.8, maxZ - 0.04], Math.PI, 0.02, 0xffc21a)
 
-  // --- Knox, the front door. You are not supposed to touch him ---
-  {
-    const slab = group(
-      mesh(box(1, 2.1, 0.08, 0.05, 0.01), toon(0xe0345f, { rim: 0.4 }), [0, 1.05, 0]),
-      mesh(box(0.7, 0.62, 0.05, 0.05, 0.008), toon(0xff6f8f), [0, 0.5, 0.035]),
-      mesh(new THREE.SphereGeometry(0.055, 18, 14), gold, [0.38, 1.02, 0.09]),
-      mesh(box(0.5, 0.34, 0.02, 0.009), white, [0, 0.98, 0.05], [0, 0, 0.05]),
-      mesh(new THREE.PlaneGeometry(0.46, 0.31), toon(0xffffff, { rim: 0, map: sign(512, 346, '#2b1745', '#ffffff', [['DO NOT', 96], ['TOUCH', 96]]) }), [0, 0.98, 0.0612], [0, 0, 0.05], { cast: false }),
-      ...[-0.5, 0, 0.5].map((lean) => mesh(new THREE.CapsuleGeometry(0.018, 0.05, 4, 10), toon(0xffd21f, { rim: 0.6 }), [0.38 + Math.sin(lean) * 0.07, 1.02 + Math.cos(lean) * 0.07, 0.1], [0, 0, -lean])),
-      // Two rows of chains, for company.
-      ...[1.32, 1.96].flatMap((y) => Array.from({ length: 7 }, (_, i) => mesh(new THREE.TorusGeometry(0.034, 0.011, 6, 14), toon(COLORS.chrome, { rim: 0.7 }), [-0.36 + i * 0.12, y - Math.sin((i / 6) * Math.PI) * 0.04, 0.07], [i % 2 ? 1.2 : 0, 0, 0.3]))),
-    )
-    const look = eyes(0.115, 0xe0345f, [[0, 1.66, 0.04]]) // it's a peephole
-    const lips = mouth(0.05, [0, 1.44, 0.045], 0x5a0a24, 1.9)
-    slab.add(...look, lips)
-    slab.position.set(maxX - 0.03, 0, middle)
-    slab.rotation.y = -Math.PI / 2
-    home.add({ who: KNOX, body: slab, look, say: [lips], center: new THREE.Vector3(maxX - 0.1, 1.45, middle), radius: 0.45, bounce: 320, onPoke: (world) => (world.sound.thud(0.3), world.sound.rattle()) })
-    add(mesh(box(0.5, 0.03, 0.9, 0.014, 0.004), teal, [maxX - 0.42, 0.012, middle]))
-  }
+  add(mesh(box(0.5, 0.03, 0.9, 0.014, 0.004), teal, [maxX - 0.42, 0.012, middle])) // the mat
 
   // --- Misty, an arch that makes you presentable ---
   const passing = { before: null, rest: 0, spraying: 0 }
@@ -302,81 +282,6 @@ export function createHallway(root) {
       onUpdate(dt, t, world, talking) {
         swish = Math.max(0, swish - dt * 0.6)
         coats.forEach((each, i) => (each.rotation.z = world.calm ? 0 : Math.sin(t * 6 + i) * 0.28 * swish + Math.sin(t * 1.3 + i) * 0.02 + talking * 0.1 * (i ? 1 : -1)))
-      },
-    })
-  }
-
-  // --- Stairlene, behind her rope. She'll open up one day ---
-  {
-    const wide = to - from
-    const at = (from + to) / 2
-    const carpet = toon(0x8fe3cf, { rim: 0.4 })
-    const riser = toon(0xfff2e0, { rim: 0.2 })
-    const [RISE, RUN, COUNT] = [0.19, 0.27, 9]
-    const steps = Array.from({ length: COUNT }, (_, i) => {
-      const step = group(
-        mesh(box(RUN + 0.06, RISE * (i + 1), wide, 0.03), riser, [0, (RISE * (i + 1)) / 2 - 0.02, 0]),
-        mesh(box(RUN + 0.08, 0.04, wide * 0.62, 0.018), carpet, [0.012, RISE * (i + 1) - 0.02, 0]),
-      )
-      step.position.x = -RUN * (i + 0.5) - 0.1
-      return step
-    })
-    const face = group()
-    const look = eyes(0.1, 0xfff2e0, [[-0.17, 0.665, 0], [0.17, 0.665, 0]])
-    const lips = mouth(0.055, [0, 0.46, 0.0], 0x7a1240, 2.4)
-    face.add(...look, lips)
-    face.rotation.y = Math.PI / 2
-    face.position.set(-RUN * 2 - 0.05, 0, 0)
-    const flight = group(...steps, face)
-    flight.position.set(minX, 0, at)
-    // A dark little stairwell with a plastic curtain. Whatever is up there, it isn't dry.
-    const plaster = toon(0xffcfa8, { rim: 0 })
-    const long = RUN * COUNT + 0.4
-    add(
-      ...[from - 0.06, to + 0.06].map((z) => mesh(new THREE.BoxGeometry(long, height + 0.4, 0.12), plaster, [minX - 0.2 - long / 2 + 0.2, height / 2, z])),
-      mesh(new THREE.BoxGeometry(long, 0.2, wide + 0.24), plaster, [minX - long / 2, height + 0.1, at]),
-      mesh(new THREE.BoxGeometry(0.1, height, wide + 0.24), toon(0x6a4a86, { rim: 0 }), [minX - long + 0.1, height / 2, at]),
-    )
-    const sheet = plastic()
-    const strips = Array.from({ length: 5 }, (_, i) => {
-      const strip = mesh(new THREE.PlaneGeometry(wide / 4.4, 1.35, 1, 6).translate(0, -0.675, 0), sheet, [minX - RUN * 6.4, height, from + ((i + 0.5) * wide) / 5], [0, Math.PI / 2, 0], { cast: false, receive: false })
-      return add(strip)
-    })
-    const rope = new THREE.CatmullRomCurve3([[0, 0.86, -wide / 2 + 0.03], [0, 0.7, -0.22], [0, 0.66, 0], [0, 0.7, 0.22], [0, 0.86, wide / 2 - 0.03]].map((p) => new THREE.Vector3(...p)))
-    const barrier = group(
-      ...[-1, 1].flatMap((side) => [
-        mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.9, 14), gold, [0, 0.46, side * (wide / 2 - 0.03)]),
-        mesh(new THREE.SphereGeometry(0.05, 18, 12), gold, [0, 0.93, side * (wide / 2 - 0.03)]),
-        mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.03, 24), gold, [0, 0.015, side * (wide / 2 - 0.03)]),
-      ]),
-      mesh(new THREE.TubeGeometry(rope, 26, 0.024, 10), toon(0xe0345f, { rim: 0.6 })),
-    )
-    const note = group(
-      mesh(box(0.52, 0.25, 0.02, 0.008), white),
-      mesh(new THREE.PlaneGeometry(0.49, 0.22), toon(0xffffff, { rim: 0, map: sign(560, 252, '#ffd21f', '#2b1745', [['STAIRS', 80], ['STILL WET', 80]]) }), [0, 0, 0.0115], [0, 0, 0], { cast: false }),
-    )
-    note.position.set(0.04, 0.52, 0)
-    note.rotation.y = Math.PI / 2
-    barrier.add(note)
-    barrier.position.set(minX + 0.1, 0, at)
-    add(barrier)
-    const sway = new Spring(0, 60, 3)
-    let ripple = 9
-    home.add({
-      who: STAIRLENE, body: flight, look, say: [lips], center: new THREE.Vector3(minX - 0.08, 0.75, at), radius: 0.5,
-      onPoke(world) {
-        ripple = 0
-        sway.speed = 2.4
-        world.sound.rattle()
-        ;[0, 1, 2, 3, 4].forEach(() => world.sound.pop())
-      },
-      onUpdate(dt, t, world, talking) {
-        ripple += dt * 11
-        // A wave goes up her, one step at a time.
-        steps.forEach((step, i) => (step.position.y = world.calm ? 0 : 0.07 * Math.max(0, 1 - Math.abs(ripple - i - 0.5)) + talking * 0.02 * Math.max(0, Math.sin(t * 14 - i))))
-        face.position.y = steps[2].position.y
-        note.rotation.z = clamp(sway.update(dt), -0.5, 0.5)
-        strips.forEach((strip, i) => (strip.rotation.x = world.calm ? 0 : Math.sin(t * 0.9 + i * 1.3) * 0.03))
       },
     })
   }

@@ -13,6 +13,11 @@ export const GERMAPHOBE = {
     "You're back! You went OUTSIDE, didn't you. I can smell the outside on you.",
   ],
   nag: ['Over here! No, HERE! In the bubble! Come talk to me!', 'Is somebody there? Everything is fog. Say something clean!'],
+  running: [
+    'WALK! Running makes WIND! Wind is just DUST with somewhere to be!',
+    'No running in the house! No running in MY AIR!',
+    'I can HEAR those knees! SLOW knees, please!',
+  ],
   notYet: ["With your BARE RAG?! Talk to me first!", 'Not without protection! Come here, I have things for you!'],
   // While she gets to know Clean. Words in between are things that happen.
   meeting: [

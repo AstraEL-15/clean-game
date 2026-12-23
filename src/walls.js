@@ -1,5 +1,6 @@
 // What every room in town is built from: tiles, a round window with the town behind it, and sunshine.
 import * as THREE from 'three'
+import { moving, still } from './melt.js'
 import { box, group, mesh, painting, toon } from './look.js'
 
 export function tiles(colors, line) {
@@ -81,11 +82,12 @@ export function townView() {
   })
 }
 
-// A wall lying along x, from the floor up, with its near side at z = 0. Doors are gaps, windows are round holes.
+// A wall lying along x, from the floor up, with its near side at z = 0. Doors are gaps, windows are round holes. A door with a sill starts that high up.
 export function wallWith(length, height, thick, { doors = [], windows = [] } = {}) {
   const wall = new THREE.Shape()
   wall.moveTo(-length / 2, 0)
-  for (const { x, width, height: up } of [...doors].sort((a, b) => a.x - b.x)) {
+  for (const { x, width, height: up, sill } of [...doors].sort((a, b) => a.x - b.x)) {
+    if (sill) continue
     wall.lineTo(x - width / 2, 0)
     wall.lineTo(x - width / 2, up)
     wall.lineTo(x + width / 2, up)
@@ -94,6 +96,15 @@ export function wallWith(length, height, thick, { doors = [], windows = [] } = {
   wall.lineTo(length / 2, 0)
   wall.lineTo(length / 2, height)
   wall.lineTo(-length / 2, height)
+  for (const { x, width, height: up, sill } of doors) {
+    if (!sill) continue
+    const hole = new THREE.Path()
+    hole.moveTo(x - width / 2, sill)
+    hole.lineTo(x - width / 2, sill + up)
+    hole.lineTo(x + width / 2, sill + up)
+    hole.lineTo(x + width / 2, sill)
+    wall.holes.push(hole)
+  }
   for (const { x, up, radius = 0.5 } of windows) {
     const hole = new THREE.Path()
     hole.absarc(x, up, radius, 0, Math.PI * 2)
@@ -112,16 +123,16 @@ const SIDES = {
 // A whole empty room: floor, ceiling, walls with holes in them, and the trim.
 // house: doors come from here. thin: the sides it shares with other rooms. windows: { side: [{ at, up, radius }] }. gaps: { side: [{ at, width, height }] }.
 // wall, floor: textures that repeat every 1.5 m and every so many tiles.
-export function shell(room, height, { house, thin = [], windows = {}, gaps = {}, wall, floor, tile = 1.95, ceiling = 0xfff3fb, board = 0xffffff, rail = 0xff5f93, post = 0xe3d3ff }) {
-  const { minX, maxX, minZ, maxZ } = room
+export function shell(room, storey, { house, thin = [], windows = {}, gaps = {}, wall, floor, tile = 1.95, ceiling = 0xfff3fb, board = 0xffffff, rail = 0xff5f93, post = 0xe3d3ff }) {
+  const { minX, maxX, minZ, maxZ, floor: level = 0, tall: height = storey } = room
   const out = (side) => (thin.includes(side) ? 0.1 : 0.2)
   const [low, high] = [[minX - out('west'), minZ - out('north')], [maxX + out('east'), maxZ + out('south')]]
   const [w, d] = [high[0] - low[0], high[1] - low[1]]
-  const flat = (y, material) => mesh(new THREE.BoxGeometry(w, 0.2, d), material, [low[0] + w / 2, y, low[1] + d / 2])
+  const flat = (y, material) => mesh(new THREE.BoxGeometry(w, 0.1, d), material, [low[0] + w / 2, y, low[1] + d / 2])
   const paper = toon(0xffffff, { map: repeat(wall, 1 / 1.5, 1 / 1.5), grain: 0.05, rim: 0 })
   const boards = toon(board, { rim: 0.4 })
   const rails = toon(rail, { rim: 0.5 })
-  const root = group(flat(-0.1, toon(0xffffff, { map: repeat(floor, w / tile, d / tile), grain: 0.05, rim: 0 })), flat(height + 0.1, toon(ceiling, { rim: 0 })))
+  const root = group(flat(-0.05, toon(0xffffff, { map: repeat(floor, w / tile, d / tile), grain: 0.05, rim: 0 })), flat(height + 0.05, toon(ceiling, { rim: 0 })))
   for (const [name, { turn, along, runs, at }] of Object.entries(SIDES)) {
     const spot = at(room)
     const [from, to] = runs === 'x' ? [minX, maxX] : [minZ, maxZ]
@@ -129,15 +140,15 @@ export function shell(room, height, { house, thin = [], windows = {}, gaps = {},
     const local = (value) => (value - middle) * along
     const across = runs === 'x' ? 'z' : 'x'
     const doors = [
-      ...house.doors.filter((door) => door.across === across && Math.abs(door[across] - spot) < 0.15 && door.at > from && door.at < to),
+      ...house.doors.filter((door) => door.across === across && Math.abs(door[across] - spot) < 0.15 && door.at > from && door.at < to && door.floor >= level && door.floor < level + height),
       ...(gaps[name] ?? []),
-    ].map((door) => ({ x: local(door.at), width: door.width, height: door.height }))
+    ].map((door) => ({ x: local(door.at), width: door.width, height: door.height, sill: (door.floor ?? level) - level }))
     const side = group(mesh(wallWith(length + (runs === 'x' ? 0.4 : 0), height, out(name), { doors, windows: (windows[name] ?? []).map((each) => ({ ...each, x: local(each.at) })) }), paper))
     side.position.set(runs === 'x' ? middle : spot, 0, runs === 'x' ? spot : middle)
     side.rotation.y = turn
     // The trim stops at doorways.
     let start = -length / 2
-    for (const { x, width } of [...doors.sort((a, b) => a.x - b.x), { x: length / 2, width: 0 }]) {
+    for (const { x, width } of [...doors.filter(({ sill }) => !sill).sort((a, b) => a.x - b.x), { x: length / 2, width: 0 }]) {
       const long = x - width / 2 - (width && 0.06) - start
       if (long > 0.05) side.add(
         mesh(box(long, 0.2, 0.07, 0.03, 0.003), boards, [start + long / 2, 0.1, 0.02]),
@@ -151,7 +162,8 @@ export function shell(room, height, { house, thin = [], windows = {}, gaps = {},
   const corner = new THREE.CylinderGeometry(0.08, 0.08, height, 16)
   const posts = toon(post, { rim: 0.5 })
   for (const x of [minX, maxX]) for (const z of [minZ, maxZ]) root.add(mesh(corner, posts, [x, height / 2, z]))
-  return root
+  root.position.y = level
+  return still(root)
 }
 
 // A round window frame with something to look at behind it. at: the middle of the hole, on the inside of the wall.
@@ -160,6 +172,7 @@ export function porthole([x, y, z], turn, view, frame = 0xffffff) {
     mesh(new THREE.TorusGeometry(0.54, 0.075, 14, 48), toon(frame, { rim: 0.5 }), [0, 0, 0.02]),
     mesh(new THREE.PlaneGeometry(4.2, 4.2), new THREE.MeshBasicMaterial({ map: view }), [0, 0.1, -1.5], [0, 0, 0], { cast: false, receive: false }),
   )
+  moving(made.children[1]).name = 'view' // only a picture, for when the real outside isn't there
   made.position.set(x, y, z)
   made.rotation.y = turn
   return made

@@ -6,6 +6,9 @@ import { createDuster, createSprayBottle, createVacuum } from './tools.js'
 
 const EYES = 1.36
 const RADIUS = 0.26
+const WALK = 2.7 // meters a second
+const RUN = 4.5
+export const LENS = 72 // how wide he sees
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
 
 // Lays a palm flat on a surface that faces any way, fingers pointing up it.
@@ -118,7 +121,8 @@ export class Rag extends THREE.Mesh {
 
 export function createClean(scene, camera) {
   let room
-  let colliders = []
+  let around = () => [] // what's in his way, for the height his feet are at
+  let ground = () => 0
   camera.rotation.order = 'YXZ'
   const body = V(0.1, 0, 1.35)
   const velocity = V()
@@ -168,6 +172,7 @@ export function createClean(scene, camera) {
   let flick = 0
   let stretch = null // { at(), left, length } while it reaches out for something
   let grounded = true
+  let rushing = false
   let fresh = true // just arrived: the hands come along at once
   let time = 0
   const drag = V()
@@ -180,7 +185,7 @@ export function createClean(scene, camera) {
   const tiltTurn = new THREE.Quaternion()
 
   function keepOutOfThings() {
-    for (const c of colliders) {
+    for (const c of around(body.y)) {
       const x = clamp(body.x, c.minX, c.maxX)
       const z = clamp(body.z, c.minZ, c.maxZ)
       const dx = body.x - x
@@ -205,15 +210,23 @@ export function createClean(scene, camera) {
     body,
     look,
     // Walks into a new place. bounds: its walls. at: where he stands and looks.
-    enter({ bounds, colliders: solid, at: { x, z, yaw, pitch } }) {
+    // blocks: what's in his way with his feet at some height. ground: how high the floor is there. Without them, it's one flat room.
+    enter({ bounds, colliders: solid, blocks = () => solid, ground: floor = () => 0, at: { x, y = 0, z, yaw, pitch } }) {
       room = bounds
-      colliders = solid
-      body.set(x, 0, z)
+      ground = floor
+      let last = NaN
+      let list = []
+      around = (feet) => {
+        if (Math.abs(feet - last) > 0.02 || Number.isNaN(last)) list = blocks(last = feet)
+        return list
+      }
+      body.set(x, y, z)
       velocity.set(0, 0, 0)
       Object.assign(look, { yaw, pitch })
       fresh = true
     },
     get contact() { return contact },
+    get running() { return rushing },
     tip,
     gulp: () => longTools.vacuum.gulp(),
     // The tools that are his own look different from the ones that belong to the laundromat.
@@ -280,32 +293,43 @@ export function createClean(scene, camera) {
       const length = Math.hypot(walk.x, walk.z) || 1
       const sin = Math.sin(look.yaw)
       const cos = Math.cos(look.yaw)
-      const wx = ((walk.x * cos + walk.z * sin) / Math.max(1, length)) * 2.7
-      const wz = ((-walk.x * sin + walk.z * cos) / Math.max(1, length)) * 2.7
+      const fast = walk.run ? RUN : WALK
+      const wx = ((walk.x * cos + walk.z * sin) / Math.max(1, length)) * fast
+      const wz = ((-walk.x * sin + walk.z * cos) / Math.max(1, length)) * fast
       for (let i = 0; i < steps; i++) {
         const h = dt / steps
         velocity.x = ease(velocity.x, wx, grounded ? 13 : 4, h)
         velocity.z = ease(velocity.z, wz, grounded ? 13 : 4, h)
         body.x += velocity.x * h
         body.z += velocity.z * h
-        if (!grounded) {
+        keepOutOfThings()
+        const floor = ground(body.x, body.z, body.y)
+        if (grounded && body.y - floor < 0.4) body.y = floor // glides up and down stairs
+        else {
+          if (grounded) velocity.y = 0 // the floor ran out
+          grounded = false
           velocity.y -= 11 * h
-          body.y += velocity.y * h
-          if (body.y <= 0) {
-            body.y = 0
+          body.y = Math.max(floor, body.y + velocity.y * h)
+          if (body.y <= floor && velocity.y <= 0) {
             dip.speed -= 1.3
             grounded = true
             velocity.y = 0
             onLand()
           }
         }
-        keepOutOfThings()
       }
       const pace = grounded ? Math.hypot(velocity.x, velocity.z) : 0
       const before = Math.floor(stride / Math.PI)
       stride += pace * dt * 4.3
       if (Math.floor(stride / Math.PI) !== before && pace > 0.6) onStep()
-      bob = ease(bob, clamp(pace / 2.7), 9, dt)
+      bob = ease(bob, clamp(pace / WALK), 9, dt)
+      rushing = pace > WALK + 0.6
+      // The world stretches a little when he runs.
+      const lens = LENS + (rushing && !calm ? 5 * wobble : 0)
+      if (Math.abs(camera.fov - lens) > 0.01) {
+        camera.fov = ease(camera.fov, lens, 7, dt)
+        camera.updateProjectionMatrix()
+      }
       const sway = calm ? 0 : bob
 
       const breath = calm ? 0 : Math.sin(time * 3.4) * 0.011 * droop // puffing a bit

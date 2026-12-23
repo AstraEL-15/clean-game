@@ -9,7 +9,7 @@ import { porthole, repeat, shell, sunbeam, tiles, townView } from './walls.js'
 
 const { minX, maxX, minZ, maxZ, counter } = KITCHEN
 const { height } = HER_HOUSE
-const WINDOW = new THREE.Vector3(maxX, 1.74, 7.5)
+export const WINDOW = new THREE.Vector3(maxX, 1.74, 7.5)
 
 export function createHerKitchen(root, sun) {
   const home = createHousehold(root)

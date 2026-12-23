@@ -7,7 +7,7 @@ import { LOUD, bubbleWrap, cappedLamp, framed, plastic, sign, soapShelf } from '
 import { porthole, repeat, shell, sunbeam, tiles, townView } from './walls.js'
 
 const { minX, maxX, minZ, maxZ, height } = LIVING_ROOM.bounds
-const WINDOW = new THREE.Vector3(maxX, 1.78, 1.05)
+export const WINDOW = new THREE.Vector3(maxX, 1.78, 1.05)
 export const SUN = new THREE.Vector3(-2.7, -1.12, -1.35).normalize()
 
 function portrait() {

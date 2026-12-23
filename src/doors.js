@@ -2,10 +2,12 @@
 import * as THREE from 'three'
 import { COLORS, Spring, box, clamp, group, mesh, toon } from './look.js'
 import { eyes, mouth } from './folks.js'
+import { melt } from './melt.js'
 import { sign } from './sterile.js'
 
 const NOTICES = 1.4 // meters
 const WIDE_OPEN = 1.72 // radians
+const GARAGE_NOTICES = 2.6
 
 // house: where they are. looks: { id: { who, paint, panel, says: [front, back] } }. front is the side with the lower x or z.
 export function createDoors(house, looks) {
@@ -13,7 +15,7 @@ export function createDoors(house, looks) {
   const gold = toon(0xffc21a, { rim: 0.8 })
   const rubber = toon(COLORS.pink, { rim: 0.6 })
   const white = toon(0xffffff, { rim: 0.4 })
-  const doors = house.doors.map(({ id, x, z, across, width, height }) => {
+  const doors = house.doors.filter(({ arch }) => !arch).map(({ id, between, x, z, across, width, height, floor, rolls }) => {
     const { who, paint, panel, says } = looks[id]
     const slab = group(mesh(box(width - 0.05, height - 0.05, 0.07, 0.034, 0.004), toon(paint, { rim: 0.4 }), [width / 2, height / 2, 0]))
     const look = []
@@ -44,18 +46,18 @@ export function createDoors(house, looks) {
       mesh(box(width + 0.22, 0.12, 0.36, 0.045, 0.005), rubber, [0, height + 0.05, 0]),
       mesh(box(width, 0.02, 0.24, 0.009), white, [0, 0.004, 0]),
     )
-    frame.position.set(x, 0, z)
+    frame.position.set(x, floor, z)
     if (across === 'x') frame.rotation.y = Math.PI / 2
     root.add(frame)
 
     const swing = new Spring(0, 95, 9)
-    const middle = new THREE.Vector3(x, 1.2, z)
+    const middle = new THREE.Vector3(x, floor + 1.2, z)
     const center = new THREE.Vector3()
-    const shut = new THREE.Box3().setFromCenterAndSize(new THREE.Vector3(x, height / 2, z), across === 'x' ? new THREE.Vector3(0.1, height, width) : new THREE.Vector3(width, height, 0.1))
+    const shut = new THREE.Box3().setFromCenterAndSize(new THREE.Vector3(x, floor + height / 2, z), across === 'x' ? new THREE.Vector3(0.1, height, width) : new THREE.Vector3(width, height, 0.1))
     return {
-      id, slab, look, say, swing, middle, shut,
+      id, between, frame, slab, look, say, swing, middle, shut, height, rolls, notices: rolls ? GARAGE_NOTICES : NOTICES,
       side: 1, // which way it swings now
-      away: (at) => Math.hypot(at.x - x, at.z - z),
+      away: (at) => (at.y > floor - 0.5 && at.y < floor + 2.8 ? Math.hypot(at.x - x, at.z - z) : Infinity),
       from: (at) => (across === 'x' ? at.x - x : at.z - z),
       pokeable: {
         who, radius: 0.45,
@@ -69,8 +71,12 @@ export function createDoors(house, looks) {
     }
   })
 
+  melt(root)
+
   return {
     root,
+    // A door only needs drawing if one of its rooms does.
+    show: (rooms) => doors.forEach(({ between, frame }) => (frame.visible = between.some((room) => rooms.includes(room)))),
     pokeables: doors.map((door) => door.pokeable),
     // The ones you can see past.
     open: () => doors.filter((door) => Math.abs(door.swing.value) > 0.02 || door.swing.target).map((door) => door.id),
@@ -82,7 +88,7 @@ export function createDoors(house, looks) {
     update(dt, world, { body, flying, speaker, open }) {
       for (const door of doors) {
         const { swing, slab, look, say, away, from } = door
-        const comer = away(body) < NOTICES ? body : flying.find((thing) => away(thing) < 1)
+        const comer = away(body) < door.notices ? body : flying.find((thing) => away(thing) < 1)
         // It swings away from whoever is coming, and stays that way until it's shut again.
         if (comer && !swing.target && Math.abs(swing.value) < 0.25) door.side = from(comer) < 0 ? 1 : -1
         const wanted = comer ? WIDE_OPEN * door.side : 0
@@ -90,7 +96,12 @@ export function createDoors(house, looks) {
           swing.target = wanted
           world.sound.swing(Boolean(wanted))
         }
-        slab.rotation.y = -clamp(swing.update(dt), -2, 2)
+        const turned = clamp(swing.update(dt), -2, 2)
+        if (door.rolls) {
+          // Rolls up into the top of its frame, face and all.
+          slab.scale.y = clamp(1 - (Math.abs(turned) / WIDE_OPEN) * 0.95, 0.05, 1.02)
+          slab.position.y = door.height * (1 - slab.scale.y)
+        } else slab.rotation.y = -turned
         const talking = speaker === door.pokeable.who ? open : 0
         say.forEach((lips) => (lips.scale.y = 0.28 + talking * 0.95))
         look.forEach((eye) => eye.update(dt, world.lookAt))
