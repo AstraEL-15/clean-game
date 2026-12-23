@@ -1,5 +1,6 @@
 // The game session: every rule of the game, with no graphics.
 // It takes player actions and reports what a player would notice.
+import { createEmergency } from './emergency.js'
 import { packDirt, packLines, unpackDirt, unpackLines } from './packing.js'
 import { createTossing } from './tossing.js'
 import { createTrash } from './trash.js'
@@ -146,7 +147,8 @@ function cellAt(grid, x, y) {
 // tools: what is lying around here to use. Clean always has his rag, and anything he was given to keep.
 // job: { id, pays, lends, tasks }, when somebody is paying for this. tasks: the surfaces and chores to finish.
 // cash: money hidden around here: [{ id, amount }].
-// problems: what else is wrong at the houses in town, once the first job there is done: [{ id, house, pays, tasks }].
+// problems: what else is wrong at the houses in town, once the first job there is done: [{ id, house, pays, tasks, emergency }].
+// emergency: { task, starts, grows } if it gets bigger by itself. Surfaces that come after it say so: after: the task. turned: what's different about them if it got as big as it gets.
 // practice: how many chores Clean has ever finished.
 // saved: what save() gave last time, if there was a last time.
 // pockets: what pockets() gave in the place he just came from. It wins over anything saved here.
@@ -179,18 +181,27 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
   let knowsStory = typeof own.story === 'boolean' ? own.story : Object.keys(own).length > 0
   const kept = new Set(Object.keys(TOOLS).filter((tool) => Array.isArray(own.kept) && own.kept.includes(tool)))
   const jobs = Object.fromEntries(Object.entries(plain(own.jobs)).filter(([, state]) => state === 'accepted' || state === 'done'))
+  let day = Math.max(1, Math.floor(recall(own.day, 1, 1e6)))
   // One problem a day. today: the one Clean picked, and whether it's solved already. Then the rest wait until he has slept.
   const solved = new Set(problems.map(({ id }) => id).filter((id) => Array.isArray(own.solved) && own.solved.includes(id)))
   const isOpen = ({ id, house }) => jobs[house] === 'done' && !solved.has(id)
   const today = { problem: problems.find(({ id }) => id === plain(own.today).problem && !solved.has(id))?.id ?? null, over: plain(own.today).over === true }
-  // The mess of a problem isn't there before the first job is done.
-  const grids = new Map(surfaces.filter(({ problem }) => !problem || jobs[job?.id] === 'done').map((surface) => [surface.id, createGrid(surface, solved.has(surface.problem))]))
-  for (const [id, grid] of grids) if (!grid.finished) restore(grid, plain(saved?.surfaces)[id])
+  const emergencies = new Map(problems.filter(({ emergency }) => emergency).map(({ id, emergency }) => [id, createEmergency(emergency, plain(own.trouble)[id])]))
+  const underway = () => [...emergencies].find(([, each]) => each.look(day).underway)?.[0] ?? null
+  // The mess of a problem isn't there before the first job is done, and what an emergency leaves behind isn't there before it's over.
+  const grids = new Map()
+  function lay(surface) {
+    const trouble = surface.after && emergencies.get(surface.problem)?.look(day)
+    if ((surface.problem && jobs[job?.id] !== 'done') || (trouble && !trouble.over)) return
+    const grid = createGrid({ ...surface, ...(trouble?.grew && surface.turned) }, solved.has(surface.problem))
+    if (!grid.finished) restore(grid, plain(saved?.surfaces)[surface.id])
+    grids.set(surface.id, grid)
+  }
+  surfaces.forEach(lay)
   const found = new Set((Array.isArray(own.found) ? own.found : []).filter((id) => typeof id === 'string'))
   const has = (tool) => tool === 'rag' || tools.includes(tool) || kept.has(tool)
   let ringing = null // { id, left } while somebody is calling
   let quiet = RINGS_AFTER // seconds until the phone tries again
-  let day = Math.max(1, Math.floor(recall(own.day, 1, 1e6)))
 
   function listen(dt) {
     if (ringing) {
@@ -206,11 +217,12 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
     events.push({ type: 'ringing', call: next.id })
   }
 
-  const howDone = (id) => (id === 'laundry' ? tossing.tidied('basket') : id === 'bed' ? tossing.made() : id === 'curb' ? Number(tookOut) : grids.has(id) ? howClean(grids.get(id)) : 0)
+  const calmed = (task) => [...emergencies.values()].find((each) => each.task === task)?.look(day)
+  const howDone = (id) => (calmed(id) ? Number(calmed(id).over) : id === 'laundry' ? tossing.tidied('basket') : id === 'bed' ? tossing.made() : id === 'curb' ? Number(tookOut) : grids.has(id) ? howClean(grids.get(id)) : 0)
 
   function choose(id) {
     const problem = problems.find((each) => each.id === id)
-    if (!problem || !isOpen(problem) || today.over) return false
+    if (!problem || !isOpen(problem) || today.over || (underway() && underway() !== id)) return false
     today.problem = id
     return true
   }
@@ -266,17 +278,18 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
     }
   }
 
-  const inPockets = () => ({ practice, energy, carried: { ...carried }, money, kept: [...kept], found: [...found], jobs: { ...jobs }, story: knowsStory, day, solved: [...solved], today: { ...today } })
+  const inPockets = () => ({ practice, energy, carried: { ...carried }, money, kept: [...kept], found: [...found], jobs: { ...jobs }, story: knowsStory, day, solved: [...solved], today: { ...today }, trouble: Object.fromEntries([...emergencies].map(([id, each]) => [id, each.save()])) })
   const remembered = (some) => Object.fromEntries(some.map(([id, grid]) => [id, remember(grid)]))
 
   return {
-    // Uses a tool from one spot to another. Says what went wrong, if anything: 'nothing there', 'hands full', 'tomorrow', 'no tool', 'no rag', 'too high', 'wrong tool' or 'sticky'.
+    // Uses a tool from one spot to another. Says what went wrong, if anything: 'nothing there', 'hands full', 'tomorrow', 'emergency', 'no tool', 'no rag', 'too high', 'wrong tool' or 'sticky'.
     stroke({ surface, tool, from, to, dt }) {
       const { suits, reachesUp, radius, perSecond, perMeter, combs } = TOOLS[tool]
       const grid = grids.get(surface)
       if (!grid) return { problem: 'nothing there' }
       if (trash.carried()) return { problem: 'hands full' }
       if (grid.problem && !solved.has(grid.problem) && today.over) return { problem: 'tomorrow' }
+      if (grid.problem && underway() && underway() !== grid.problem) return { problem: 'emergency' }
       if (!has(tool)) return { problem: 'no tool' }
       if (tool === 'rag' && bare) return { problem: 'no rag' }
       if (grid.up > reachesUp) return { problem: 'too high' }
@@ -386,6 +399,7 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
     pass(dt, { paused = false } = {}) {
       tossing.pass(dt)
       if (!paused) listen(dt)
+      if (!paused && underway() && problems.some(({ id, house }) => id === underway() && house === job?.id) && emergencies.get(underway()).grow(dt, day)) events.push({ type: 'turned', problem: underway() })
       settleUp()
       rested += dt
       if (rested > BREATHER) perkUp(dt / RECOVERS_IN)
@@ -437,6 +451,7 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
       if (!room?.bed || tossing.made() < 1 || tossing.held() || trash.carried()) return false
       day++
       Object.assign(today, { problem: null, over: false })
+      for (const each of emergencies.values()) each.rest()
       perkUp(1)
       larder = [...snacks]
       events.push({ type: 'new day', day })
@@ -450,6 +465,19 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
     choose,
     chosen: () => today.problem,
     doneForToday: () => today.over,
+    // How bad an emergency is: { size, underway, over, turned, grew }, or null if that problem isn't one. size: up to 1.
+    // turned: whether it got that far today, which somebody will be looking like for the rest of the day. grew: whether it ever did.
+    emergency: (id) => emergencies.get(id)?.look(day) ?? null,
+    // Something goes wrong, which also makes it today's problem.
+    begin: (id) => Boolean(emergencies.has(id) && !emergencies.get(id).look(day).underway && choose(id) && emergencies.get(id).begin()),
+    // Does something about it. amount: how much smaller that makes it.
+    soothe(amount) {
+      const each = emergencies.get(underway())
+      const id = underway()
+      if (!each?.soothe(amount)) return
+      for (const surface of surfaces) if (surface.after && surface.problem === id) lay(surface)
+      announce({ type: 'finished', surface: each.task })
+    },
     // Whether a surface is there to be cleaned at all.
     has: (surface) => grids.has(surface),
 

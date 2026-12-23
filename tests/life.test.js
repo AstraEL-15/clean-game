@@ -199,3 +199,13 @@ test('somebody who stands in her way gets floated over, wherever he stands', () 
     assert.ok(events.some(({ type, habit }) => type === 'starts' && habit === 'nap'), `never got past somebody at ${visitor.x.toFixed(2)}, ${visitor.y.toFixed(2)}, ${visitor.z.toFixed(2)}`)
   }
 })
+
+test('she keeps away from a habit while somebody else is using it, and leaves if she was at it', () => {
+  const life = atHome(3)
+  live(life, 600, NOBODY, () => life.doing === 'cook' && life.arrived)
+  assert.equal(life.doing, 'cook')
+  const started = live(life, 900, NOBODY, () => {}, { avoid: ['cook'] }).filter(({ type }) => type === 'starts').map(({ habit }) => habit)
+  assert.equal(started.includes('cook'), false)
+  assert.notEqual(life.doing, 'cook')
+  assert.ok(new Set(started).size >= 6, `only ${[...new Set(started)]}`)
+})

@@ -164,7 +164,7 @@ export function createHerKitchen(root, sun) {
     home.fridge = (on) => (held = on) // for whoever lives here
     let held = false
     home.add({
-      who: FRIDGET, body: fridge, look, say: [lips], bounce: 260, center: new THREE.Vector3(KITCHEN.fridge.x, 1.35, KITCHEN.fridge.z - 0.2), radius: 0.5,
+      who: FRIDGET, body: fridge, look, say: [lips], bounce: 260, center: new THREE.Vector3(KITCHEN.fridge.x, 1.35, KITCHEN.fridge.z - 0.1), radius: 0.46,
       onPoke(world) {
         open = 1.9
         world.sound.fwump()
@@ -229,6 +229,8 @@ export function createHerKitchen(root, sun) {
     hood.rotation.y = Math.PI
     add(hood)
     let passion = 0
+    let heated = 0 // while something really is cooking
+    home.heat = (amount) => (heated = amount)
     home.add({
       who: BURNADETTE, body: stove, look, say: [lips], center: new THREE.Vector3(KITCHEN.stove.x, 0.95, KITCHEN.stove.z - 0.1), radius: 0.42,
       onPoke(world) {
@@ -237,7 +239,7 @@ export function createHerKitchen(root, sun) {
         world.sound.rattle()
       },
       onUpdate(dt, t, world, talking) {
-        passion = Math.max(0, passion - dt * 0.45)
+        passion = Math.max(heated, passion - dt * 0.45)
         hot.color.lerpColors(cold, warm, passion)
         knobs.forEach((knob, i) => (knob.rotation.z = passion * passion * 7 * (i % 2 ? 1 : -1)))
         pan.position.y = 0.955 + (world.calm ? 0 : Math.abs(Math.sin(t * 21)) * 0.035 * passion)

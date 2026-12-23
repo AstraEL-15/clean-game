@@ -8,6 +8,8 @@ const FROM = {
   bunnies: [[-1.1, 2.3, 3.1, 0, 0.55], [1.3, 2.3, 3.1, 0.45, 1]],
   prints: [[1.8, 1.1, 3.1, 0, 0.6], [1.8, 1.9, 3.1, 0.4, 1]],
   splats: [[0.25, -3.4, 0, 0, 0.55], [1.4, -3.4, 0, 0.45, 1]],
+  soot: [[0.6, 8.25, 0, 0, 1]],
+  foam: [[0.4, 7.1, 0, 0, 0.55], [1.7, 7.1, 0, 0.4, 1]],
   skids: [[-0.2, -3.2, 0, 0, 0.4], [1, -3.2, 0, 0.3, 0.75], [2.4, -3.2, 0, 0.6, 1]],
 }
 const zigzag = (a, b, height, gap) => {
@@ -81,6 +83,73 @@ export async function cleanPatch(id, stations = FROM[id]) {
   }
   return { clean: cleanliness(id), seconds: Math.round(step(1) - begun), trips }
 }
+// The whole emergency, on foot: look, get scared, read the note, find Hoseph, spray. late: only once it can't get any bigger.
+// at: what else to do at some moments, like taking a picture.
+export async function putOut({ late = false, at = {} } = {}) {
+  const id = 'her kitchen'
+  const from = step(1)
+  const said = log.length
+  const out = {}
+  const now = () => s().emergency(id)
+  const pause = async (name) => at[name] && (await at[name]())
+  const { flame, hose } = T.home.parts.fire
+  if (s().chosen() !== id) s().choose(id)
+  stand(0.9, 6.9, Math.PI, -0.1)
+  for (let i = 0; i < 1500 && !now().underway; i++) step(1)
+  step(60)
+  await pause('invited')
+  for (let i = 0; i < 400 && flame.gone; i++) step(1)
+  step(12)
+  await pause('fwoomp')
+  step(80)
+  out.start = { ...now(), hint: document.getElementById('hint').innerText, list: document.getElementById('list').innerText.split('\n') }
+  stand(1.2, 8.5, Math.PI, 0)
+  lookAt(1.27, 1.5, 9.7)
+  out.hook = verb()
+  tap('KeyE')
+  step(40)
+  out.note = document.getElementById('hint').innerText
+  await pause('hook')
+  if (late) {
+    stand(1.9, 6.6, 2.9, -0.05)
+    for (let i = 0; i < 6000 && !now().turned; i++) step(1)
+    step(14)
+    await pause('burst')
+    step(70)
+    await pause('popcorn')
+  }
+  const { x, y, z } = hose.at
+  stand(x - 0.1, z - 1, Math.PI, 0)
+  lookAt(x, y, z)
+  step(5)
+  await pause('line')
+  out.line = verb()
+  tap('KeyE')
+  step(40)
+  out.holding = T.home.armful.holding
+  await pause('held')
+  stand(0.75, 7.6, Math.PI, 0)
+  lookAt(...flame.center.toArray())
+  out.before = { ...now() }
+  mouse('mousedown', ...middle())
+  step(50)
+  await pause('spray')
+  const began = step(1)
+  for (let i = 0; i < 1800 && !now().over; i++) {
+    if (i % 30 === 0) lookAt(...flame.center.toArray())
+    step(1)
+  }
+  out.sprayed = +(step(1) - began).toFixed(1)
+  await release()
+  step(20)
+  await pause('out')
+  step(160)
+  await pause('after')
+  out.after = { ...now(), holding: T.home.armful.holding, list: document.getElementById('list').innerText.split('\n'), hint: document.getElementById('hint').innerText }
+  out.seconds = Math.round(step(1) - from)
+  out.said = log.slice(said).filter((line) => line.includes(' says: ')).map((line) => line.replace(/^[\d.]+ /, ''))
+  return out
+}
 // Everybody talks until they're done.
 export function listen(most = 60) {
   const said = log.length
@@ -90,10 +159,11 @@ export function listen(most = 60) {
   }
   return log.slice(said).filter((line) => line.includes(' says: ')).map((line) => line.replace(/^[\d.]+ /, ''))
 }
-export async function solve(problem) {
+export async function solve(problem, options) {
   const before = s().money()
   const { tasks } = s().problems('germaphobe').find(({ id }) => id === problem)
   const out = {}
+  if (s().emergency(problem) && !s().emergency(problem).over) out.fire = await putOut(options)
   for (const id of tasks) if (T.places[id]) out[id] = await cleanPatch(id)
   out.said = listen()
   out.earned = s().money() - before

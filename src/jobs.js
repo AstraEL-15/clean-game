@@ -56,6 +56,9 @@ export const GERMAPHOBE = {
     bunnies: ['Are they GONE? All of them? Even the LIBRARIAN?'],
     prints: ['The wall! It is a WALL again! It was a DIARY!'],
     splats: ['She is TEAL! I forgot she was TEAL!'],
+    fire: ['It is OUT? Is my kitchen still a ROOM? Does it still have WALLS?'],
+    soot: ['The wall is YELLOW again! I thought I only DREAMED it was yellow!'],
+    foam: ['I can see the TILES! I know them all by NAME!'],
     skids: ['I can see the floor! Hello, floor! We are not leaving you alone with her again!'],
   },
   // A new day, and she has been listening to the walls all night.
@@ -65,6 +68,15 @@ export const GERMAPHOBE = {
     'I did not sleep. I heard things. I made a list of the things. Pick one!',
   ],
   enough: 'And that is enough sparkle for one day! Go home! SLEEP! Tomorrow there is MORE!',
+  // While something in her kitchen is on fire.
+  fire: [
+    'I smell WARM! WHY does the house smell WARM?!',
+    'I am staying in the MIST! I am DAMP! I am READY!',
+    'Something RED puts out fires! I forgot what! I think I WASHED it!',
+    'Is it big? Do not tell me. TELL me. DO NOT TELL ME!',
+  ],
+  // When he starts on something else in the meantime.
+  firstThings: ['The DUST can wait! The kitchen is on FIRE!', 'One disaster at a TIME! The WARM one first!'],
   // One a day is plenty.
   tomorrow: [
     'Not TODAY! One disaster a day! I have a very small heart! It is made of COTTON!',
@@ -326,8 +338,11 @@ const terms = ({ id, pays, lends, tasks, cash }) => ({
 })
 
 // Everything else that's wrong there, with a mess on each surface. The same every time, so half a job is still half a job tomorrow.
-const trouble = ({ problems }) => problems.flatMap(({ id: problem, patches }) => patches.map((patch) => ({ ...patch, problem, made: patch.make(0, patch.size) })))
-const surfaceOf = ({ id, size, mess, up, fine, problem, who, made: { dirt, sticky } }) => ({ id, ...size, mess, up, fine, problem, dirt, sticky, lines: who.whileCleaning })
+// grown: the same, after an emergency that got as big as it gets.
+const trouble = ({ problems }) => problems.flatMap(({ id: problem, patches }) => patches.map((patch) => ({ ...patch, problem, made: patch.make(0, patch.size), grown: patch.after && patch.make(0, patch.size, true) })))
+const surfaceOf = ({ id, size, mess, up, fine, problem, after, who, made: { dirt, sticky }, grown }) => ({
+  id, ...size, mess, up, fine, problem, after, dirt, sticky, lines: who.whileCleaning, turned: grown && { dirt: grown.dirt, sticky: grown.sticky },
+})
 
 // Every job there is. problems: what else is wrong in that house. after: how many chores Clean has finished before they dare to call.
 export const JOBS = {
@@ -365,6 +380,7 @@ export const JOBS = {
       return {
         ...terms(this),
         mess,
+        grown: Object.fromEntries(more.filter(({ grown }) => grown).map(({ id, grown }) => [id, grown])),
         room: HER_HOUSE,
         things: makeTissues(seed),
         surfaces: [
@@ -383,4 +399,4 @@ export const JOBS = {
 }
 
 // Every other problem in town, for the rules.
-export const PROBLEMS = Object.values(JOBS).flatMap(({ id: house, problems }) => problems.map(({ id, pays, tasks }) => ({ id, house, pays, tasks: tasks.map((task) => task.id) })))
+export const PROBLEMS = Object.values(JOBS).flatMap(({ id: house, problems }) => problems.map(({ id, pays, tasks, emergency }) => ({ id, house, pays, tasks: tasks.map((task) => task.id), emergency })))

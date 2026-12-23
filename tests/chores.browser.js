@@ -23,6 +23,39 @@ export function film(shots, across = 3) {
   return shots.length
 }
 
+// One picture at a time, for in the middle of something long. Put them on a sheet with film(snaps()) afterwards.
+let album = []
+export function snap(name) {
+  drawing(true)
+  step(1)
+  const from = T.renderer.domElement
+  const copy = Object.assign(document.createElement('canvas'), { width: from.width / 2, height: from.height / 2 })
+  copy.getContext('2d').drawImage(from, 0, 0, copy.width, copy.height)
+  drawing(false)
+  album.push([name, copy])
+}
+export function snaps(across = 3) {
+  document.getElementById('sheet')?.remove()
+  const [w, h] = [2400 / across, (2400 / across) * 0.75]
+  const made = Object.assign(document.createElement('canvas'), { id: 'sheet', width: 2400, height: Math.ceil(album.length / across) * h })
+  made.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;object-fit:contain;background:#222;z-index:99'
+  const g = made.getContext('2d')
+  g.font = '700 26px sans-serif'
+  g.fillStyle = '#ffffff'
+  g.strokeStyle = '#2b1745'
+  g.lineWidth = 6
+  album.forEach(([name, copy], i) => {
+    const [x, y] = [(i % across) * w, Math.floor(i / across) * h]
+    g.drawImage(copy, x, y, w - 6, h - 6)
+    g.strokeText(name, x + 14, y + 34)
+    g.fillText(name, x + 14, y + 34)
+  })
+  document.body.append(made)
+  const many = album.length
+  album = []
+  return many
+}
+
 // Fills whatever Clean holds, or the bin, without the scrubbing.
 export const fill = (tool) => {
   const s = T.session()

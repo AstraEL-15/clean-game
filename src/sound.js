@@ -380,6 +380,37 @@ export function createSound() {
     clap: () => [900, 2300].forEach((hz) => hiss({ hz, length: 0.06, loud: 0.3, q: 0.8 })),
     // A washing machine thinking hard.
     tumble: () => [0, 0.16, 0.34, 0.54, 0.78].forEach((after, i) => tone({ from: 105 - i * 6, to: 58, after, length: 0.12, loud: 0.2 - i * 0.025 })),
+    // A small flame having a big idea.
+    fwoomp() {
+      hiss({ hz: 260, length: 0.9, loud: 0.7, q: 0.4 })
+      hiss({ hz: 1500, length: 0.45, loud: 0.3, q: 0.5, after: 0.05 })
+      tone({ from: 58, to: 190, length: 0.4, loud: 0.42, attack: 0.05 })
+      tone({ from: 190, to: 60, after: 0.36, length: 0.4, loud: 0.2 })
+    },
+    // Fire, one crack at a time. size: 0 to 1.
+    crackle(size) {
+      hiss({ hz: 1400 + Math.random() * 2600, length: 0.025 + Math.random() * 0.03, loud: 0.07 + 0.1 * size, q: 1.6 })
+      if (Math.random() < 0.3) hiss({ hz: 240, length: 0.4, loud: 0.05 + 0.12 * size, q: 0.6 })
+    },
+    // One short breath of an extinguisher. Many of them make a long one.
+    foam() {
+      hiss({ hz: 2600 + Math.random() * 500, length: 0.2, loud: 0.12, q: 0.5 })
+      hiss({ hz: 700, length: 0.16, loud: 0.08, q: 0.8 })
+    },
+    pssh() {
+      hiss({ hz: 4200, length: 1.9, loud: 0.3, q: 0.4, type: 'highpass' })
+      hiss({ hz: 900, length: 0.9, loud: 0.24, q: 0.6 })
+      tone({ from: 520, to: 70, length: 1.1, loud: 0.13, type: 'sawtooth', vowel: VOWELS[1] })
+    },
+    // Kernels, popping. The more there are, the faster it gets, and then it dies down.
+    popcorn(count = 1) {
+      for (let i = 0; i < count; i++) {
+        const after = count === 1 ? 0 : (0.5 + 0.5 * Math.cos(((i + 0.5) / count) * Math.PI) ** 3) * (0.25 + count * 0.034)
+        const hz = 340 + Math.random() * 420
+        tone({ from: hz, to: hz * 2.3, after, length: 0.045, loud: 0.13, type: 'triangle' })
+        hiss({ hz: 1900, length: 0.03, loud: 0.13, after, q: 0.9 })
+      }
+    },
     steam: () => hiss({ hz: 3300, length: 0.7, loud: 0.12, q: 0.4, type: 'highpass' }),
 
     pop: () => tone({ from: 420, to: 1100, length: 0.07, loud: 0.12 }),

@@ -22,8 +22,8 @@ export function createLife(house, { habits, random, paths }) {
   const all = habits.map((habit) => ({ lasts: [12, 20], floor: 0, turn: 0, ...habit, x: habit.at[0], z: habit.at[1], y: habit.floor ?? 0 }))
   const between = ([low, high]) => low + random() * (high - low)
   let bag = []
-  // Everything once, in a new order every time around.
-  function pick(last) {
+  // Everything once, in a new order every time around. taken: what somebody else is busy with.
+  function pick(last, taken) {
     if (!bag.length) {
       bag = [...all]
       for (let i = bag.length - 1; i > 0; i--) {
@@ -32,7 +32,10 @@ export function createLife(house, { habits, random, paths }) {
       }
       if (bag.at(-1) === last) bag.unshift(bag.pop())
     }
-    return bag.pop()
+    const free = bag.findLastIndex(({ id }) => !taken.includes(id))
+    if (free >= 0) return bag.splice(free, 1)[0]
+    bag = [] // nothing left in it for her, so she starts over
+    return pick(last, taken)
   }
   const find = (id) => all.find((habit) => habit.id === id)
 
@@ -123,8 +126,9 @@ export function createLife(house, { habits, random, paths }) {
     get there() { return arrived && Math.hypot(doing.x - at.x, doing.z - at.z) < 0.08 },
     get room() { return paths.near(at)?.room ?? 0 },
     // visitor: where his feet are. held: he's talking to her or wiping her, so she stays right here and carries on. stay: the one thing she does for now.
+    // avoid: the habits she can't get to, because somebody else is in the middle of it.
     // Says what happened: 'leaves', 'starts', 'meets' and 'goes on', each with the habit she's in the middle of.
-    update(dt, { visitor, held = false, stay }) {
+    update(dt, { visitor, held = false, stay, avoid = [] }) {
       const events = []
       const tell = (type) => events.push({ type, habit: doing.id })
       moving = 0
@@ -159,6 +163,10 @@ export function createLife(house, { habits, random, paths }) {
         tell('leaves')
         doing = find(stay)
         arrived = false
+      } else if (!stay && avoid.includes(doing.id)) {
+        tell('leaves')
+        doing = pick(doing, avoid)
+        arrived = false
       }
       if (!arrived) {
         if (!go(dt, visitor)) return events
@@ -172,7 +180,7 @@ export function createLife(house, { habits, random, paths }) {
       spent += dt
       if (stay || (left -= dt) > 0) return events
       tell('leaves')
-      doing = pick(doing)
+      doing = pick(doing, avoid)
       arrived = false
       return events
     },

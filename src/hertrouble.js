@@ -1,6 +1,7 @@
 // How each of Ms. Germaphobe's problems looks: what's lying around, who moved in, and what they brought along.
 import * as THREE from 'three'
 import { createBunnies } from './bunnies.js'
+import { popcornShape } from './corncob.js'
 import { createGerms } from './germs.js'
 import { COLORS, box, group, lumpy, mesh, toon } from './look.js'
 import { sign } from './sterile.js'
@@ -95,6 +96,15 @@ export const TROUBLE = {
       leaf: [lumpy(new THREE.CircleGeometry(0.034, 7).scale(1, 0.6, 1).rotateX(-Math.PI / 2), 0.005, 40), 90, each([0x5fb548, 0xf4a020, 0xe0502f, 0x8fce4a])],
       gravel: [new THREE.IcosahedronGeometry(0.014, 0), 50, each([0x9a96a8, 0xb9b5c6])],
       shell: [new THREE.SphereGeometry(0.022, 14, 8, 0, 6.3, 0, 1.6).scale(1, 0.7, 1.2), 50, each([0xffc9d8, 0xfff3d6, 0xffb48a])],
+    },
+  }),
+  // What a small flame, an old extinguisher and a corn can do together.
+  soot: () => ({ giggle: 300, bits: { popcorn: [popcornShape(0.036), 30, each([0xfffaf0, 0xffe9ac, 0xfff3d2])] } }),
+  foam: () => ({
+    bits: {
+      foam: [new THREE.IcosahedronGeometry(0.034, 2).scale(1, 0.7, 1), 150, each([0xf4fcff, 0xffffff, 0xe2f6ff])],
+      kernel: [box(0.03, 0.022, 0.036, 0.009), 60, each([0xffd21f, 0xffbe12])],
+      popcorn: [popcornShape(0.04), 170, each([0xfffaf0, 0xffe9ac, 0xffffff, 0xfff3d2])],
     },
   }),
 }

@@ -79,8 +79,10 @@ export function createPatch({ who, size, at, faces, mess = 'dust', bits, critter
     },
     set talking(amount) { talking = amount },
     set onCrumb(run) { if (loose) loose.onBit = run },
+    // Into the picture for a moment, so nothing has to be made ready once it's really there.
+    showAll: () => (root.visible = true),
     update(dt, { camera, calm, nozzle }) {
-      if (!root.visible) return
+      if (!there) return void (root.visible = false)
       const at = nozzle && root.worldToLocal(mouth.copy(nozzle))
       if (over) {
         over += dt

@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createSession } from '../src/session.js'
+import { GOSSIP } from '../src/gossip.js'
 import { JOBS, PROBLEMS } from '../src/jobs.js'
 import { freshen, takeOut } from './hands.js'
 
@@ -59,6 +60,10 @@ for (const [name, job] of Object.entries(JOBS)) {
       const game = open(job, 0, { pockets })
       for (const { id: task } of tasks) assert.equal(game.cleanliness(task), 0, `${task} is not dirty yet`)
       assert.ok(game.choose(id), id)
+      if (game.emergency(id)) {
+        assert.ok(game.begin(id))
+        game.soothe(1)
+      }
       cleanAll(game, surfaces.filter(({ problem }) => problem === id))
       wait(game, 0.1)
       assert.equal(game.money(), earned += pays, id)
@@ -69,6 +74,31 @@ for (const [name, job] of Object.entries(JOBS)) {
       pockets = home.pockets()
     }
     assert.ok(open(job, 0, { pockets }).problems(name).every(({ solved }) => solved))
+  })
+
+  test(`${name}: an emergency can be left until it is as big as it gets, and pays the same`, () => {
+    for (const { id, pays, tasks, patches, emergency } of job.problems.filter((problem) => problem.emergency)) {
+      const { surfaces } = job.open(0)
+      const mess = (late) => {
+        const game = open(job, 0, { pockets: { jobs: { [name]: 'done' }, kept: job.lends } })
+        game.begin(id)
+        if (late) wait(game, emergency.grows + 5)
+        assert.equal(game.emergency(id).turned, late)
+        for (const patch of patches.filter(({ after }) => after)) assert.equal(game.has(patch.id), false, `${patch.id} is there too early`)
+        game.soothe(1)
+        const dirt = patches.map((patch) => JSON.stringify([...game.dirtPicture(patch.id).cells].filter((_, i) => i % 7 === 0)))
+        cleanAll(game, surfaces.filter(({ problem }) => problem === id))
+        wait(game, 0.1)
+        for (const { id: task } of tasks) assert.equal(game.cleanliness(task), 1, task)
+        assert.equal(game.money(), pays)
+        return dirt
+      }
+      const [quick, slow] = [mess(false), mess(true)]
+      quick.forEach((dirt, i) => assert.notEqual(dirt, slow[i], `${patches[i].id} looks the same`))
+      assert.ok(emergency.grows >= 60, 'nobody has to hurry')
+      const { anyone, ...named } = GOSSIP[emergency.gossip]
+      assert.ok(anyone.length >= 6 && Object.keys(named).length >= 12, 'everybody has something to say about it')
+    }
   })
 
   test(`${name}: nothing on the list is done before Clean starts`, () => {
@@ -110,6 +140,7 @@ test('Ms. Germaphobe pays $45 and lends a spray bottle and a vacuum', () => {
 })
 
 test('her other problems pay $25 each', () => {
-  assert.ok(JOBS.germaphobe.problems.length >= 2)
+  assert.ok(JOBS.germaphobe.problems.length >= 3)
+  assert.ok(JOBS.germaphobe.problems.some(({ emergency }) => emergency))
   for (const { pays } of JOBS.germaphobe.problems) assert.equal(pays, 25)
 })

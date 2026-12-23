@@ -2,6 +2,7 @@
 // A new problem means a new entry here, and how it looks in hertrouble.js.
 import { BEDROOM, GARAGE, UPSTAIRS } from './herhouse.js'
 import { CARLOTTA, MIRRORBELLE, ROLANDA } from './herlines.js'
+import { KITCHEN_FIRE } from './kitchenfire.js'
 import { across, blobs, cloudy, distance, randomFrom, scratched, smooth, writeInDust } from './messes.js'
 
 // The bunnies made of dust. They have a mayor.
@@ -182,8 +183,10 @@ const ACCOMPLICE = {
   waiting: ['Tracks? What tracks? Oh. THOSE tracks.'],
 }
 
+// tasks: what to do, in order. next, legend: what to tell Clean about it, if it isn't a patch.
 // patches: where the mess is. room: whose floor or wall. at: its middle. faces: 'up' for floors, or which way a wall looks (0 is south).
 // mess: which tool it needs. make: what it looks like. next: what to tell Clean about it.
+// emergency: how fast it grows by itself, and what the town says about it afterwards. after: that patch is only there once this task is done.
 // pick: what she says when he picks it. solved: what she says when it's over.
 export const HER_PROBLEMS = [
   {
@@ -220,4 +223,5 @@ export const HER_PROBLEMS = [
     pick: 'Carlotta has ZERO miles. So WHY is there a LEAF on her? Go to the garage. Ask her where she was.',
     solved: ['Zero miles. ZERO. We will never speak of the beach.', 'pay', 'Twenty-five dollars. And hide her keys.'],
   },
+  KITCHEN_FIRE,
 ]

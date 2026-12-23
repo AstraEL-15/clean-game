@@ -5,6 +5,7 @@ import { DREAMS, MORNINGS, POSTER, RANKS } from './content.js'
 import { createPointer } from './bin.js'
 import { memory } from './memory.js'
 import { JOBS, PROBLEMS } from './jobs.js'
+import { GOSSIP } from './gossip.js'
 import { createBackRoom } from './backroom.js'
 import { createGermaphobePlace } from './germaphobe.js'
 import { createCash } from './cash.js'
@@ -95,8 +96,18 @@ function nextLine(who, kind) {
   told.set(key, (told.get(key) ?? -1) + 1)
   return pick(who[kind] ?? who.poked, told.get(key))
 }
+// What everybody is talking about today, if something got out of hand. Each of them brings it up once.
+const heard = new Set()
+function gossip(who, kind) {
+  if (!['poked', 'waiting', 'chat', 'tomorrow'].includes(kind)) return null
+  const topic = GOSSIP[PROBLEMS.find(({ id, emergency }) => emergency && session.emergency(id).turned && session.emergency(id).over)?.emergency.gossip]
+  const key = `${session.day()} ${who.name}`
+  if (!topic || topic[who.name] === null || heard.has(key)) return null
+  heard.add(key)
+  return topic[who.name] ?? pick(topic.anyone, heard.size)
+}
 function say(who, kind, urgent = true) {
-  if (!screen.talking) screen.say(who, nextLine(who, kind), urgent) // nobody wastes a good line on a conversation
+  if (!screen.talking) screen.say(who, gossip(who, kind) ?? nextLine(who, kind), urgent) // nobody wastes a good line on a conversation
 }
 
 // The same, but only after whoever is talking now.
@@ -145,6 +156,11 @@ const game = {
   },
   // Clean can hold something else again.
   handsFree: () => clean.hold(tool),
+  // Where something would hit that comes out of a hose: { ray, far, someone }. far: until the first wall, floor or piece of furniture.
+  stream() {
+    const ray = gazeRay()
+    return { ray, far: Math.min(sight(ray), landing(ray).at.distanceTo(ray.origin)), someone: pokeTarget(ray) }
+  },
   save: () => save(),
   visited: (name) => Boolean(records[name].room),
   sleep: () => goToBed(),
@@ -168,6 +184,8 @@ function roomAhead() {
   return 1
 }
 const haul = createHaul(game, crew, roomAhead)
+// Whatever he has in both his arms: a bin, or something this place gave him. { holding, hug(), press(), release(), leave() }
+const armful = () => (haul.holding ? haul : home.armful?.holding ? home.armful : null)
 // Places are built the first time Clean goes there.
 const built = {}
 let at = '' // the name of the place he's in
@@ -195,6 +213,7 @@ const messOf = ({ mess }) => (Number.isInteger(mess) && mess >= 0 && mess < 1e6 
 // Walks Clean into a place, the way he last left it. through: he came in by the door.
 function enter(name, { through = false, pockets } = {}) {
   haul.reset()
+  home?.leave?.()
   home?.scene.remove(crew)
   at = name
   home = built[name] ??= PLACES[name](game)
@@ -448,7 +467,7 @@ function nextProblem() {
   if (!left.length || screen.talking) return
   if (session.doneForToday()) return home.tomorrow()
   const { id } = left[(left.findIndex(({ chosen }) => chosen) + 1) % left.length]
-  session.choose(id)
+  if (!session.choose(id)) return home.urgent?.()
   sound.tick()
   home.picked(id)
   save()
@@ -537,10 +556,11 @@ function pause() {
 
 function stopScrubbing() {
   scrub.on = scrub.latched = squirts.on = squirts.owed = false
+  home.armful?.release()
 }
 
 function choose(next) {
-  if (next === tool || clean.visiting || session.carryingBin()) return
+  if (next === tool || clean.visiting || session.carryingBin() || armful()) return
   if (!session.tools().includes(next)) return
   tool = next
   stopScrubbing()
@@ -674,6 +694,7 @@ function thingBefore(ray, things) {
 // What the free hand would do here: { words, run }. grabs: the loose thing it would pick up.
 function handJob(ray) {
   if (haul.holding) return curbJob(ray)
+  if (armful()) return doorJob(ray)
   const id = session.held()
   const things = session.things()
   if (id) {
@@ -752,6 +773,7 @@ function refusal(id) {
 function complain(id) {
   if (!home.ready()) return home.notYet()
   if (refusal(id) === 'tomorrow') return home.tomorrow()
+  if (refusal(id) === 'emergency') return home.urgent()
   if (tool === 'rag' && session.bare()) return screen.hint(home.words.takeRag, 7)
   const place = home.places[id]
   place.poke()
@@ -771,7 +793,7 @@ function squirt() {
   const nozzle = clean.squirt()
   sound.squirt()
   const place = home.places[hit?.id]
-  if (place && ['dust', 'fog'].includes(place.mess) && !someone && refusal(hit.id) !== 'tomorrow') {
+  if (place && ['dust', 'fog'].includes(place.mess) && !someone && !['tomorrow', 'emergency'].includes(refusal(hit.id))) {
     session.stroke({ surface: hit.id, tool: 'spray', from: hit.spot, to: hit.spot, dt: SQUIRT })
     place.show(session.dirtPicture(hit.id))
     const at = place.toWorld(hit.spot, 0.02)
@@ -819,6 +841,7 @@ renderer.domElement.addEventListener('mousedown', (event) => {
   if (!free() || event.button !== 0 || emptying || clean.visiting) return
   if (haul.holding) return haul.squeeze()
   if (session.carryingBin()) return // he's just going over the edge
+  if (armful()) return home.armful.press()
   if (tool === 'spray') {
     squirts.on = squirts.owed = true
     squirts.wait = 0
@@ -845,12 +868,13 @@ renderer.domElement.addEventListener('mousedown', (event) => {
 })
 addEventListener('mouseup', () => {
   squirts.on = false
+  home.armful?.release()
   if (!scrub.on || scrub.latched) return
   if (scrub.useful && performance.now() - scrub.since < 220) scrub.latched = true
   else stopScrubbing()
 })
 addEventListener('wheel', (event) => {
-  if (!free() || performance.now() - lastWheel < 260) return
+  if (!free() || armful() || performance.now() - lastWheel < 260) return
   lastWheel = performance.now()
   const there = session.tools()
   const step = event.deltaY < 0 ? there.length - 1 : 1
@@ -866,7 +890,10 @@ addEventListener('keydown', (event) => {
   if (event.repeat || trip) return
   keys.add(event.code)
   if (event.code === 'Space' && clean.hop()) sound.boing()
-  if (/^Digit[1-4]$/.test(event.code)) choose(TOOLS[event.code.at(-1) - 1])
+  if (/^Digit[1-4]$/.test(event.code)) {
+    if (home.armful?.holding) home.armful.leave()
+    choose(TOOLS[event.code.at(-1) - 1])
+  }
   if (event.code === 'KeyE') useHand()
   if (event.code === 'Tab') nextProblem()
   if (event.code === 'KeyP') screen.talking && !onCall ? screen.hurry() : answer()
@@ -1009,7 +1036,7 @@ function tick(dt) {
 
   const ray = gazeRay()
   const hit = free() ? lookedAt(ray) : null
-  const fits = Boolean(hit) && tool !== 'spray' && !haul.holding && !refusal(hit.id)
+  const fits = Boolean(hit) && tool !== 'spray' && !armful() && !refusal(hit.id)
 
   const weary = session.weariness()
   let wipe = null
@@ -1122,6 +1149,10 @@ function tick(dt) {
       continue
     }
     if (event.type === 'new day') continue // his eyes are still closed
+    if (event.type === 'turned') {
+      home.turned(event.problem)
+      continue
+    }
     if (event.type === 'full') {
       screen.hint(whenFull(event.tool), 12)
       sound.stuffed()
@@ -1193,7 +1224,7 @@ function tick(dt) {
   for (const name of ['rag', 'vacuum', 'duster']) screen.full(name, session.fullness(name), name === 'rag' && session.bare() ? 'in the wash' : FULL_WORD[name], name === 'rag' && session.bare())
   const helper = home.pokeables.find((thing) => thing.cleans?.includes(tool))
   const someone = free() ? someoneBefore(hit, ray) : null
-  screen.offer(scrub.on ? '' : helps(someone) && !session.held() && !haul.holding && !clean.visiting ? `Click to ${CLEAN_IT[tool]}` : job?.words ? `<kbd>E</kbd> ${job.words}` : '')
+  screen.offer(scrub.on ? '' : helps(someone) && !session.held() && !armful() && !clean.visiting ? `Click to ${CLEAN_IT[tool]}` : job?.words ? `<kbd>E</kbd> ${job.words}` : '')
   if (emptying) {
     const { into } = emptying
     const amount = 1 + Math.floor(Math.random() * 3)
@@ -1226,8 +1257,8 @@ function tick(dt) {
   quiet = free() && !wipe && !screen.busy && dirty.length ? quiet + dt : 0
   if (quiet > (waits ? 16 : 7)) {
     const { who } = home.chores[pick(dirty, waits++)]
-    if (home.ready()) say(home.earshot?.(who) ?? who, 'waiting')
-    else home.nag()
+    if (!home.ready()) home.nag()
+    else if (!home.mutter?.(who)) say(home.earshot?.(who) ?? who, 'waiting')
     quiet = 0
   }
 
@@ -1243,7 +1274,7 @@ function tick(dt) {
     weary,
     wobble: settings.wobble,
     bare: session.bare(),
-    hug: haul.hug,
+    hug: () => armful()?.hug(),
     onStep: () => sound.footstep(),
     onLand: () => {
       sound.thud(0.22)
@@ -1265,7 +1296,7 @@ function tick(dt) {
   const pointing = !free() ? null
     : haul.holding ? over(home.curb)
       : session.bare() && tool === 'rag' && !clean.visiting ? over(home.pile)
-        : (stuffed && !emptying && helper && !helper.gone) ? over(helper)
+        : (stuffed && !armful() && !emptying && helper && !helper.gone) ? over(helper)
           : binNews > 0 && !home.bin.gone ? over(home.bin)
             : (weary > 0 && home.snackSpot()) || home.guide()
   pointer3d.update(dt, pointing && (home.wayTo?.(pointing) ?? pointing), calm)
