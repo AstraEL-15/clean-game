@@ -190,7 +190,7 @@ export function createGermaphobe({ x, y, z, yaw }) {
     radius: R,
     get center() { return ball.getWorldPosition(new THREE.Vector3()) },
     // For whoever gives her something to do: her hands, and what they're up to.
-    // act: { left, right, leftTurn, rightTurn: where her hands go. look: what she looks at. sleepy: 0 to 1. bigEye: how much bigger. nod }
+    // act: { left, right, leftTurn, rightTurn: where her hands go. look: what she looks at. sleepy: 0 to 1. bigEye: how much bigger. nod. firm: even when she's delighted }
     hands: arms.map(({ hand }) => hand),
     act: (now) => (act = now),
     // How much thinner than round, and how far she leans into it.
@@ -310,7 +310,7 @@ export function createGermaphobe({ x, y, z, yaw }) {
       mask.scale.set(1 + talking * 0.1, 1 + talking * 0.18, 1 + talking * 0.75)
 
       for (const { side, arm, hand, at, goal, from, bend } of arms) {
-        const busy = act && fright < 0.5 && !(delighted && !act.sleepy) && act[side < 0 ? 'left' : 'right']
+        const busy = act && fright < 0.5 && !(delighted && !act.sleepy && !act.firm) && act[side < 0 ? 'left' : 'right']
         // Hands pressed on the glass while she can't see, wringing when she's worried, waving when she's happy.
         if (busy) goal.copy(busy)
         else if (heat > 0.5) goal.set(side * 0.24, -0.1 + (calm ? 0 : 0.03 * Math.sin(time * 14 + side * 1.6)), 0.12) // fists on her hips
@@ -328,7 +328,7 @@ export function createGermaphobe({ x, y, z, yaw }) {
         arm.stretch(from, bend, point.set(0, -0.055, 0).applyEuler(hand.rotation).add(at))
       }
       for (const eye of eyes) {
-        eye.happy = delighted > 0 && !talking && !act?.sleepy
+        eye.happy = delighted > 0 && !talking && !act?.sleepy && !act?.firm
         eye.squint = Math.max(act?.sleepy || (!proud && !talking ? 0.14 : 0), heat * 0.34)
         eye.update(dt, act?.look ?? lookAt)
       }

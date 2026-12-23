@@ -120,6 +120,7 @@ const paid = [
 ]
 
 export const HER_FRIENDSHIP = {
+  power: { name: 'Second Wind', lasts: 1.5 }, // what she shares once they're best friends
   chats: { small, paid },
   // Some mornings the world gets to her before Clean does.
   boils: {
@@ -168,8 +169,31 @@ export const HER_TEMPER = {
     'I felt that in my STEM. ...Fine. FINE. I am not mad. I am HUMMING.',
   ],
   minted: ['Is it WRAPPED? It IS wrapped! It is one of MINE! It came HOME!', 'A mint? For ME? I have only ever been on the GIVING side of mints!'],
+  // Once they're that close.
+  closer: ['Come HERE. No, CLOSER. I have something for you, and it is NOT contagious.'],
+  greets: ['It is YOU! My favorite RISK!', 'My BEST friend! You are winning by a LOT!', 'I waved at the DOOR for practice! And then you came THROUGH it!'],
   cooled: ['I was going to stay mad until THURSDAY. I had it in my CALENDAR. But LOOK at this place!'],
 }
+// The day she has only one name on her list, and it's his.
+export const HER_BEST = {
+  counted: ['Clean. I counted all my FRIENDS today. It took ONE second.', 'It is YOU. You are the whole LIST.'],
+  washed: 'So I washed my HAND. Then I washed the SOAP. I am READY. We are going to TOUCH. Be GENTLE.',
+  vow: 'I will not wash this hand until SIX. ...FIVE THIRTY.',
+  shoo: 'That was my BREATH. I made it MYSELF. Now SHOO, before I get used to HANDS!',
+}
+// The ways to do it. high: how far above the middle of what he sees. gap: how much air is between them. tilt: how far her fingers lean over.
+export const FIVES = [
+  { say: 'High five!', back: 'It was WARM! It was SOFT! It is just a FOOT that says HELLO!', high: 0.1, gap: 0.03, tilt: 0 },
+  { say: 'Low five. Nice and easy.', back: 'So LOW! So BRAVE! I felt that all the way down my STICK!', high: -0.17, gap: 0.03, tilt: 0.7 },
+  { say: 'Air five. Safety first.', back: 'We did not even TOUCH! And I felt EVERYTHING! It was PERFECT!', high: 0.1, gap: 0.16, tilt: 0 },
+]
+export const SECOND_WIND = {
+  name: 'Second Wind',
+  pitch: 520,
+  given: ['Hhhello! I am her breath! She brushed me TWICE!', 'I will be hhhanging around in your lungs. Do you hhhave a window?'],
+  puffs: ['Hhhuff! Hhhuff! I am hhhelping!', 'Hhhurry up and sit down! I am only ONE breath!', 'We are out of puff! I counted! I AM the puff!'],
+}
+
 export const SONGS = ['♪ Scrubby-dub-dub, no germs in the tub! ♪', '♪ You are the shine in my dishwater! ♪', '♪ Nobody dusts it like you do! ♪']
 export const CLEAN_SINGING = { name: 'Clean, singing', pitch: 0, pace: 0.45 } // the song itself is in sound.js
 

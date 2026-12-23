@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Clean the desk</title>
-<meta name="claude:search" content="A silly first-person cleaning game about odd jobs in a town of talking things. The player walks around with big yellow rubber gloves. In the room behind a laundromat they scrub a ticklish desk, vacuum lines into a fluffy rug, dust cobwebs, throw runaway laundry and make a sleepy bed. Then the phone rings: Ms. Germaphobe, a cotton swab living in a soap bubble, pays for getting the germs out of her living room, lends a spray bottle and a vampire vacuum, and hides a little cash around the house. She asks silly questions, and the reply the player picks changes tips, snacks and friendship, or makes her boil like a kettle until somebody sings to her. A new game opens with a two-minute cartoon: a lemon meets a box of baking soda, their fizzy son Clean loses his best friend to a gold sponge trophy, and a rival called Cleaner splashes him with a sports car. A cozy cartoon take on pressure-washing games. Bright chunky 3D with googly eyes, soap bubbles and a hungry washing machine. Played with a keyboard and mouse.">
+<meta name="claude:search" content="A silly first-person cleaning game about odd jobs in a town of talking things. The player walks around with big yellow rubber gloves. In the room behind a laundromat they scrub a ticklish desk, vacuum lines into a fluffy rug, dust cobwebs, throw runaway laundry and make a sleepy bed. Then the phone rings: Ms. Germaphobe, a cotton swab living in a soap bubble, pays for getting the germs out of her living room, lends a spray bottle and a vampire vacuum, and hides a little cash around the house. She asks silly questions, and the reply the player picks changes tips, snacks and friendship, or makes her boil like a kettle until somebody sings to her. Once they are best friends she dares to high-five him and shares her Second Wind, which makes his energy last longer. A new game opens with a two-minute cartoon: a lemon meets a box of baking soda, their fizzy son Clean loses his best friend to a gold sponge trophy, and a rival called Cleaner splashes him with a sports car. A cozy cartoon take on pressure-washing games. Bright chunky 3D with googly eyes, soap bubbles and a hungry washing machine. Played with a keyboard and mouse.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -60,6 +60,7 @@ kbd { font: inherit; font-weight: 900; background: var(--foam); color: var(--ink
 #friend i { position: relative; width: 30px; height: 30px; border-radius: 50%; background: rgba(255, 255, 255, .16); box-shadow: inset 0 0 0 2.5px rgba(255, 255, 255, .75), inset 5px 6px 0 -2px rgba(255, 255, 255, .5); }
 #friend i::before { content: ""; position: absolute; inset: 5px 4px 3px; background: linear-gradient(to top, #ff5f93 calc(var(--fill) * 100%), transparent calc(var(--fill) * 100%)); clip-path: path("M11 21C3 15 0 11 0 6.500A5.600 5.600 0 0 1 11 4A5.600 5.600 0 0 1 22 6.500C22 11 19 15 11 21Z"); }
 #friend i.new { animation: tick .5s cubic-bezier(.3, 2.2, .5, 1); }
+#friend.best b { background: #ffc21a; color: var(--ink); }
 #friend.upset b { background: #e02d1b; animation: ring .09s infinite alternate linear; }
 
 #hint { position: fixed; left: 50%; top: 26px; transform: translateX(-50%); width: max-content; max-width: 92vw; background: var(--ink); color: #fff; border-radius: 16px; padding: 10px 20px 11px; opacity: 0; transition: opacity .25s; pointer-events: none; text-align: center; }
@@ -91,6 +92,8 @@ kbd { font: inherit; font-weight: 900; background: var(--foam); color: var(--ink
 #energy[data-mood=fine] .is-fine, #energy[data-mood=tired] .is-tired, #energy[data-mood=resting] .is-resting, #energy[data-mood=eating] .is-eating { display: inline; }
 #energy .soap::after { content: ""; position: absolute; right: -7px; top: 6px; width: 17px; height: 17px; border-radius: 50%; border: 3px solid #fff; background: rgba(255, 255, 255, .35); box-shadow: -7px 21px 0 -3px rgba(255, 255, 255, .85); opacity: 0; }
 #energy[data-mood=resting] .soap::after, #energy[data-mood=eating] .soap::after { opacity: 1; animation: foam .7s infinite alternate ease-in-out; }
+#energy.longer { width: 345px; }
+#energy.longer::after { content: ""; position: absolute; right: -15px; top: -15px; width: 33px; height: 33px; border-radius: 50%; border: 3px solid #fff; background: radial-gradient(circle at 34% 30%, #fff 0 13%, transparent 15%), rgba(150, 225, 255, .6); box-shadow: 0 3px 0 rgba(43, 23, 69, .4); animation: foam 1.4s infinite alternate ease-in-out; }
 #energy.golden .soap { background: #ffc72e; box-shadow: inset 0 -8px 0 #e09a12, inset 0 6px 0 rgba(255, 255, 255, .7), 0 0 18px rgba(255, 205, 60, .65); }
 #energy span { position: absolute; right: 20px; top: 50%; translate: 0 -54%; color: #fff; font: 400 23px/1 var(--loud); opacity: 0; transition: opacity .3s; }
 #energy[data-mood=tired] span { opacity: 1; }
@@ -184,8 +187,9 @@ kbd { font: inherit; font-weight: 900; background: var(--foam); color: var(--ink
 #trip span { font-size: 21px; font-weight: 900; }
 
 /* Lifted above the speech bubble when there's no room beside it. */
-@media (max-width: 1290px) { #energy { bottom: 172px; } #pocket { right: auto; left: calc(100% + 17px); bottom: 9px; } .asking #energy { visibility: hidden; } }
-@media (max-width: 1000px) { #energy { width: 190px; height: 58px; } #energy .face { top: 8px; } #energy span { font-size: 18px; right: 14px; } }
+@media (max-width: 1290px) { #energy { bottom: 172px; } #pocket { right: auto; left: calc(100% + 17px); bottom: 9px; } .asking #energy { visibility: hidden; } #energy.longer #pocket { left: calc(100% + 34px); } }
+@media (min-width: 1291px) { #energy.longer #pocket { right: 27px; } }
+@media (max-width: 1000px) { #energy { width: 190px; height: 58px; } #energy.longer { width: 236px; } #energy.longer #pocket { left: calc(100% + 26px); } #energy .face { top: 8px; } #energy span { font-size: 18px; right: 14px; } }
 
 @media (max-height: 760px) { #phone { width: 150px; gap: 6px; } #phone b { font-size: 18px; } #list { padding: 12px 15px 11px; width: 236px; } #list h2 { font-size: 20px; margin-bottom: 7px; } #list ul { gap: 5px; } #list li { font-size: 14.5px; } #list strong { margin-top: 8px; font-size: 18px; } }
 @media (min-width: 1001px) { .has-list #hint { max-width: calc(100vw - 620px); } }

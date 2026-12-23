@@ -6,6 +6,7 @@ import { createPointer } from './bin.js'
 import { memory } from './memory.js'
 import { FOLKS, HOUSES, JOBS, PROBLEMS } from './jobs.js'
 import { GOSSIP } from './gossip.js'
+import { SECOND_WIND } from './herchats.js'
 import { createBackRoom } from './backroom.js'
 import { createFamilyPlace } from './family.js'
 import { createGermaphobePlace } from './germaphobe.js'
@@ -255,6 +256,7 @@ function warmUp() {
   renderer.setViewport(0, 0, innerWidth, innerHeight)
   for (const thing of cautious) thing.frustumCulled = true
   treats.reset()
+  home.hideAgain?.()
 }
 let mess = 0
 function begin(setup) {
@@ -269,6 +271,7 @@ function begin(setup) {
   toldToWipe = false
   screen.rank(RANKS[session.rank()])
   screen.golden(session.treasures().includes('golden soap'))
+  screen.longer(session.powers().includes(SECOND_WIND.name))
   if (!session.tools().includes(tool)) choose('rag')
   game.showTools()
 }
@@ -1226,6 +1229,7 @@ function tick(dt) {
       lastTired = time
       sound.yawn()
       if (session.pocket().mint) screen.hint('Clean is pooped. Press <kbd>F</kbd> to eat the mint in your pocket', 9)
+      else if (session.powers().includes(SECOND_WIND.name) && !screen.busy && Math.random() < 0.6) say(SECOND_WIND, 'puffs', false)
       else if (!home.tired()) screen.hint('Clean is pooped. Stop for a breather and he perks right up', 9)
       continue
     }

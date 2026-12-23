@@ -183,6 +183,8 @@ export function createScreen({ settings, onStart, onStartOver, onSetting, onLett
     },
     // Whether that soap is made of gold.
     golden: (on) => soap.classList.toggle('golden', on),
+    // Whether somebody gave him some of theirs, which makes it a longer piece of soap.
+    longer: (on) => find('energy').classList.toggle('longer', on),
     // What the name badge says about Clean.
     rank: (name) => (find('rank').textContent = name),
     promote(name) {
@@ -257,9 +259,10 @@ export function createScreen({ settings, onStart, onStartOver, onSetting, onLett
       says.classList.remove('on')
     },
 
-    // How somebody feels about Clean: { name, points, most, upset }. It shows for a moment, or for as long as they're asking him something.
-    friend({ name, points, most, upset }, better = 0) {
-      friend.querySelector('b').textContent = upset ? `${name} is boiling` : better > 0 ? `${name} likes that` : name
+    // How somebody feels about Clean: { name, points, most, upset, best }. It shows for a moment, or for as long as they're asking him something.
+    friend({ name, points, most, upset, best }, better = 0) {
+      friend.querySelector('b').textContent = upset ? `${name} is boiling` : best === 'yes' ? `${name}, best friend` : better > 0 ? `${name} likes that` : name
+      friend.classList.toggle('best', best === 'yes')
       friend.classList.toggle('upset', Boolean(upset))
       friend.querySelector('p').replaceChildren(...Array.from({ length: most / 2 }, (_, i) => {
         const bubble = document.createElement('i')

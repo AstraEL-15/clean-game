@@ -37,7 +37,14 @@ function createMark() {
     g.textAlign = 'center'
     g.fillText('!!', 128, 132)
   })
-  const looks = [dots, angry].map((map) => new THREE.MeshBasicMaterial({ map, transparent: true, toneMapped: false, depthWrite: false }))
+  const heart = draw('#ff5f93', '#ffffff', (g) => {
+    g.beginPath()
+    g.moveTo(128, 134)
+    g.bezierCurveTo(50, 84, 82, 34, 128, 66)
+    g.bezierCurveTo(174, 34, 206, 84, 128, 134)
+    g.fill()
+  })
+  const looks = [dots, angry, heart].map((map) => new THREE.MeshBasicMaterial({ map, transparent: true, toneMapped: false, depthWrite: false }))
   const sign = mesh(new THREE.PlaneGeometry(0.44, 0.378), looks[0], [0, 0, 0], [0, 0, 0], { cast: false, receive: false })
   sign.renderOrder = 4
   sign.visible = false
@@ -45,8 +52,8 @@ function createMark() {
 }
 
 // id: whose house. who: how they talk, with lines for all of this. body: { center, radius, lid(out), heat, bump(hard), boiling, sing }.
-// out: where things they give him come from.
-export function createSmallTalk(game, { id, who, body, scene, out = () => body.center }) {
+// out: where things they give him come from. best(ask): what happens on the day they're best friends, as steps for a conversation.
+export function createSmallTalk(game, { id, who, body, scene, best, out = () => body.center }) {
   const { camera, clean, particles, screen, sound, treats } = game
   const session = () => game.session()
   const { sign, looks } = createMark()
@@ -62,6 +69,7 @@ export function createSmallTalk(game, { id, who, body, scene, out = () => body.c
   const steamAt = new THREE.Vector3()
   const show = (change) => screen.friend({ name: who.name, ...session().friend(id) }, change)
   const boils = () => Boolean(session().friend(id)?.upset)
+  const close = () => Boolean(best) && session().friend(id)?.best === 'ready'
 
   // A question that waits for an answer.
   const question = (text, replies, pick) => ({
@@ -167,14 +175,18 @@ export function createSmallTalk(game, { id, who, body, scene, out = () => body.c
 
   return {
     get boils() { return boils() },
+    // Whether today is the day.
+    get close() { return close() },
     asking,
     // Starts whatever there is to talk about. Says whether there was anything.
     start(onEnd) {
       const { upset } = session().friend(id)
-      const steps = upset ? [line(upset.over === 'words' ? next('wasRude') : upset.over), ...soothing()] : session().chat(id, 'paid') ? asking('paid') : asking('small')
+      const steps = close() ? best((text, replies, pick) => wait(question(text, replies, pick))) : upset ? [line(upset.over === 'words' ? next('wasRude') : upset.over), ...soothing()] : session().chat(id, 'paid') ? asking('paid') : asking('small')
       if (!steps.length) return false
       screen.dismissHint()
-      screen.converse(steps, { onEnd: () => onEnd(boils()) })
+      // One good answer can be all it takes.
+      const was = close()
+      screen.converse(steps, { onEnd: () => (!was && close() ? this.start(onEnd) : onEnd(boils())) })
       return true
     },
     // Lines for whoever is boiling, whatever they were going to say.
@@ -195,14 +207,15 @@ export function createSmallTalk(game, { id, who, body, scene, out = () => body.c
         particles.notes(camera.position.clone().addScaledVector(away, 0.7).add(steamAt.set(0, -0.2, 0)), away.multiplyScalar(1.3), 1)
       }
       if (seen && body.heat > 0.3 && Math.random() < dt * 26 * body.heat) particles.steam(body.lid(steamAt), 1, 0.7)
-      sign.visible = seen && free && !cold && !screen.talking && (boiling || Boolean(session().chat(id, 'paid') ?? session().chat(id, 'small')))
+      sign.visible = seen && free && !cold && !screen.talking && (boiling || close() || Boolean(session().chat(id, 'paid') ?? session().chat(id, 'small')))
       if (!sign.visible) return
-      sign.material = looks[boiling ? 1 : 0]
+      sign.material = looks[boiling ? 1 : close() ? 2 : 0]
       sign.position.copy(body.center)
       sign.position.y += body.radius + 0.34 + (calm ? 0 : 0.035 * Math.sin(time * 3.2))
       sign.quaternion.copy(camera.quaternion)
       if (!calm) sign.rotateZ(boiling ? Math.sin(time * 21) * 0.07 : Math.sin(time * 1.9) * 0.05)
     },
     showAll: () => (sign.visible = true),
+    hide: () => (sign.visible = false),
   }
 }

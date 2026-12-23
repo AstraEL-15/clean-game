@@ -36,6 +36,7 @@ const folks = {
       ],
     },
     boils: { from: 3, every: 4, over: ['a stamp', 'a pigeon'] },
+    power: { name: 'Deep breath', lasts: 1.5 },
     words: [
       { replies: [{ say: 'Calm down.', back: 'I AM CALM!' }, { say: 'You were right.', back: 'I was?', right: true }] },
       { replies: [{ say: 'It is your hat.', back: 'THE HAT IS FINE!' }, { say: 'I like the hat.', back: 'You do?', right: true }] },
@@ -294,4 +295,69 @@ test('saves from before anybody talked back still work, and so does nonsense', (
     assert.equal(game.chat('aunt', 'small').id, 'weather')
   }
   assert.equal(createSession({ surfaces: [], things: [] }).friend('aunt'), null, 'and nobody has to know anybody')
+})
+
+test('good work makes friends too, even without a word', () => {
+  const game = aunt({ jobs: { aunt: 'accepted' } })
+  scrub(game, 'table')
+  wait(game, 0.1)
+  assert.equal(points(game), 1)
+  say(game, 'paid', true)
+  assert.equal(points(game), 2)
+  const next = nextDay(game)
+  scrub(next, 'cobweb')
+  wait(next, 0.1)
+  assert.equal(points(next), 3)
+})
+
+const nearly = { ...met, friends: { aunt: { points: 9 } } }
+test('the best friends there are share something, but only once', () => {
+  const game = aunt(nearly)
+  assert.equal(game.friend('aunt').best, 'no')
+  assert.equal(game.befriend('aunt'), null, 'not that close yet')
+  say(game, 'small', true)
+  assert.equal(game.friend('aunt').best, 'ready')
+  assert.equal(game.befriend('aunt').name, 'Deep breath')
+  assert.equal(game.friend('aunt').best, 'yes')
+  assert.equal(game.befriend('aunt'), null)
+})
+
+test('nobody shares anything while they are boiling', () => {
+  const game = aunt({ ...met, friends: { aunt: { points: 10 } } })
+  assert.equal(game.friend('aunt').best, 'ready')
+  say(game, 'small', false)
+  assert.equal(game.friend('aunt').best, 'no')
+  assert.equal(game.befriend('aunt'), null)
+  game.comfort('aunt', 'song')
+  assert.equal(game.friend('aunt').best, 'ready')
+})
+
+// How much energy ten seconds of rubbing takes.
+const tiring = (pockets) => {
+  const game = aunt({ jobs: { aunt: 'accepted' }, ...pockets })
+  for (let i = 0; i < 600; i++) game.stroke({ surface: 'table', tool: 'rag', from: [i % 2 ? 0.1 : 0.3, 0.05 + (i % 7) * 0.05], to: [i % 2 ? 0.3 : 0.1, 0.05 + (i % 7) * 0.05], dt: 1 / 60 })
+  return 1 - game.energy()
+}
+test('with a best friend, his energy lasts half as long again', () => {
+  const usual = tiring({})
+  const better = tiring({ friends: { aunt: { points: 10, best: true } } })
+  assert.ok(usual > 0.01, `it took ${usual}`)
+  assert.ok(Math.abs(usual / better - 1.5) < 0.02, `${usual} and ${better}`)
+  assert.equal(tiring({ friends: { aunt: { points: 10 } } }), usual, 'not before they share it')
+})
+
+test('what a best friend gave him stays, whatever he says next, and wherever he goes', () => {
+  let game = aunt({ ...met, friends: { aunt: { points: 10 } } })
+  game.befriend('aunt')
+  say(game, 'small', false)
+  assert.equal(game.friend('aunt').best, 'yes')
+  game = nextDay(game)
+  assert.equal(game.friend('aunt').best, 'yes')
+  assert.equal(aunt(JSON.parse(JSON.stringify(game.pockets()))).friend('aunt').best, 'yes')
+  assert.deepEqual(game.powers(), ['Deep breath'])
+})
+
+test('a save that makes no sense gives nothing away', () => {
+  for (const best of ['yes', 1, {}, null]) assert.equal(aunt({ ...met, friends: { aunt: { points: 2, best } } }).friend('aunt').best, 'no')
+  assert.deepEqual(aunt(met).powers(), [])
 })

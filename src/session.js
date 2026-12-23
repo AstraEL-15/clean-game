@@ -335,7 +335,7 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
       carried[tool] += cleaned
       rested = 0
       if (cleaned > HARDLY * dt) {
-        energy = Math.max(0, energy - dt / (LASTS * (perfection.owns('golden soap') ? GOLDEN : 1) * (today.fed ? FED : 1)))
+        energy = Math.max(0, energy - dt / (LASTS * (perfection.owns('golden soap') ? GOLDEN : 1) * friendship.lasts() * (today.fed ? FED : 1)))
         if (energy < LOW && !tired) {
           tired = true
           events.push({ type: 'tired' })
@@ -464,8 +464,12 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
     jobs: () => ({ ...jobs }),
     money: () => money,
 
-    // How somebody feels about Clean: { points, most, upset: { over } }, or null for a stranger. upset: null if they're fine.
+    // How somebody feels about Clean: { points, most, upset: { over }, best }, or null for a stranger. upset: null if they're fine.
+    // best: 'ready' when they'd like to share their power with him, and 'yes' once they have.
     friend: friendship.look,
+    // They share it: { name, lasts }, or null if they're not that close. Clean keeps it, whatever he says next.
+    befriend: friendship.befriend,
+    powers: friendship.powers,
     // What they'd like to hear from him: { id, ask, replies }, or null. kind: 'small' talk once a day, or 'paid' once after a job.
     chat: (id, kind) => (jobs[id] ? friendship.chat(id, kind, day) : null),
     // He says one of those things. Says what came of it: { back, feels, tip, gives, upset }. Whatever it is, he keeps his pay.

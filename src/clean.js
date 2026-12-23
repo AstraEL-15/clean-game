@@ -1,6 +1,6 @@
 // Clean himself: walking, jumping, looking, and two stretchy arms in big rubber gloves.
 import * as THREE from 'three'
-import { COLORS, Spring, box, clamp, ease, group, mesh, smooth, toon } from './look.js'
+import { COLORS, Spring, box, clamp, ease, group, mesh, mix, smooth, toon } from './look.js'
 import { NoodleArm } from './noodle.js'
 import { createDuster, createSprayBottle, createVacuum } from './tools.js'
 
@@ -268,8 +268,8 @@ export function createClean(scene, camera) {
     },
     get visiting() { return Boolean(errand) },
     get freeHandAt() { return arms[1].place },
-    // Shoots the free hand out to a spot and back. at() is asked every frame, so it can follow something.
-    reachFor: (at, seconds = 0.36) => (stretch = { at, left: seconds, length: seconds }),
+    // Shoots the free hand out to a spot and back. at() is asked every frame, so it can follow something. flat: palm first, fingers up.
+    reachFor: (at, seconds = 0.36, { flat = false } = {}) => (stretch = { at, flat, left: seconds, length: seconds }),
     fling() {
       flick = 1
       stretch = null
@@ -422,6 +422,8 @@ export function createClean(scene, camera) {
         goal.applyMatrix4(camera.matrixWorld)
         tilt.set(0.35 - 0.5 * droop * (1 - carrying) + joy * 0.95, side * 0.22 + (main ? 0 : -Math.sin(jab * Math.PI) * 0.2), -side * 0.25 + joy * Math.sin(time * 12) * 0.35)
         if (spraying(main) && !joy) tilt.set(kick * 0.9, 0.12, -0.06)
+        const flat = !main && stretch?.flat ? reaching : 0
+        if (flat) tilt.set(mix(tilt.x, 1.42, flat), mix(tilt.y, 0, flat), mix(tilt.z, 0.06, flat))
         turn.copy(camera.quaternion).multiply(tiltTurn.setFromEuler(tilt))
         if (spraying(main) && aimAt && !joy) {
           toTarget.lookAt(place, aimAt, up)
@@ -457,7 +459,7 @@ export function createClean(scene, camera) {
         place.z = ease(place.z, goal.z, hold, dt)
         hand.position.copy(place)
         hand.quaternion.slerp(turn, 1 - Math.exp(-26 * dt))
-        arm.pose(held ? 0.3 + 0.35 * hugging : spraying(main) ? 0.95 + kick - 0.8 * joy : holding(main) ? 1.35 : main ? 0.55 - 0.35 * contact - 0.3 * joy : 0.32 - 0.3 * joy - 0.2 * jab + 1.05 * Math.max(carrying, reaching > 0.9 ? 1 : 0) * (1 - flick), time, 0.05 + 0.4 * joy)
+        arm.pose(held ? 0.3 + 0.35 * hugging : spraying(main) ? 0.95 + kick - 0.8 * joy : holding(main) ? 1.35 : main ? 0.55 - 0.35 * contact - 0.3 * joy : 0.32 - 0.3 * joy - 0.2 * jab + 1.05 * Math.max(carrying, reaching > 0.9 && !flat ? 1 : 0) * (1 - flick) - 0.3 * flat, time, 0.05 + 0.4 * joy + 0.25 * flat)
 
         const wrist = V(0, 0, 0.115).applyQuaternion(hand.quaternion).add(place)
         const shoulder = camera.position.clone().addScaledVector(right, side * 0.3).addScaledVector(forward, -0.05)

@@ -43,3 +43,22 @@ export function chat(how = {}) {
   }
 }
 export { answer }
+// Plays the day she and Clean become best friends, up to a certain moment. pick: which kind of five.
+export function best(stage, pick = 1, frames = 0) {
+  const five = T.home.parts.highFive
+  if (!five.stage) {
+    near(1.9)
+    for (let i = 0; i < 3 && five.stage !== 'dares'; i++) {
+      if (!T.screen.talking) tap('KeyE')
+      until(() => T.screen.asking || five.stage === 'dares')
+      if (five.stage !== 'dares') tap('Digit2')
+    }
+  }
+  if (five.stage === 'dares' && stage !== 'dares') {
+    until(() => T.screen.asking)
+    tap(`Digit${pick}`)
+  }
+  until(() => five.stage === stage)
+  step(frames)
+  return five.stage
+}

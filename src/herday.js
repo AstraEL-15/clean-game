@@ -309,11 +309,11 @@ export function createHerDay(her, life, { house, habits, use, world }) {
       const { x, y, z } = life.at
       return [[0, 0], [0.8, 0], [-0.8, 0], [0, 0.8], [0, -0.8]].map(([dx, dz]) => house.roomAt(x + dx, z + dz, y)).filter(Boolean)
     },
-    // loud: he's close enough to hear it.
-    update(dt, t, { loud }) {
+    // loud: he's close enough to hear it. busy: she needs her hands for something better.
+    update(dt, t, { loud, busy: elsewhere = false }) {
       const { at, speed, lift } = life
       const habit = habits.find(({ id }) => id === life.doing)
-      const id = life.arrived && life.there ? habit.id : null
+      const id = life.arrived && life.there && !elsewhere ? habit.id : null
       if (id !== last) show(id)
 
       // --- Where she is ---

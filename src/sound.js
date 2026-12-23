@@ -500,6 +500,17 @@ export function createSound() {
     fond() {
       ;[7, 12, 16].forEach((n, i) => tone({ from: note(n), after: i * 0.085, length: 0.5, loud: 0.1 }))
     },
+    // The loudest high five anyone ever made, going round the whole house.
+    smack() {
+      ;[[0.42, 0], [0.14, 0.17], [0.06, 0.34]].forEach(([loud, after]) => [900, 2300].forEach((hz) => hiss({ hz, length: 0.07, loud, after, q: 0.7 })))
+      tone({ from: 190, to: 70, length: 0.16, loud: 0.3 })
+      ;[0, 4, 7, 11, 14].forEach((n, i) => tone({ from: note(n), after: 0.1 + i * 0.05, length: 1.3, loud: 0.07, attack: 0.02 }))
+    },
+    // A deep breath in, and a careful one out.
+    gust(seconds) {
+      for (let i = 0; i < 6; i++) hiss({ hz: 500 + i * 190, length: 0.16, loud: 0.05 + i * 0.015, after: i * 0.115, q: 1.3 })
+      for (let i = 0; i < 8; i++) hiss({ hz: 1500 - i * 110, length: 0.22, loud: 0.13 - i * 0.012, after: 0.85 + (i * (seconds - 0.85)) / 8, q: 0.9 })
+    },
     // Clean sings. which: the first, second or third thing he knows.
     song(which) {
       const [tune, beat] = [
