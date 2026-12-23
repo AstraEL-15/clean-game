@@ -194,7 +194,8 @@ export function createScreen({ settings, onStart, onStartOver, onSetting, onLett
       }
       phone.classList.toggle('talking', Boolean(call?.talking))
     },
-    // The job's list. { title, tasks: [{ words, done }], pays, paid }, or null.
+    // The job's list. { title, day, tasks: [{ words, done, kind }], pays, paid, note }, or null.
+    // kind: a 'problem' in the house, the one he 'picked', or a 'task' that belongs to it.
     list(job) {
       const now = JSON.stringify(job)
       if (now === listed) return
@@ -204,16 +205,20 @@ export function createScreen({ settings, onStart, onStartOver, onSetting, onLett
       document.body.classList.toggle('has-list', Boolean(job))
       if (!job) return
       find('job').textContent = job.title
-      find('tasks').replaceChildren(...job.tasks.map((task, i) => {
+      find('day').textContent = job.day ? `Day ${job.day}` : ''
+      find('tasks').replaceChildren(...job.tasks.map((task) => {
         const item = document.createElement('li')
         item.textContent = task.words
         item.classList.toggle('done', task.done)
-        item.classList.toggle('new', task.done && before?.title === job.title && !before.tasks[i].done)
+        if (task.kind) item.classList.add(task.kind)
+        const was = before?.title === job.title && before.tasks.find(({ words }) => words === task.words)
+        item.classList.toggle('new', Boolean(was) && task.done && !was.done)
         item.setAttribute('aria-label', `${task.words}: ${task.done ? 'done' : 'to do'}`)
         return item
       }))
       find('pays').textContent = job.paid ? `PAID $${job.pays}` : `Pays $${job.pays}`
-      find('pays').classList.toggle('paid', job.paid)
+      find('pays').classList.toggle('paid', Boolean(job.paid))
+      find('note').innerHTML = job.note ?? ''
     },
     // What's in Clean's pocket. It counts up as the money lands. null hides it.
     money(amount) {
@@ -236,8 +241,10 @@ export function createScreen({ settings, onStart, onStartOver, onSetting, onLett
       }
     },
     // Soapsuds over the whole screen, from 0 to 1, with a word about where he's going.
-    trip(suds, [title, aside] = []) {
+    // look: 'night' and 'morning' are eyelids instead.
+    trip(suds, [title, aside] = [], look = '') {
       trip.hidden = suds <= 0
+      if (trip.className !== look) trip.className = look
       trip.style.setProperty('--suds', suds)
       if (title === undefined) return
       trip.children[0].textContent = title

@@ -2,6 +2,7 @@
 // A new customer means a new entry here and a place to clean.
 import { HER_HOUSE, NOSY } from './herhouse.js'
 import { HER_DAY } from './herlines.js'
+import { HER_PROBLEMS } from './herproblems.js'
 import { across, blobs, cloudy, randomFrom, scratched, smooth, writeInDust } from './messes.js'
 
 // --- Ms. Germaphobe: a cotton swab who lives in a soap bubble ---
@@ -52,13 +53,31 @@ export const GERMAPHOBE = {
     laundry: ['Every tissue! In the bin! That is my whole love language! Now get that bin OUT of here!'],
     curb: ['He went OUT there? And he came BACK? Somebody hose him down! TWICE!'],
     bubble: ["I can SEE! Is that you? You're much shorter than your voice!"],
+    bunnies: ['Are they GONE? All of them? Even the LIBRARIAN?'],
+    prints: ['The wall! It is a WALL again! It was a DIARY!'],
+    splats: ['She is TEAL! I forgot she was TEAL!'],
+    skids: ['I can see the floor! Hello, floor! We are not leaving you alone with her again!'],
   },
+  // A new day, and she has been listening to the walls all night.
+  morning: [
+    'Good morning! It is a TERRIBLE morning! Pick a disaster! I can not look!',
+    "You're back! So are THEY! I made a list! I made it with GLOVES on!",
+    'I did not sleep. I heard things. I made a list of the things. Pick one!',
+  ],
+  enough: 'And that is enough sparkle for one day! Go home! SLEEP! Tomorrow there is MORE!',
+  // One a day is plenty.
+  tomorrow: [
+    'Not TODAY! One disaster a day! I have a very small heart! It is made of COTTON!',
+    'Tomorrow! Go to BED! Clean kids sleep in clean beds!',
+    'You already saved me once today! Pace yourself! Pace ME!',
+  ],
   // After the last thing on the list. Then she pays.
   paying: [
     "It's clean. It's REALLY clean. I would breathe in, but let's not rush things.",
     'pay',
     "Forty-five dollars. I washed it twice. That is NOT money laundering if you use real soap.",
-    'Come back any time! Call first. Then shower. Then call again.',
+    'That is ONE. One a day! Germs need time to be sad. Now go home and SLEEP!',
+    '...Did you hear that? Upstairs. Something HOPPED.',
   ],
   wiped: ["That's my BUBBLE! Well. All right. Since you're here."],
   sprayed: ['OOH! Pine! My favorite tree! From a distance!', 'More! I want to be MARINATED!'],
@@ -306,7 +325,11 @@ const terms = ({ id, pays, lends, tasks, cash }) => ({
   cash,
 })
 
-// Every job there is. after: how many chores Clean has finished before they dare to call.
+// Everything else that's wrong there, with a mess on each surface. The same every time, so half a job is still half a job tomorrow.
+const trouble = ({ problems }) => problems.flatMap(({ id: problem, patches }) => patches.map((patch) => ({ ...patch, problem, made: patch.make(0, patch.size) })))
+const surfaceOf = ({ id, size, mess, up, fine, problem, who, made: { dirt, sticky } }) => ({ id, ...size, mess, up, fine, problem, dirt, sticky, lines: who.whileCleaning })
+
+// Every job there is. problems: what else is wrong in that house. after: how many chores Clean has finished before they dare to call.
 export const JOBS = {
   germaphobe: {
     id: 'germaphobe',
@@ -323,6 +346,8 @@ export const JOBS = {
       { id: 'curb', words: 'Take Dustin Bin to the curb' },
       { id: 'bubble', words: "Wipe my bubble. I can't see OUT" },
     ],
+    words: 'Germs in the living room', // what the first job is called, once it's one of many
+    problems: HER_PROBLEMS,
     cash: [
       { id: 'under Sofia', amount: 2 }, { id: 'behind Grandpa', amount: 5 }, { id: 'in Planthony', amount: 3 },
       { id: 'in the clock', amount: 3 }, { id: 'in the cookie jar', amount: 4 }, { id: 'in the lint', amount: 5 },
@@ -335,7 +360,8 @@ export const JOBS = {
     ],
     walk: ['Walking to Ms. Germaphobe\'s', 'You washed your hands on the way. In a puddle.'],
     open(seed) {
-      const mess = { table: makeGermPuddles(seed), rug: makeConfetti(seed), bubble: makeFog(seed) }
+      const more = trouble(this)
+      const mess = { table: makeGermPuddles(seed), rug: makeConfetti(seed), bubble: makeFog(seed), ...Object.fromEntries(more.map(({ id, made }) => [id, made])) }
       return {
         ...terms(this),
         mess,
@@ -349,8 +375,12 @@ export const JOBS = {
             { at: 0.4, text: "I drew that! It says HELP! ...You could have READ it!" },
             { at: 0.75, text: 'There is a whole ROOM out here! Has it always been this... room?' },
           ] },
+          ...more.map(surfaceOf),
         ],
       }
     },
   },
 }
+
+// Every other problem in town, for the rules.
+export const PROBLEMS = Object.values(JOBS).flatMap(({ id: house, problems }) => problems.map(({ id, pays, tasks }) => ({ id, house, pays, tasks: tasks.map((task) => task.id) })))

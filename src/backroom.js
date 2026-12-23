@@ -88,6 +88,13 @@ export function createBackRoom(game) {
     }
   }
 
+  // He only sleeps once he has done a job, and not by accident: the last pull on the blanket is the same key.
+  const tired = () => Object.values(session().jobs()).includes('done')
+  const bedtime = () => tired() && session().cleanliness('bed') === 1 && !session().held() && game.time() - lastTug > 1.2
+  // Everything wrong at the house he goes to now, that nobody has solved yet.
+  const waiting = () => session().problems(lastJob()[0]).filter(({ solved }) => !solved)
+  let upAndAbout = 0 // seconds the arrow keeps pointing at the door on a new day
+
   function tug() {
     if (game.time() - lastTug <= 0.32) return
     lastTug = game.time()
@@ -150,7 +157,28 @@ export function createBackRoom(game) {
     },
     bin, binRoom: scene, curb: room.chute, pile: room.pile,
     hello: () => say(DESKMOND, 'hello'),
-    arrived: () => say(DESKMOND, 'welcome'),
+    arrived() {
+      if (!session().doneForToday()) return say(DESKMOND, 'welcome')
+      say(BEDWARD, 'bedtime')
+      screen.hint(session().cleanliness('bed') === 1 ? 'What a day. Press <kbd>E</kbd> on <b>Bedward</b> to go to bed' : 'What a day. Make <b>Bedward</b> first, and then go to bed', 12)
+    },
+    // While his eyes are still closed.
+    wake() {
+      snacks.restock(session().snacks())
+      Object.assign(clean.look, { yaw: -Math.PI / 2 })
+    },
+    woke() {
+      say(BEDWARD, 'morning')
+      upAndAbout = 12
+      const left = waiting().length
+      if (left) screen.hint(`${left} ${left === 1 ? 'problem' : 'problems'} left at ${JOBS[lastJob()[0]].place}. Press <kbd>Tab</kbd> to pick one, then go through the purple door`, 14)
+    },
+    // Tab, from home.
+    tomorrow: () => screen.hint('One problem a day. Go to bed first: press <kbd>E</kbd> on <b>Bedward</b>', 7),
+    picked() {
+      upAndAbout = 10
+      screen.hint('Good choice. Go through the purple door and press <kbd>E</kbd>', 8)
+    },
     ready: () => true,
     mayMess: () => true,
     // Where the door leads: to whoever called.
@@ -158,7 +186,9 @@ export function createBackRoom(game) {
     // Points the way to a new job until he has been there once.
     guide() {
       const [id, state] = lastJob()
-      return state === 'accepted' && !screen.talking && !game.visited(id) ? door.top : null
+      if (screen.talking) return null
+      if (session().doneForToday()) return bed.center.clone().setY(bed.top)
+      return (state === 'accepted' && !game.visited(id)) || upAndAbout > 0 ? door.top : null
     },
 
     // A new mess: what the rules need to know, and how to show it.
@@ -194,7 +224,8 @@ export function createBackRoom(game) {
       const snack = snacks.busy ? null : snacks.aim(ray)
       if (snack) return { words: snack.kind === 'can' ? 'drink Can-dice' : 'eat a Banano', run: () => eat(snack) }
       const cover = nextCover()
-      return cover && bed.aim(ray) ? { words: `pull up the ${cover}`, run: tug } : null
+      if (cover && bed.aim(ray)) return { words: `pull up the ${cover}`, run: tug }
+      return bedtime() && bed.aim(ray) ? { words: 'go to bed', run: game.sleep } : null
     },
     // Whether this thing was thrown at this someone on purpose.
     belongs: (thing, target) => (target === lostSock && thing.goes === 'basket') || (target === bed && thing.goes === 'bed'),
@@ -224,6 +255,7 @@ export function createBackRoom(game) {
 
     update(dt, { calm, helper, job, lookAt, mouth, stuffed, things, time, weary }) {
       const open = (who) => (mouth.speaker === who ? mouth.open : 0)
+      upAndAbout = Math.max(0, upAndAbout - dt)
       snacks.talking = { who: mouth.speaker, open: mouth.open }
       snacks.update(dt, { hand: clean.freeHandAt, yaw: clean.look.yaw, bin: bin.mouth, lookAt, wanted: weary > 0, calm })
       bed.talking = open(bed.who)

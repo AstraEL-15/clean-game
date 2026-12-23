@@ -69,6 +69,22 @@ export function createGarage(root) {
   )
   body.position.set(car.x, 0, car.z)
   body.rotation.y = Math.PI / 2
+  // What she wore to the beach.
+  const shades = toon(0x2b1745, { rim: 0.9, grain: 0 })
+  const ring = painting(256, 16, (g) => {
+    for (let i = 0; i < 16; i++) {
+      g.fillStyle = i % 2 ? '#ffffff' : '#ff5f93'
+      g.fillRect(i * 16, 0, 16, 16)
+    }
+  })
+  const outfit = group(
+    ...[-0.42, 0.42].map((x) => mesh(box(0.42, 0.28, 0.07, 0.034), shades, [x, 0.74, 1.4], [-0.08, 0, 0])),
+    mesh(new THREE.CapsuleGeometry(0.022, 0.4, 4, 10).rotateZ(Math.PI / 2), shades, [0, 0.8, 1.42]),
+    mesh(new THREE.TorusGeometry(0.42, 0.115, 16, 44).rotateX(Math.PI / 2), toon(0xffffff, { map: ring, rim: 0.6 }), [0, 1.5, -0.2], [0.09, 0, 0.12]),
+    mesh(new THREE.PlaneGeometry(0.5, 0.16), toon(0xffffff, { rim: 0, map: sign(400, 128, '#fff3d6', '#e0345f', [['3 MILES', 84]]) }), [0, 0.3, 1.4], [0, 0, 0], { cast: false }),
+  )
+  outfit.visible = false
+  body.add(outfit)
   let revving = 0
   home.add({
     who: CARLOTTA, body, look, say: [lips], bounce: 160, center: new THREE.Vector3(car.x + 0.9, 0.7, car.z), radius: 0.8,
@@ -83,5 +99,5 @@ export function createGarage(root) {
     },
   })
   melt(root)
-  return home
+  return { ...home, beach: (on) => (outfit.visible = on) }
 }

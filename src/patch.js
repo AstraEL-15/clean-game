@@ -1,0 +1,95 @@
+// A mess that isn't anybody in particular: on a floor, up a wall, or all over a car. Any house can have as many as it likes.
+import * as THREE from 'three'
+import { createBits } from './bits.js'
+import { createFilth } from './filth.js'
+import { clamp, group, smooth } from './look.js'
+import { melt } from './melt.js'
+
+const EDGE = 0.1 // how far beside it still counts as pointing at it
+
+// who: whoever speaks up for it. at: its middle. faces: 'up', or which way a wall looks (0 is south).
+// bits: loose things lying on it, as kinds for createBits. critters(root, size): whoever lives in it.
+// extras: things that stand on it until it's clean, seen from the root: x and z along the picture, y away from it.
+export function createPatch({ who, size, at, faces, mess = 'dust', bits, critters, extras, giggle = 0 }) {
+  const { width, height } = size
+  const root = group()
+  root.position.set(...at)
+  if (faces !== 'up') root.rotation.set(Math.PI / 2, faces, 0, 'YXZ')
+  root.visible = false
+  const filth = createFilth(size, new THREE.PlaneGeometry(width, height).rotateX(-Math.PI / 2), { crumbs: mess === 'crumbs' })
+  const loose = bits && createBits(root, bits, size, 0.008)
+  const folk = critters?.(root, size)
+  if (extras) {
+    melt(extras)
+    root.add(extras)
+  }
+  root.add(filth.layer)
+  const seen = { origin: new THREE.Vector3(), direction: new THREE.Vector3(), turn: new THREE.Matrix4() }
+  const mouth = new THREE.Vector3()
+  let there = false // whether there's a mess at all
+  let over = 0 // counts up once it's clean
+  let talking = 0
+
+  return {
+    root, who, size, mess, giggle, folk,
+    patch: true,
+    get there() { return there },
+    soil(picture, made, done) {
+      there = !done
+      over = 0
+      root.visible = there
+      if (!there) return
+      filth.soil(picture, made, done)
+      loose?.scatter(made.crumbs, picture)
+      folk?.settleIn(made.critters, picture)
+      extras?.scale.setScalar(1)
+    },
+    // Nothing wrong here yet.
+    clear() {
+      there = root.visible = false
+    },
+    show(picture) {
+      filth.show(picture)
+      loose?.notice(picture)
+      folk?.notice(picture, this.toWorld)
+    },
+    jeer: () => folk?.jeer(),
+    find: filth.find,
+    aim(ray, reach = mess === 'crumbs' ? 3.3 : 2.6) {
+      if (!there || over) return null
+      root.updateWorldMatrix(true, false)
+      seen.turn.copy(root.matrixWorld).invert()
+      const { x, y, z } = seen.origin.copy(ray.origin).applyMatrix4(seen.turn)
+      const way = seen.direction.copy(ray.direction).transformDirection(seen.turn)
+      if (way.y > -0.02) return null
+      const far = -y / way.y
+      const [across, down] = [x + way.x * far + width / 2, z + way.z * far + height / 2]
+      if (far < 0 || far > reach || across < -EDGE || down < -EDGE || across > width + EDGE || down > height + EDGE) return null
+      return [clamp(across, 0.02, width - 0.02), clamp(down, 0.02, height - 0.02)]
+    },
+    toWorld: ([x, y], lift = 0) => root.localToWorld(new THREE.Vector3(x - width / 2, lift, y - height / 2)),
+    normal: () => new THREE.Vector3(0, 1, 0).transformDirection(root.matrixWorld),
+    rub() {},
+    poke: () => folk?.poke?.(),
+    celebrate(spot) {
+      filth.sweep(spot)
+      loose?.sweep()
+      folk?.sweep?.()
+      over = 0.001
+    },
+    set talking(amount) { talking = amount },
+    set onCrumb(run) { if (loose) loose.onBit = run },
+    update(dt, { camera, calm, nozzle }) {
+      if (!root.visible) return
+      const at = nozzle && root.worldToLocal(mouth.copy(nozzle))
+      if (over) {
+        over += dt
+        extras?.scale.setScalar(Math.max(0.001, 1 + 0.4 * Math.sin(Math.min(1, over * 2.4) * Math.PI) - smooth(0.12, 0.42, over)))
+        if (over > 3) return void (there = root.visible = false)
+      }
+      filth.update(dt, calm)
+      loose?.update(dt, { mouth: at, calm })
+      folk?.update(dt, { camera, calm, mouth: at, talking })
+    },
+  }
+}

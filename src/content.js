@@ -344,7 +344,27 @@ export const BEDWARD = {
   sprayed: ["That was YOU. Everybody saw. I did NOT do that."],
   thrown: ['Pillow fight? I ALWAYS win.', 'Zzz... laundry goes in the... zzz.'],
   poked: ['Do NOT jump on me.', "I'm up! I'm up. I'm lying.", 'Shh. I was dreaming I was a couch.'],
+  // Once there's a day worth ending.
+  bedtime: ['You look the way I feel. Get in.', 'There he is. Smells like work. Come to bed.', 'Shoes off. No. Shoes OFF. Those are your FEET? Fine.'],
+  morning: ['You drool. I am a SPONGE for that. Sadly.', 'Morning. You kicked me. Four times. In the springs.', 'Five more minutes. Go without me.', 'You talk in your sleep. Mostly about grout.'],
 }
+
+// What Clean dreams about.
+export const DREAMS = [
+  'You dream about a car. It has your face. It honks when you blink.',
+  'You dream you are late for the bus. The bus is a sponge.',
+  'You dream of a floor so clean you fall into it.',
+  'You dream Cleaner is chasing you. He is very small, and he only wants a hug.',
+  'You dream your rag wins a prize. It thanks everyone but you.',
+  'You dream about a sandwich. Nothing happens. It is wonderful.',
+]
+export const MORNINGS = [
+  'The Bananos grew back. Do not ask how.',
+  'Somebody in town is a rooster. Nobody knows who.',
+  'Good news: you are well rested. Bad news: so is the dirt.',
+  'The sun is up. It looks like it slept in its clothes.',
+  'Today smells like lemons and possibility. Mostly lemons.',
+]
 
 // The rug. Everyone walks all over him.
 export const MATT = {

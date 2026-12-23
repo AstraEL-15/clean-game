@@ -1,6 +1,7 @@
 // A living rug. Real fluffy pile that bends the way it was vacuumed, with something spilled all over it.
 import * as THREE from 'three'
 import { GooglyEye, clamp, ease, group, lumpy, mesh, mix, smooth, toon } from './look.js'
+import { createBits } from './bits.js'
 import { across } from './messes.js'
 
 const FLOOR = 0.012
@@ -73,7 +74,6 @@ export const confetti = () => ({
 export function createRug({ who, size, at, colors, bits }) {
   const { width, height } = size
   const CENTER = new THREE.Vector3(at[0], 0, at[1])
-  const cellUnder = ({ x, y }, { cols, rows }) => Math.floor((y / height) * rows) * cols + Math.floor((x / width) * cols)
   const root = group()
   root.position.copy(CENTER)
 
@@ -197,21 +197,7 @@ export function createRug({ who, size, at, colors, bits }) {
   })
 
   // Whatever was spilled.
-  const kinds = bits()
-  const heaps = Object.fromEntries(Object.entries(kinds).map(([kind, [geometry, most]]) => {
-    const heap = new THREE.InstancedMesh(geometry, toon(0xffffff, { rim: 0.5, grain: 0.3 }), most)
-    heap.castShadow = heap.receiveShadow = true
-    heap.frustumCulled = false
-    root.add(heap)
-    return [kind, heap]
-  }))
-  const paint = new THREE.Color()
-  let crumbs = []
-  function put(crumb, position, size, spin = 0) {
-    euler.set(spin, crumb.turn + spin * 2, crumb.kind === 'ring' ? Math.sin(crumb.turn * 3) * 0.35 : spin)
-    heaps[crumb.kind].setMatrixAt(crumb.slot, matrix.compose(position, turn.setFromEuler(euler), scale.setScalar(Math.max(0.0001, size))))
-    heaps[crumb.kind].instanceMatrix.needsUpdate = true
-  }
+  const loose = createBits(root, bits(), size, FLOOR + PILE + 0.008)
 
   let pixels
   let time = 0
@@ -239,18 +225,7 @@ export function createRug({ who, size, at, colors, bits }) {
       uniforms.uSweep.value = -1
       uniforms.uReveal.value = EVERYWHERE
       proud = done ? 1 : 0
-      const used = { ring: 0, popcorn: 0, crumb: 0 }
-      crumbs = mess.crumbs.filter((crumb) => used[crumb.kind] < kinds[crumb.kind][1]).map((crumb) => {
-        const slot = used[crumb.kind]++
-        heaps[crumb.kind].setColorAt(slot, paint.setHex(kinds[crumb.kind][2](crumb, slot)))
-        const home = new THREE.Vector3(crumb.x - width / 2, FLOOR + PILE + 0.008, crumb.y - height / 2)
-        return { ...crumb, slot, home, flight: 0, gone: picture.cells[cellUnder(crumb, picture)] < 0.3 }
-      })
-      for (const [kind, heap] of Object.entries(heaps)) {
-        heap.count = used[kind]
-        if (heap.instanceColor) heap.instanceColor.needsUpdate = true
-      }
-      crumbs.forEach((crumb) => put(crumb, crumb.home, crumb.gone ? 0 : crumb.size))
+      loose.scatter(mess.crumbs, picture)
       this.show(picture)
     },
 
@@ -261,17 +236,14 @@ export function createRug({ who, size, at, colors, bits }) {
         pixels[i * 4 + 2] = 128 + lines[i * 2 + 1] * 127
       }
       uniforms.tRug.value.needsUpdate = true
-      for (const crumb of crumbs) {
-        if (crumb.flight || crumb.gone) continue
-        if (cells[cellUnder(crumb, { cols, rows })] < 0.3) crumb.flight = 0.001
-      }
+      loose.notice({ cells, cols, rows })
     },
 
     find: () => (finding = 3.2),
     // Hides the dirt, or lets it spread into view.
     hide() {
       uniforms.uReveal.value = 0
-      for (const crumb of crumbs) put(crumb, crumb.home, 0)
+      loose.hide()
     },
     reveal: () => (uniforms.uReveal.value = 0.001),
 
@@ -300,9 +272,10 @@ export function createRug({ who, size, at, colors, bits }) {
       uniforms.uSweepFrom.value.set(x, y)
       finding = 0
       proud = 1
-      for (const crumb of crumbs) if (!crumb.gone && !crumb.flight) crumb.flight = 0.001
+      loose.sweep()
     },
     set talking(amount) { talking = amount },
+    set onCrumb(run) { loose.onBit = run },
 
     // nozzle: where the vacuum is while it's sucking, or null.
     update(dt, { lookAt, camera, calm, nozzle }) {
@@ -325,36 +298,11 @@ export function createRug({ who, size, at, colors, bits }) {
       if (seen.value > 0 && seen.value < EVERYWHERE) {
         const before = seen.value
         seen.value += dt * 1.3
-        for (const crumb of crumbs) {
-          const away = Math.hypot(crumb.home.x, crumb.home.z)
-          if (crumb.gone || away > seen.value || (before - away) * 3 >= 1) continue
-          const grown = clamp((seen.value - away) * 3) // pops up just behind the ring
-          put(crumb, crumb.home, crumb.size * grown * (1 + 0.7 * Math.sin(grown * Math.PI)))
-        }
+        loose.grow(before, seen.value)
         if (seen.value > width) seen.value = EVERYWHERE
       }
 
-      const mouth = nozzle ? flying.copy(nozzle).sub(CENTER) : null
-      for (const crumb of crumbs) {
-        if (crumb.gone) continue
-        if (crumb.flight) {
-          crumb.flight += dt * 6.5
-          const t = Math.min(1, crumb.flight)
-          const goal = mouth ?? crumb.home
-          spot.copy(crumb.home).lerp(goal, t * t)
-          spot.y += Math.sin(t * Math.PI) * 0.07
-          if (t >= 1) {
-            crumb.gone = true
-            put(crumb, spot, 0)
-            this.onCrumb?.()
-          } else put(crumb, spot, crumb.size * (1 - 0.6 * t), t * 9)
-        } else if (mouth && !calm && Math.hypot(mouth.x - crumb.home.x, mouth.z - crumb.home.z) < 0.3) {
-          // It knows what's coming.
-          spot.copy(crumb.home)
-          spot.y += Math.random() * 0.014
-          put(crumb, spot, crumb.size, Math.random() * 0.4)
-        }
-      }
+      loose.update(dt, { mouth: nozzle ? flying.copy(nozzle).sub(CENTER) : null, calm })
     },
   }
 }

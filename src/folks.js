@@ -50,7 +50,7 @@ export function createHousehold(root) {
       folks.push(folk)
       return folk
     },
-    talk: (speaker, open) => folks.forEach((folk) => (folk.talking = folk.who === speaker ? open : 0)),
+    talk: (speaker, open) => folks.forEach((folk) => (folk.talking = folk.who.name === speaker?.name ? open : 0)),
     update: (dt, t, world) => folks.forEach((folk) => folk.update(dt, t, world)),
   }
 }

@@ -1,10 +1,10 @@
 // Puts it all together: input, the rules, the places to be, Clean and the sounds.
 import * as THREE from 'three'
 import { createSession } from './session.js'
-import { POSTER, RANKS } from './content.js'
+import { DREAMS, MORNINGS, POSTER, RANKS } from './content.js'
 import { createPointer } from './bin.js'
 import { memory } from './memory.js'
-import { JOBS } from './jobs.js'
+import { JOBS, PROBLEMS } from './jobs.js'
 import { createBackRoom } from './backroom.js'
 import { createGermaphobePlace } from './germaphobe.js'
 import { createCash } from './cash.js'
@@ -147,6 +147,7 @@ const game = {
   handsFree: () => clean.hold(tool),
   save: () => save(),
   visited: (name) => Boolean(records[name].room),
+  sleep: () => goToBed(),
   // For things people only say one time, ever.
   once: (who, kind) => told.has(`${who.name} ${kind}`) || say(who, kind),
   // Every surface is a chore that belongs to whoever it is.
@@ -219,7 +220,7 @@ function warmUp() {
 let mess = 0
 function begin(setup) {
   const { show, ...room } = home.open((mess = setup.mess))
-  session = createSession({ ...room, saved: setup.saved, pockets: setup.pockets })
+  session = createSession({ ...room, problems: PROBLEMS, saved: setup.saved, pockets: setup.pockets })
   show()
   energyShown = session.energy()
   promotion = null
@@ -234,9 +235,9 @@ function begin(setup) {
 // Messes this place up again. Clean gets his breath back and clean tools, and keeps everything he earned.
 function messUp() {
   haul.reset()
-  begin({ mess: mess + 1, pockets: { ...session.pockets(), energy: 1, carried: {} } })
+  begin({ mess: mess + 1, saved: home.keeps?.(), pockets: { ...session.pockets(), energy: 1, carried: {} } })
 }
-const unfinished = () => Object.keys(home.chores).filter((id) => session.cleanliness(id) < 1)
+const unfinished = () => (home.toDo?.() ?? Object.keys(home.chores)).filter((id) => session.cleanliness(id) < 1)
 // What to suggest next. A full bin is hard to work around, so he goes first.
 const nextUp = (left) => home.words.next[left.includes('curb') && session.binFullness() === 1 ? 'curb' : left[0]]
 
@@ -382,6 +383,26 @@ function jobList() {
   const here = at === id
   const did = here ? (task) => session.cleanliness(task) === 1 : (task) => Boolean(records[id].done?.includes?.(task))
   const paid = state === 'done'
+  if (paid && !wages && !owed && !(here && screen.talking)) {
+    // Everything wrong in that house, with today's problem opened up.
+    const problems = session.problems(id)
+    const left = problems.filter(({ solved }) => !solved)
+    const over = session.doneForToday()
+    if (left.length) {
+      return {
+        title: job.list, day: session.day(),
+        tasks: [
+          { words: job.words, done: true, kind: 'problem' },
+          ...problems.flatMap(({ id: each, solved, chosen }) => {
+            const { words, tasks } = job.problems.find((problem) => problem.id === each)
+            return [{ words, done: solved, kind: chosen ? 'picked' : 'problem' }, ...(chosen ? tasks.map((task) => ({ words: task.words, done: did(task.id), kind: 'task' })) : [])]
+          }),
+        ],
+        pays: left[0].pays,
+        note: over ? 'Bedtime. The rest can wait' : left.length > 1 ? `<kbd>Tab</kbd> ${session.chosen() ? 'pick another' : 'pick one'}` : session.chosen() ? '' : '<kbd>Tab</kbd> pick it',
+      }
+    }
+  }
   if (paid && (!here || mess || !job.tasks.every((task) => did(task.id)))) return null
   return { title: job.list, pays: job.pays, paid: paid && !wages, tasks: job.tasks.map(({ id: task, words }) => ({ words, done: did(task) })) }
 }
@@ -419,6 +440,58 @@ function travel(dt) {
   trip = null
   sound.door()
   home.arrived?.()
+}
+// Picks the next problem on the list.
+function nextProblem() {
+  const [house] = Object.keys(session.jobs()).slice(-1)
+  const left = session.problems(house).filter(({ solved }) => !solved)
+  if (!left.length || screen.talking) return
+  if (session.doneForToday()) return home.tomorrow()
+  const { id } = left[(left.findIndex(({ chosen }) => chosen) + 1) % left.length]
+  session.choose(id)
+  sound.tick()
+  home.picked(id)
+  save()
+}
+
+// --- Bed ---
+
+const DOZING = 1.15 // seconds for his eyes to close, and to open again
+const NIGHT = 3.1
+const MORNING = 2.2
+let dreams = 0
+function goToBed() {
+  save()
+  stopScrubbing()
+  keys.clear()
+  screen.hush()
+  screen.dismissHint()
+  sound.yawn()
+  trip = { night: true, time: 0, there: false, words: ['Good night', ''] }
+}
+function sleep(dt) {
+  const before = trip.time
+  trip.time += dt
+  const { time: gone, there } = trip
+  clean.look.pitch += (0.75 - clean.look.pitch) * (1 - Math.exp(-2.4 * dt)) * (there ? 0 : 1) // up at the ceiling
+  if (!there) {
+    screen.trip(Math.min(1, gone / DOZING), trip.words, 'night')
+    for (const at of [1.3, 2.5]) if (before < at && gone >= at) sound.snore()
+    if (before < 1.7 && gone >= 1.7) trip.words = ['Good night', pick(DREAMS, session.day() + dreams++)]
+    if (gone < DOZING + NIGHT || !session.sleep()) return
+    save()
+    sound.dawn()
+    Object.assign(trip, { there: true, time: 0, words: [`Day ${session.day()}`, pick(MORNINGS, session.day())] })
+    clean.look.pitch = 0.75
+    home.wake?.()
+    return
+  }
+  const left = 1 - Math.max(0, gone - MORNING) / DOZING
+  screen.trip(left, trip.words, 'morning')
+  if (gone > MORNING) clean.look.pitch += (0 - clean.look.pitch) * (1 - Math.exp(-3 * dt))
+  if (left > 0) return
+  trip = null
+  home.woke?.()
 }
 const free = () => playing && !trip // whether Clean can do anything right now
 const doorway = new THREE.Vector3()
@@ -493,6 +566,7 @@ function lookedAt(ray, reach) {
     const spot = ['dust', 'fog'].includes(place.mess) ? place.aim(ray, reach) : place.aim(ray)
     if (!spot) continue
     const along = place.toWorld(spot).distanceTo(ray.origin)
+    if (place.patch && layout.furniture.some((solid) => ray.intersectBox(solid, wallAt) && wallAt.distanceTo(ray.origin) < along - 0.2)) continue // there's something in front of it
     if (along < far && (!best || along < best.along)) best = { id, spot, along }
   }
   return best
@@ -677,6 +751,7 @@ function refusal(id) {
 
 function complain(id) {
   if (!home.ready()) return home.notYet()
+  if (refusal(id) === 'tomorrow') return home.tomorrow()
   if (tool === 'rag' && session.bare()) return screen.hint(home.words.takeRag, 7)
   const place = home.places[id]
   place.poke()
@@ -696,7 +771,7 @@ function squirt() {
   const nozzle = clean.squirt()
   sound.squirt()
   const place = home.places[hit?.id]
-  if (place && ['dust', 'fog'].includes(place.mess) && !someone) {
+  if (place && ['dust', 'fog'].includes(place.mess) && !someone && refusal(hit.id) !== 'tomorrow') {
     session.stroke({ surface: hit.id, tool: 'spray', from: hit.spot, to: hit.spot, dt: SQUIRT })
     place.show(session.dirtPicture(hit.id))
     const at = place.toWorld(hit.spot, 0.02)
@@ -786,12 +861,14 @@ addEventListener('keydown', (event) => {
   if (show?.on === 'playing') return watching(event)
   if (!playing || event.metaKey || event.ctrlKey || event.altKey) return
   if (event.code === 'Escape') return pause()
+  if (event.code === 'Tab') event.preventDefault()
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.code)) event.preventDefault()
   if (event.repeat || trip) return
   keys.add(event.code)
   if (event.code === 'Space' && clean.hop()) sound.boing()
   if (/^Digit[1-4]$/.test(event.code)) choose(TOOLS[event.code.at(-1) - 1])
   if (event.code === 'KeyE') useHand()
+  if (event.code === 'Tab') nextProblem()
   if (event.code === 'KeyP') screen.talking && !onCall ? screen.hurry() : answer()
   if (event.code === 'KeyQ' && !home.ready()) screen.hint(home.words.meet, 6)
   else if (event.code === 'KeyQ') {
@@ -801,7 +878,7 @@ addEventListener('keydown', (event) => {
       home.seek?.()
       sound.chime()
       screen.hint([...new Set(left.map((id) => home.words.legend[id]))].join(' '), 6)
-    } else screen.hint('Nothing left to find. The whole room is spotless.', 4)
+    } else screen.hint(home.words.nothing ?? 'Nothing left to find. The whole room is spotless.', 6)
   }
   if (event.code === 'KeyR' && !screen.talking && home.mayMess()) {
     stopScrubbing()
@@ -921,7 +998,7 @@ function tick(dt) {
     z: free() ? down('KeyS', 'ArrowDown') - down('KeyW', 'ArrowUp') : 0,
     run: !scrub.on && down('ShiftLeft', 'ShiftRight') > 0,
   }
-  if (trip) travel(dt)
+  if (trip) (trip.night ? sleep : travel)(dt)
   if (free() && !locked) {
     // Cursor mode: the outer edges of the window turn your head.
     const edge = (value) => Math.sign(value) * Math.max(0, Math.abs(value) - 0.62) ** 1.4
@@ -1038,6 +1115,13 @@ function tick(dt) {
       home.paid()
       continue
     }
+    if (event.type === 'solved') {
+      unsaved = 9
+      wages = event.amount
+      home.solved(event.problem)
+      continue
+    }
+    if (event.type === 'new day') continue // his eyes are still closed
     if (event.type === 'full') {
       screen.hint(whenFull(event.tool), 12)
       sound.stuffed()
@@ -1080,13 +1164,13 @@ function tick(dt) {
       sound.finished()
       stopScrubbing()
       const left = unfinished()
-      for (const party of left.length ? [chore] : Object.values(home.chores)) {
+      for (const party of left.length ? [chore] : home.party?.(event.surface).map((id) => home.chores[id]) ?? Object.values(home.chores)) {
         const at = party.middle()
         particles.stars(at, left.length ? 46 : 30, 1.8)
         particles.bubbles(at, left.length ? 60 : 50, 1.7)
       }
       if (left.length) screen.hint(nextUp(left), 14)
-      else if (session.jobs()[at] === 'accepted') screen.dismissHint() // the customer has something to say first
+      else if (session.jobs()[at] === 'accepted' || session.chosen()) screen.dismissHint() // the customer has something to say first
       else screen.hint(home.words.allDone, 14)
     }
   }

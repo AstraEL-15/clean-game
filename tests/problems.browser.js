@@ -1,0 +1,121 @@
+// Solving somebody's problems the way a person would: with the mouse, from where you'd stand. Import from the console on localhost, once he's inside.
+import { click, cleanliness, face, log, lookAt, middle, mouse, release, stand, step, tap, verb } from './helpers.browser.js'
+const T = window.testing
+const s = () => T.session()
+
+// Where to stand for each mess, and which part of it to do from there: [x, z, y, from, to], as shares of its width.
+const FROM = {
+  bunnies: [[-1.1, 2.3, 3.1, 0, 0.55], [1.3, 2.3, 3.1, 0.45, 1]],
+  prints: [[1.8, 1.1, 3.1, 0, 0.6], [1.8, 1.9, 3.1, 0.4, 1]],
+  splats: [[0.25, -3.4, 0, 0, 0.55], [1.4, -3.4, 0, 0.45, 1]],
+  skids: [[-0.2, -3.2, 0, 0, 0.4], [1, -3.2, 0, 0.3, 0.75], [2.4, -3.2, 0, 0.6, 1]],
+}
+const zigzag = (a, b, height, gap) => {
+  const path = []
+  for (let y = 0.05, i = 0; y < height; y += gap, i++) path.push([i % 2 ? b : a, y], [i % 2 ? a : b, y])
+  return path
+}
+async function empty(tool) {
+  await release()
+  const back = [T.clean.body.x, T.clean.body.z, T.clean.look.yaw, T.clean.look.pitch, T.clean.body.y]
+  if (tool === 'rag') {
+    const washer = T.pokeables.find((thing) => thing.cleans?.includes('rag'))
+    stand(-3.4, 6.9, 0, 0)
+    await click(washer.who.name)
+    step(35)
+    lookAt(...T.home.pile.center.toArray())
+    tap('KeyE')
+    step(30)
+  } else {
+    stand(1.5, 0.35, 0, 0)
+    if (s().binFullness() === 1) s().liftBin() && s().emptyBin()
+    await click(T.home.bin.who.name)
+    step(70)
+  }
+  stand(...back)
+}
+// Cleans one mess. Says how long it took and how often the tool had to be emptied.
+export async function cleanPatch(id, stations = FROM[id]) {
+  const place = T.places[id]
+  const { width, height } = place.size
+  const floor = place.mess === 'crumbs'
+  const begun = step(1)
+  let trips = 0
+  const done = () => s().cleanliness(id) >= 1
+  async function go(code, tool, gap, speed, passes) {
+    for (let pass = 0; pass < passes && !done(); pass++) {
+      for (const [x, z, y, from, to] of stations) {
+        stand(x, z, 0, 0, y)
+        tap(code)
+        step(20)
+        const path = zigzag(Math.max(0.04, from * width), Math.min(width - 0.04, to * width), height, gap)
+        face(id, path[0])
+        step(8)
+        mouse('mousedown', ...middle())
+        for (let i = 1; i < path.length && !done(); i++) {
+          const [a, b] = [path[i - 1], path[i]]
+          const count = Math.max(1, Math.ceil((Math.hypot(b[0] - a[0], b[1] - a[1]) / speed) * 60))
+          for (let n = 1; n <= count && !done(); n++) {
+            face(id, [a[0] + ((b[0] - a[0]) * n) / count, a[1] + ((b[1] - a[1]) * n) / count])
+            step()
+          }
+          if (tool !== 'spray' && s().fullness(tool) === 1) {
+            trips++
+            await empty(tool)
+            tap(code)
+            step(20)
+            face(id, b)
+            step(8)
+            mouse('mousedown', ...middle())
+          }
+        }
+        await release()
+        if (done()) break
+      }
+    }
+  }
+  if (floor) await go('Digit3', 'vacuum', 0.2, 1.7, 8)
+  else {
+    await go('Digit2', 'spray', 0.24, 1.6, 2)
+    await go('Digit1', 'rag', 0.13, 1.2, 8)
+  }
+  return { clean: cleanliness(id), seconds: Math.round(step(1) - begun), trips }
+}
+// Everybody talks until they're done.
+export function listen(most = 60) {
+  const said = log.length
+  for (let i = 0; i < most * 60 && (T.screen.busy || i < 90); i++) {
+    step(1)
+    if (T.screen.talking && i % 100 === 99) T.screen.hurry()
+  }
+  return log.slice(said).filter((line) => line.includes(' says: ')).map((line) => line.replace(/^[\d.]+ /, ''))
+}
+export async function solve(problem) {
+  const before = s().money()
+  const { tasks } = s().problems('germaphobe').find(({ id }) => id === problem)
+  const out = {}
+  for (const id of tasks) if (T.places[id]) out[id] = await cleanPatch(id)
+  out.said = listen()
+  out.earned = s().money() - before
+  out.shown = document.getElementById('money').innerText
+  out.list = document.getElementById('list').innerText.split('\n')
+  out.hint = document.getElementById('hint').innerText
+  out.solved = s().problems('germaphobe').filter(({ solved }) => solved).map(({ id }) => id)
+  return out
+}
+// To bed at home, whatever the room looks like. Says which day it is then.
+export function sleepAtHome() {
+  const pillow = s().things().find(({ goes, state }) => goes === 'bed' && state !== 'away')
+  if (pillow) {
+    s().grab(pillow.id)
+    s().toss({ from: [-1.5, 1.4, 0], to: [-2.15, 0.5, -0.2] })
+  }
+  while (s().covers().blanket < 1) s().tug()
+  step(150)
+  stand(-0.9, 0.3, 1.57, -0.5)
+  step(10)
+  const offered = verb()
+  tap('KeyE')
+  step(560)
+  return { offered, day: s().day() }
+}

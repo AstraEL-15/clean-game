@@ -5,7 +5,8 @@ import { mesh, smooth, toon } from './look.js'
 const EVERYWHERE = 99 // farther than any surface is wide
 
 // geometry: the surface itself, with its picture's top left corner at the top left. fog: see-through mist instead of dust.
-export function createFilth({ width, height }, geometry, { fog = false } = {}) {
+// crumbs: it takes a vacuum. fine: dots of color for every cell of dirt.
+export function createFilth({ width, height }, geometry, { fog = false, crumbs = false, fine = 2 } = {}) {
   const uniforms = {
     tDirt: { value: null },
     tColor: { value: null },
@@ -87,7 +88,7 @@ export function createFilth({ width, height }, geometry, { fog = false } = {}) {
             if (there > .03) glue = max(glue, 1. - texture2D(tColor, beside).a); // the halo matches its dirt
           }
           float found = smoothstep(.03, .16, near) * uFind * (uSweep < 0. ? 1. : 0.);
-          vec3 findColor = mix(vec3(.12, .95, 1.), vec3(1., .2, .62), smoothstep(.3, .6, glue));
+          vec3 findColor = mix(vec3(${crumbs ? '1., .82, .06' : '.12, .95, 1.'}), vec3(1., .2, .62), smoothstep(.3, .6, glue));
           findColor *= .86 + .2 * sin(uTime * 9. - (at.x + at.y) * 14.);
           diffuseColor.a = max(diffuseColor.a, found * .95);
           // Dirt you couldn't see until a moment ago, spreading out from the middle.
@@ -111,8 +112,8 @@ export function createFilth({ width, height }, geometry, { fog = false } = {}) {
       const { cols, rows } = picture
       pixels = new Uint8Array(cols * rows * 2) // dirt, foam
       // Color is painted finer than the dirt grid, so slime and jam get smooth edges.
-      const wide = cols * 2
-      const tall = rows * 2
+      const wide = Math.round(cols * fine)
+      const tall = Math.round(rows * fine)
       const colors = new Uint8Array(wide * tall * 4)
       for (let row = 0; row < tall; row++) {
         for (let col = 0; col < wide; col++) {

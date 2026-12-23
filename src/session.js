@@ -4,7 +4,7 @@ import { packDirt, packLines, unpackDirt, unpackLines } from './packing.js'
 import { createTossing } from './tossing.js'
 import { createTrash } from './trash.js'
 
-const CELLS_PER_METER = 160
+const FINE = 160 // cells of dirt per meter, unless a surface says otherwise
 const FINISHES_ITSELF_AT = 0.95
 const SOAKED = 0.3 // how foamy sticky dirt must be before it lets go
 const WHEN_FULL = 0.2 // a full tool never stops cleaning, but it only works this well
@@ -37,25 +37,26 @@ const TOOLS = {
   duster: { suits: 'cobwebs', reachesUp: 4, radius: 0.2, perSecond: 3, perMeter: 9, touch: wipe, holds: 3.4, firstDay: 0.12 },
 }
 
-// up: how many meters above the floor the surface is.
-function createGrid({ id, width, height, mess = 'dust', up = 0, dirt, sticky = () => false, lines: speech = [] }) {
-  const cols = Math.round(width * CELLS_PER_METER)
-  const rows = Math.round(height * CELLS_PER_METER)
+// up: how many meters above the floor the surface is. fine: cells of dirt per meter. A whole floor needs less detail than a desk.
+// problem: the one this belongs to, if it isn't part of the first job. done: that one is solved, so there's no dirt left to work out.
+function createGrid({ id, width, height, mess = 'dust', up = 0, fine = FINE, problem = null, dirt, sticky = () => false, lines: speech = [] }, done = false) {
+  const cols = Math.round(width * fine)
+  const rows = Math.round(height * fine)
   const cells = new Float32Array(cols * rows)
   const glued = new Uint8Array(cols * rows)
   const foam = new Float32Array(cols * rows)
   const lines = new Float32Array(cols * rows * 2) // which way the carpet was last brushed
-  for (let row = 0; row < rows; row++) {
+  for (let row = 0; row < rows && !done; row++) {
     for (let col = 0; col < cols; col++) {
-      const x = (col + 0.5) / CELLS_PER_METER
-      const y = (row + 0.5) / CELLS_PER_METER
+      const x = (col + 0.5) / fine
+      const y = (row + 0.5) / fine
       cells[row * cols + col] = dirt(x, y)
       glued[row * cols + col] = sticky(x, y) ? 1 : 0
     }
   }
   const total = cells.reduce((sum, cell) => sum + cell, 0)
   const gluedTotal = cells.reduce((sum, cell, i) => sum + cell * glued[i], 0)
-  return { id, mess, up, cols, rows, cells, fresh: cells.slice(), glued, foam, lines, total, left: total, gluedTotal, gluedLeft: gluedTotal, finished: false, linesLeft: [...speech], note: null }
+  return { id, mess, up, fine, problem, cols, rows, cells, fresh: cells.slice(), glued, foam, lines, total, left: total, gluedTotal, gluedLeft: gluedTotal, finished: done, linesLeft: [...speech], note: null }
 }
 
 // Returns true where the dirt is too sticky to move.
@@ -94,9 +95,9 @@ function press(grid, x, y, { radius, touch }, amount) {
 
 // Visits every cell under a round tool. Distance runs from 0 in the middle to 1 at the rim.
 function eachCell(grid, x, y, radius, visit) {
-  const cx = x * CELLS_PER_METER
-  const cy = y * CELLS_PER_METER
-  const r = radius * CELLS_PER_METER
+  const cx = x * grid.fine
+  const cy = y * grid.fine
+  const r = radius * grid.fine
   for (let row = Math.max(0, Math.floor(cy - r)); row < Math.min(grid.rows, cy + r); row++) {
     for (let col = Math.max(0, Math.floor(cx - r)); col < Math.min(grid.cols, cx + r); col++) {
       const distance = Math.hypot(col + 0.5 - cx, row + 0.5 - cy) / r
@@ -135,8 +136,8 @@ const plain = (value) => (value && typeof value === 'object' && !Array.isArray(v
 const howClean = (grid) => (grid.finished ? 1 : 1 - grid.left / grid.total)
 
 function cellAt(grid, x, y) {
-  const col = Math.min(grid.cols - 1, Math.floor(x * CELLS_PER_METER))
-  const row = Math.min(grid.rows - 1, Math.floor(y * CELLS_PER_METER))
+  const col = Math.min(grid.cols - 1, Math.floor(x * grid.fine))
+  const row = Math.min(grid.rows - 1, Math.floor(y * grid.fine))
   return row * grid.cols + col
 }
 
@@ -145,12 +146,11 @@ function cellAt(grid, x, y) {
 // tools: what is lying around here to use. Clean always has his rag, and anything he was given to keep.
 // job: { id, pays, lends, tasks }, when somebody is paying for this. tasks: the surfaces and chores to finish.
 // cash: money hidden around here: [{ id, amount }].
+// problems: what else is wrong at the houses in town, once the first job there is done: [{ id, house, pays, tasks }].
 // practice: how many chores Clean has ever finished.
 // saved: what save() gave last time, if there was a last time.
 // pockets: what pockets() gave in the place he just came from. It wins over anything saved here.
-export function createSession({ surfaces, things, room, snacks = [], calls = [], tools = Object.keys(TOOLS), job, cash = [], practice = 0, saved, pockets }) {
-  const grids = new Map(surfaces.map((surface) => [surface.id, createGrid(surface)]))
-  for (const [id, grid] of grids) restore(grid, saved?.surfaces?.[id])
+export function createSession({ surfaces, things, room, snacks = [], calls = [], tools = Object.keys(TOOLS), job, cash = [], problems = [], practice = 0, saved, pockets }) {
   // A remembered number, or what it would be in a new game if the save makes no sense.
   const recall = (was, otherwise, most = Infinity) => (Number.isFinite(was) ? Math.min(most, Math.max(0, was)) : otherwise)
   const own = { ...plain(saved), ...plain(pockets) }
@@ -179,10 +179,18 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
   let knowsStory = typeof own.story === 'boolean' ? own.story : Object.keys(own).length > 0
   const kept = new Set(Object.keys(TOOLS).filter((tool) => Array.isArray(own.kept) && own.kept.includes(tool)))
   const jobs = Object.fromEntries(Object.entries(plain(own.jobs)).filter(([, state]) => state === 'accepted' || state === 'done'))
+  // One problem a day. today: the one Clean picked, and whether it's solved already. Then the rest wait until he has slept.
+  const solved = new Set(problems.map(({ id }) => id).filter((id) => Array.isArray(own.solved) && own.solved.includes(id)))
+  const isOpen = ({ id, house }) => jobs[house] === 'done' && !solved.has(id)
+  const today = { problem: problems.find(({ id }) => id === plain(own.today).problem && !solved.has(id))?.id ?? null, over: plain(own.today).over === true }
+  // The mess of a problem isn't there before the first job is done.
+  const grids = new Map(surfaces.filter(({ problem }) => !problem || jobs[job?.id] === 'done').map((surface) => [surface.id, createGrid(surface, solved.has(surface.problem))]))
+  for (const [id, grid] of grids) if (!grid.finished) restore(grid, plain(saved?.surfaces)[id])
   const found = new Set((Array.isArray(own.found) ? own.found : []).filter((id) => typeof id === 'string'))
   const has = (tool) => tool === 'rag' || tools.includes(tool) || kept.has(tool)
   let ringing = null // { id, left } while somebody is calling
   let quiet = RINGS_AFTER // seconds until the phone tries again
+  let day = Math.max(1, Math.floor(recall(own.day, 1, 1e6)))
 
   function listen(dt) {
     if (ringing) {
@@ -198,13 +206,24 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
     events.push({ type: 'ringing', call: next.id })
   }
 
-  const howDone = (id) => (id === 'laundry' ? tossing.tidied('basket') : id === 'bed' ? tossing.made() : id === 'curb' ? Number(tookOut) : howClean(grids.get(id)))
+  const howDone = (id) => (id === 'laundry' ? tossing.tidied('basket') : id === 'bed' ? tossing.made() : id === 'curb' ? Number(tookOut) : grids.has(id) ? howClean(grids.get(id)) : 0)
 
+  function choose(id) {
+    const problem = problems.find((each) => each.id === id)
+    if (!problem || !isOpen(problem) || today.over) return false
+    today.problem = id
+    return true
+  }
+  // Pays for whatever is finished: the first job here, or today's problem.
   function settleUp() {
-    if (!job || jobs[job.id] === 'done' || job.tasks.some((id) => howDone(id) < 1)) return
-    jobs[job.id] = 'done'
-    money += job.pays
-    events.push({ type: 'paid', job: job.id, amount: job.pays })
+    const problem = job && jobs[job.id] === 'done' ? problems.find(({ id, house }) => id === today.problem && house === job.id) : null
+    const { pays, tasks } = problem ?? { ...job }
+    if (!job || (!problem && jobs[job.id] === 'done') || tasks.some((id) => howDone(id) < 1)) return
+    if (problem) solved.add(problem.id)
+    else jobs[job.id] = 'done'
+    Object.assign(today, { problem: null, over: true })
+    money += pays
+    events.push(problem ? { type: 'solved', problem: problem.id, amount: pays } : { type: 'paid', job: job.id, amount: pays })
   }
 
   const tossing = createTossing({ ...room, things, announce, saved: saved?.loose })
@@ -247,20 +266,24 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
     }
   }
 
-  const inPockets = () => ({ practice, energy, carried: { ...carried }, money, kept: [...kept], found: [...found], jobs: { ...jobs }, story: knowsStory })
+  const inPockets = () => ({ practice, energy, carried: { ...carried }, money, kept: [...kept], found: [...found], jobs: { ...jobs }, story: knowsStory, day, solved: [...solved], today: { ...today } })
+  const remembered = (some) => Object.fromEntries(some.map(([id, grid]) => [id, remember(grid)]))
 
   return {
-    // Uses a tool from one spot to another. Says what went wrong, if anything: 'hands full', 'no tool', 'no rag', 'too high', 'wrong tool' or 'sticky'.
+    // Uses a tool from one spot to another. Says what went wrong, if anything: 'nothing there', 'hands full', 'tomorrow', 'no tool', 'no rag', 'too high', 'wrong tool' or 'sticky'.
     stroke({ surface, tool, from, to, dt }) {
       const { suits, reachesUp, radius, perSecond, perMeter, combs } = TOOLS[tool]
       const grid = grids.get(surface)
+      if (!grid) return { problem: 'nothing there' }
       if (trash.carried()) return { problem: 'hands full' }
+      if (grid.problem && !solved.has(grid.problem) && today.over) return { problem: 'tomorrow' }
       if (!has(tool)) return { problem: 'no tool' }
       if (tool === 'rag' && bare) return { problem: 'no rag' }
       if (grid.up > reachesUp) return { problem: 'too high' }
       if (suits !== grid.mess) return { problem: 'wrong tool' }
       let held = 0
       if (dt > 0) grid.note = null
+      if (dt > 0 && grid.problem) choose(grid.problem) // starting on something is picking it
       const before = grid.left
       const distance = Math.hypot(to[0] - from[0], to[1] - from[1])
       const steps = Math.max(1, Math.ceil(distance / (radius / 5)))
@@ -275,7 +298,7 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
         if (combs && distance > 0) comb(grid, x, y, radius, [(to[0] - from[0]) / distance, (to[1] - from[1]) / distance])
         if (!grid.finished) held = press(grid, x, y, TOOLS[tool], amount)
       }
-      const cleaned = (before - grid.left) / CELLS_PER_METER ** 2
+      const cleaned = (before - grid.left) / grid.fine ** 2
       carried[tool] += cleaned
       rested = 0
       if (cleaned > HARDLY * dt) {
@@ -408,6 +431,28 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
     // What Clean takes along to the next place.
     pockets: inPockets,
 
+    // Which day it is. It only ends when Clean goes to sleep, in a bed that's made. Then there's a new one, with new breath and new breakfast.
+    day: () => day,
+    sleep() {
+      if (!room?.bed || tossing.made() < 1 || tossing.held() || trash.carried()) return false
+      day++
+      Object.assign(today, { problem: null, over: false })
+      perkUp(1)
+      larder = [...snacks]
+      events.push({ type: 'new day', day })
+      return true
+    },
+
+    // Everything else wrong at somebody's house, once the first job there is done: [{ id, pays, tasks, solved, chosen }].
+    problems: (house) => problems.filter((problem) => problem.house === house && jobs[house] === 'done')
+      .map(({ id, pays, tasks }) => ({ id, pays, tasks, solved: solved.has(id), chosen: today.problem === id })),
+    // Picks today's problem. He can change his mind until it's solved.
+    choose,
+    chosen: () => today.problem,
+    doneForToday: () => today.over,
+    // Whether a surface is there to be cleaned at all.
+    has: (surface) => grids.has(surface),
+
     // Loose things: laundry and a pillow. Only one fits in your hand.
     things: tossing.list,
     held: tossing.held,
@@ -422,8 +467,10 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
       snacks: larder.map((snack) => snack.id),
       loose: tossing.save(),
       bin: { full: trash.fullness(), out: tookOut },
-      surfaces: Object.fromEntries([...grids].map(([id, grid]) => [id, remember(grid)])),
+      surfaces: remembered([...grids]),
     }),
+    // The part of that which stays when the first room is messed up again for fun.
+    keep: () => ({ surfaces: remembered([...grids].filter(([, { problem }]) => problem)) }),
 
     takeEvents() {
       const taken = events

@@ -1,17 +1,29 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createSession } from '../src/session.js'
-import { JOBS } from '../src/jobs.js'
+import { JOBS, PROBLEMS } from '../src/jobs.js'
 import { freshen, takeOut } from './hands.js'
 
 const wait = (game, seconds) => { for (let i = 0; i < seconds * 60; i++) game.pass(1 / 60) }
-const open = (job, seed) => createSession({ practice: 3, ...job.open(seed) })
+const open = (job, seed, more) => createSession({ practice: 3, problems: PROBLEMS, ...job.open(seed), ...more })
 
 // Goes over a whole surface in rows with one tool.
 function goOver(game, { id, width, height }, tool) {
   for (let y = 0.05; y < height + 0.05; y += 0.09) {
     game.stroke({ surface: id, tool, from: [0, y], to: [width, y], dt: 1 })
     freshen(game, tool)
+  }
+}
+function cleanAll(game, surfaces) {
+  for (let pass = 0; pass < 12; pass++) {
+    for (const surface of surfaces) {
+      if (game.cleanliness(surface.id) === 1) continue
+      if (surface.mess === 'crumbs') goOver(game, surface, 'vacuum')
+      else {
+        goOver(game, surface, 'spray')
+        goOver(game, surface, 'rag')
+      }
+    }
   }
 }
 function binEverything(game, { basket }) {
@@ -26,25 +38,37 @@ for (const [name, job] of Object.entries(JOBS)) {
   test(`${name}: the whole job can be done with a rag and what they lend, and then it pays`, () => {
     for (let seed = 0; seed < 3; seed++) {
       const game = open(job, seed)
-      const { surfaces, room } = job.open(seed)
+      const { room, ...mess } = job.open(seed)
+      const surfaces = mess.surfaces.filter(({ problem }) => !problem)
       game.borrow()
       binEverything(game, room)
-      for (let pass = 0; pass < 12; pass++) {
-        for (const surface of surfaces) {
-          if (game.cleanliness(surface.id) === 1) continue
-          if (surface.mess === 'crumbs') goOver(game, surface, 'vacuum')
-          else {
-            goOver(game, surface, 'spray')
-            goOver(game, surface, 'rag')
-          }
-        }
-      }
+      cleanAll(game, surfaces)
       takeOut(game)
       for (const { id } of job.tasks) assert.equal(game.cleanliness(id), 1, `${id}, mess ${seed}`)
       wait(game, 0.1)
       assert.equal(game.money(), job.pays)
       assert.equal(game.jobs()[name], 'done')
     }
+  })
+
+  test(`${name}: every other problem in the house can be solved with the same tools, one a day, and each pays once`, () => {
+    const { surfaces } = job.open(0)
+    let pockets = { jobs: { [name]: 'done' }, kept: job.lends }
+    let earned = 0
+    for (const { id, pays, tasks } of job.problems) {
+      const game = open(job, 0, { pockets })
+      for (const { id: task } of tasks) assert.equal(game.cleanliness(task), 0, `${task} is not dirty yet`)
+      assert.ok(game.choose(id), id)
+      cleanAll(game, surfaces.filter(({ problem }) => problem === id))
+      wait(game, 0.1)
+      assert.equal(game.money(), earned += pays, id)
+      // Home, to bed, and back again.
+      const home = createSession({ surfaces: [], things: [], problems: PROBLEMS, room: { bounds: { minX: -2, maxX: 2, minZ: -2, maxZ: 2, height: 3 }, solids: [], bed: { minX: -1, maxX: 1, minZ: -1, maxZ: 1, top: 0.5 } }, pockets: game.pockets() })
+      while (home.covers().blanket < 1) home.tug()
+      assert.ok(home.sleep())
+      pockets = home.pockets()
+    }
+    assert.ok(open(job, 0, { pockets }).problems(name).every(({ solved }) => solved))
   })
 
   test(`${name}: nothing on the list is done before Clean starts`, () => {
@@ -83,4 +107,9 @@ test('her tissues fill Dustin up, and she wants him taken to the curb right afte
 test('Ms. Germaphobe pays $45 and lends a spray bottle and a vacuum', () => {
   assert.equal(JOBS.germaphobe.pays, 45)
   assert.deepEqual(JOBS.germaphobe.lends, ['spray', 'vacuum'])
+})
+
+test('her other problems pay $25 each', () => {
+  assert.ok(JOBS.germaphobe.problems.length >= 2)
+  for (const { pays } of JOBS.germaphobe.problems) assert.equal(pays, 25)
 })

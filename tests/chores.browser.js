@@ -126,3 +126,11 @@ export async function mishaps() {
   out['after a pause'] = T.haul.holding
   return out
 }
+// Her first job is done, and Clean is home for the night. Like wipeSave, only before the game was started.
+export const PAID = { ...FRESH, practice: 10, money: 45, kept: ['spray', 'vacuum'], jobs: { germaphobe: 'done' }, day: 1, today: { problem: null, over: true } }
+export function skipAhead(pockets = {}) {
+  wipeSave({ ...PAID, ...pockets })
+  const surfaces = Object.fromEntries(['table', 'rug', 'bubble'].map((id) => [id, { finished: true }]))
+  const things = Object.fromEntries([1, 2, 3, 4, 5].map((n) => [`suspicious tissue ${n}`, 'away']))
+  localStorage.setItem('clean-game germaphobe', JSON.stringify({ version: 1, mess: 0, done: ['table', 'rug', 'laundry', 'curb', 'bubble'], room: { surfaces, loose: { things }, bin: { full: 0, out: true } } }))
+}
