@@ -23,7 +23,7 @@ const palmOn = (() => {
 })()
 
 // A cartoon rubber glove. Fingers point along -Z, palm faces down.
-function glove(side) {
+export function glove(side) {
   const rubber = toon(COLORS.glove, { grain: 0.08, rim: 0.55 })
   const shade = toon(COLORS.gloveDark, { grain: 0.08, rim: 0.4 })
   const hand = group(
@@ -53,7 +53,7 @@ function glove(side) {
 }
 
 // The rag: flat and crumply on a surface, floppy when it hangs.
-class Rag extends THREE.Mesh {
+export class Rag extends THREE.Mesh {
   constructor() {
     const checks = document.createElement('canvas')
     checks.width = checks.height = 128

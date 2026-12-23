@@ -20,6 +20,7 @@ export class NoodleArm extends THREE.Mesh {
     const ahead = new THREE.Vector3()
     const side = new THREE.Vector3()
     const up = new THREE.Vector3()
+    const last = new THREE.Vector3()
     const at = (t, out) =>
       out.set(0, 0, 0).addScaledVector(from, (1 - t) ** 2).addScaledVector(bend, 2 * t * (1 - t)).addScaledVector(to, t * t)
     let i = 0
@@ -27,7 +28,10 @@ export class NoodleArm extends THREE.Mesh {
       const t = row / this.along
       at(t, center)
       at(Math.min(1, t + 0.02), ahead).sub(at(Math.max(0, t - 0.02), side)).normalize()
-      side.crossVectors(ahead, Math.abs(ahead.y) > 0.95 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0)).normalize()
+      // Each ring follows the one before it, so the arm never twists into a crease.
+      if (row) side.copy(last).addScaledVector(ahead, -last.dot(ahead)).normalize()
+      else side.crossVectors(ahead, Math.abs(ahead.y) > 0.95 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0)).normalize()
+      last.copy(side)
       up.crossVectors(side, ahead)
       const thick = this.thick * (1 - 0.24 * Math.sin(t * Math.PI))
       for (let k = 0; k <= this.around; k++) {

@@ -1,0 +1,120 @@
+// The tunes behind the story. Clean and Smudge share one: two voices while they're friends, one voice after.
+export const note = (steps, base = 261.6) => base * 2 ** (steps / 12)
+export const CHORDS = [[0, 4, 7], [9, 12, 16], [5, 9, 12], [7, 11, 14]]
+const OO = [[300, 1.8], [870, 0.8]]
+const BRASS = [[620, 1.5], [1400, 0.9]]
+const FUZZ = [[260, 1.7], [720, 0.9]]
+
+// Four bars of eight. _ is a rest.
+const _ = null
+const TUNE = [4, 7, 9, 7, 12, _, 11, 9, 7, _, 4, 2, 4, _, _, _, 5, 9, 12, 9, 14, _, 12, 11, 12, _, 7, 9, 7, _, _, _]
+const FRIEND = { 4: 0, 7: 4, 9: 5, 12: 9, 11: 7, 2: -1, 5: 2, 14: 11 } // what the other one sings
+const WALTZ = [11, _, _, 9, 7, _, 4, _, _, 7, _, _, 5, _, _, 9, 12, _, 11, _, _, _, _, _]
+const JAZZY = [[0, 4, 7, 11], [9, 13, 16, 19], [2, 5, 9, 12], [7, 11, 14, 17]]
+const RIFF = [9, _, 9, _, 12, _, 9, _, 14, _, 13, 12, 9, _, 7, _]
+
+const chordAt = (i) => CHORDS[Math.floor(i / 8) % 4]
+
+// Each mood: how long one step lasts, and what to play on step i, a little while from now.
+export const createMoods = ({ tone, hiss }) => ({
+  hush: { beat: 0.25, play() {} },
+
+  // Two kitchen things, one candle.
+  romance: { beat: 0.27, play(i, after) {
+    const chord = JAZZY[Math.floor(i / 6) % 4]
+    if (i % 6 === 0) tone({ from: note(chord[0], 65.4), after, length: 1.3, loud: 0.16, type: 'triangle', attack: 0.02 })
+    if (i % 6 === 2 || i % 6 === 4) for (const n of chord.slice(1)) tone({ from: note(n), after, length: 0.42, loud: 0.022, type: 'triangle', attack: 0.02 })
+    const n = WALTZ[i % 24]
+    if (n !== _) tone({ from: note(n, 515), to: note(n, 523.3), after, length: 0.85, loud: 0.1, attack: 0.07, type: 'sawtooth', vowel: OO })
+  } },
+
+  // Nothing in here is quite the right size.
+  trippy: { beat: 0.155, play(i, after) {
+    const n = [0, 4, 8, 12, 16, 12, 8, 4][i % 8] + (Math.floor(i / 8) % 3) * 2
+    for (const [late, loud] of [[0, 0.055], [0.23, 0.028], [0.46, 0.014]]) tone({ from: note(n, 523.3), to: note(n, 560), after: after + late, length: 0.36, loud, type: 'triangle' })
+    if (i % 8 === 0) tone({ from: note(0, 65.4), to: note(7, 65.4), after, length: 1.25, loud: 0.2, attack: 0.2, type: 'triangle' })
+    if (i % 4 === 2) hiss({ hz: 3800 + 1500 * Math.sin(i), length: 0.3, loud: 0.014, after, q: 4 })
+  } },
+
+  lullaby: { beat: 0.29, play(i, after) {
+    const n = TUNE[i % 32]
+    if (n !== _) {
+      tone({ from: note(n, 1046.5), after, length: 0.8, loud: 0.05 })
+      tone({ from: note(n, 523.3), after, length: 0.6, loud: 0.028, type: 'triangle' })
+    }
+    if (i % 4 === 0) tone({ from: note(chordAt(i)[(i / 4) % 2 ? 2 : 0], 130.8), after, length: 1.1, loud: 0.06, type: 'triangle' })
+  } },
+
+  // The best summer anybody ever had.
+  friends: { beat: 0.182, play(i, after) {
+    const chord = chordAt(i)
+    const n = TUNE[i % 32]
+    if (i % 4 === 0) tone({ from: note(chord[i % 8 ? 2 : 0], 65.4), after, length: 0.3, loud: 0.19, type: 'triangle' })
+    if (i % 4 === 2) for (const c of chord) tone({ from: note(c, 392), after, length: 0.13, loud: 0.026, type: 'sawtooth', vowel: BRASS })
+    if (i % 2) hiss({ hz: 6500, length: 0.045, loud: 0.022, after, type: 'highpass' })
+    if (n === _) return
+    tone({ from: note(n, 1000), to: note(n, 1046.5), after, length: 0.27, loud: 0.062, attack: 0.02 })
+    tone({ from: note(FRIEND[n], 1000), to: note(FRIEND[n], 1046.5), after, length: 0.27, loud: 0.05, attack: 0.02 })
+  } },
+
+  // Crickets, and one of them working.
+  night: { beat: 0.4, play(i, after) {
+    if (i % 3 === 0) for (let c = 0; c < 4; c++) tone({ from: 4300, after: after + c * 0.045, length: 0.035, loud: 0.012 })
+    if (i % 8 === 0) tone({ from: note(i % 16 ? 5 : 9, 65.4), after, length: 2.6, loud: 0.13, attack: 0.1, type: 'triangle' })
+    const n = [9, 12, 16, 12, 5, 9, 12, 9][i % 8]
+    tone({ from: note(n, 261.6), after, length: 0.9, loud: 0.034 })
+  } },
+
+  // A brass band that rehearsed this morning.
+  fair: { beat: 0.165, play(i, after) {
+    const chord = chordAt(i)
+    const n = TUNE[i % 32]
+    if (i % 4 === 0) tone({ from: note(chord[i % 8 ? 2 : 0], 67), to: note(chord[i % 8 ? 2 : 0], 65.4), after, length: 0.24, loud: 0.24, type: 'sawtooth', vowel: FUZZ })
+    if (i % 4 === 2) for (const c of chord) tone({ from: note(c), after, length: 0.1, loud: 0.034, type: 'sawtooth', vowel: BRASS })
+    if (i % 4 === 0) tone({ from: 120, to: 48, after, length: 0.12, loud: 0.13 })
+    if (i % 4 === 2) hiss({ hz: 5200, length: 0.08, loud: 0.03, after, type: 'highpass' })
+    if (n !== _) tone({ from: note(n, 510), to: note(n, 523.3), after, length: 0.19, loud: 0.085, attack: 0.015, type: 'sawtooth', vowel: BRASS })
+  } },
+
+  // Cleaner brings his own.
+  cleaner: { beat: 0.145, play(i, after) {
+    const n = RIFF[i % 16]
+    if (n !== _) tone({ from: note(n - 12, 130.8), after, length: 0.17, loud: 0.36, type: 'sawtooth', vowel: FUZZ })
+    if (i % 4 === 0) tone({ from: 160, to: 42, after, length: 0.16, loud: 0.34 })
+    if (i % 8 === 4) {
+      hiss({ hz: 1900, length: 0.13, loud: 0.16, after, q: 0.6 })
+      tone({ from: 230, to: 150, after, length: 0.08, loud: 0.1, type: 'triangle' })
+    }
+    hiss({ hz: 8000, length: i % 4 === 2 ? 0.09 : 0.03, loud: 0.03, after, type: 'highpass' })
+    if ([3, 6, 11].includes(i % 16)) for (const c of [9, 12, 16]) tone({ from: note(c + (i % 32 > 15 ? -2 : 0)), after, length: 0.11, loud: 0.05, type: 'square', vowel: BRASS })
+  } },
+
+  // The same tune, with half of it missing.
+  sad: { beat: 0.36, play(i, after) {
+    const n = TUNE[i % 32]
+    if (n !== _) tone({ from: note(n, 523.3), after, length: 1.2, loud: 0.075 })
+    if (i % 8 === 0) for (const c of [[9, 16], [5, 12], [2, 9], [7, 14]][(i / 8) % 4]) tone({ from: note(c, 65.4), after, length: 2.7, loud: 0.09, attack: 0.15, type: 'triangle' })
+  } },
+
+  // Whistling it anyway.
+  stroll: { beat: 0.2, play(i, after) {
+    const n = TUNE[i % 32]
+    if (i % 4 === 0) tone({ from: note(chordAt(i)[i % 8 ? 2 : 0], 65.4), after, length: 0.26, loud: 0.17, type: 'triangle' })
+    if (i % 4 === 2) hiss({ hz: 5200, length: 0.05, loud: 0.018, after, type: 'highpass' })
+    if (n !== _) tone({ from: note(n, 985), to: note(n, 1046.5), after, length: 0.3, loud: 0.085, attack: 0.03 })
+  } },
+
+  // And now it's his.
+  vow: { beat: 0.19, play(i, after) {
+    const swell = Math.min(1, 0.35 + i / 20)
+    const chord = chordAt(i)
+    const n = TUNE[i % 32]
+    tone({ from: note(chord[0], 65.4), after, length: 0.17, loud: 0.2 * swell, type: 'sawtooth', vowel: FUZZ })
+    if (i % 4 === 0) tone({ from: 150, to: 45, after, length: 0.18, loud: 0.3 * swell })
+    if (i % 8 === 4) hiss({ hz: 1700, length: 0.16, loud: 0.13 * swell, after, q: 0.5 })
+    if (n === _) return
+    tone({ from: note(n, 518), to: note(n, 523.3), after, length: 0.3, loud: 0.13 * swell, attack: 0.02, type: 'sawtooth', vowel: BRASS })
+    tone({ from: note(n + 12, 523.3), after, length: 0.35, loud: 0.05 * swell, type: 'triangle' })
+    if (i > 15) tone({ from: note(FRIEND[n], 523.3), after, length: 0.3, loud: 0.07, attack: 0.02, type: 'sawtooth', vowel: BRASS })
+  } },
+})

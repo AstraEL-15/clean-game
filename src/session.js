@@ -172,6 +172,8 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
   }
 
   let money = Math.floor(recall(own.money, 0, 1e9))
+  // Anyone with an older save has been here before, even if that save never heard of the story.
+  let knowsStory = typeof own.story === 'boolean' ? own.story : Object.keys(own).length > 0
   const kept = new Set(Object.keys(TOOLS).filter((tool) => Array.isArray(own.kept) && own.kept.includes(tool)))
   const jobs = Object.fromEntries(Object.entries(plain(own.jobs)).filter(([, state]) => state === 'accepted' || state === 'done'))
   const found = new Set((Array.isArray(own.found) ? own.found : []).filter((id) => typeof id === 'string'))
@@ -236,7 +238,7 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
     }
   }
 
-  const inPockets = () => ({ practice, energy, carried: { ...carried }, money, kept: [...kept], found: [...found], jobs: { ...jobs } })
+  const inPockets = () => ({ practice, energy, carried: { ...carried }, money, kept: [...kept], found: [...found], jobs: { ...jobs }, story: knowsStory })
 
   return {
     // Uses a tool from one spot to another. Says what went wrong, if anything: 'no tool', 'too high', 'wrong tool' or 'sticky'.
@@ -352,6 +354,10 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
       money += hiding.amount
       return hiding.amount
     },
+
+    // Whether the player has met Clean already. If not, the game opens with his story.
+    knowsStory: () => knowsStory,
+    hearStory: () => (knowsStory = true),
 
     // What Clean takes along to the next place.
     pockets: inPockets,

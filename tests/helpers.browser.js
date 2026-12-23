@@ -6,7 +6,14 @@ export const key = (type, code) => send(window, new KeyboardEvent(type, { code, 
 export const tap = (code) => { key('keydown', code); key('keyup', code) }
 // A quick click keeps scrubbing on, so hold for real before letting go.
 export const release = async () => { await new Promise((r) => setTimeout(r, 260)); mouse('mouseup', 0, 0) }
-export const start = () => { document.getElementById('go').click(); T.renderer.setAnimationLoop(null) }
+export const start = () => {
+  T.renderer.setAnimationLoop(null)
+  if (T.show) { // a new game opens with the story
+    document.getElementById('watch').click()
+    T.play(4)
+  }
+  document.getElementById('go').click()
+}
 
 export function stand(x, z, yaw, pitch) {
   T.clean.body.set(x, 0, z)

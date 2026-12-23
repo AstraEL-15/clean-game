@@ -12,6 +12,8 @@ import { createClean } from './clean.js'
 import { createParticles } from './particles.js'
 import { createSound } from './sound.js'
 import { createScreen } from './screen.js'
+import { createCinema } from './cinema.js'
+import { THE_END } from './story.js'
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
 const sound = createSound()
@@ -40,7 +42,9 @@ const wanted = memory.read('settings')
 for (const name of Object.keys(settings)) if (Number.isFinite(wanted[name])) settings[name] = wanted[name]
 const screen = createScreen({
   settings,
-  onStart: play,
+  onStart: () => (show ? roll() : play()),
+  onWatch: () => (show ? endStory() : watch()),
+  onSkip: () => endStory(),
   onStartOver: startOver,
   onSetting(name, value, changed) {
     settings[name] = value
@@ -237,7 +241,73 @@ function startOver() {
   owed = wages = 0
   started = false
   enter('room')
+  welcome()
+}
+
+// --- The story ---------------------------------------------------------------
+
+let show = null // { film, on: 'poster', 'playing' or 'ending', time, from } while there is one
+let curtain = 0 // seconds until the suds have opened on the room again
+const put = () => (show = { on: 'poster', time: 0, film: createCinema({ sound, screen, calm, renderer, wobble: () => settings.wobble }) })
+// A new game starts with the story. Everyone else gets the menu they know.
+function welcome() {
+  if (session.knowsStory()) return describe()
+  put()
+  screen.menuWords({
+    title: 'It all started with a lemon',
+    blurb: 'And some baking soda. Two minutes of love, soap and betrayal.',
+    go: 'Start the story', watch: 'Skip the story', poster: true, fresh: true, saves: memory.works,
+  })
+}
+function roll() {
+  sound.start()
+  show.on = 'playing'
+  screen.menu(false)
+  screen.story(true)
+  document.activeElement?.blur()
+}
+function watch() {
+  if (trip || curtain) return // the suds are busy
+  put()
+  roll()
+}
+// Over, or skipped. Either way he knows it now.
+function endStory() {
+  if (!show || show.on === 'ending') return
+  screen.menu(false)
+  screen.story(true)
+  screen.hush()
+  Object.assign(show, { from: show.on === 'poster' ? 0 : show.film.suds, on: 'ending', time: 0 })
+  sound.start()
+  sound.mood('home')
+  if (session.knowsStory()) return
+  session.hearStory()
+  save()
+}
+function project(dt) {
+  const { film } = show
+  if (show.on === 'poster') film.update(dt, { still: true })
+  if (show.on === 'playing') {
+    film.update(dt)
+    if (film.over) endStory()
+  }
+  if (show.on !== 'ending') return
+  show.time += dt
+  const closed = show.from + show.time / 0.35
+  screen.trip(Math.min(1, closed), THE_END)
+  if (closed < 1 || show.time < 1.7) return
+  film.close()
+  show = null
+  curtain = SUDS
   describe()
+}
+function reveal(dt) {
+  curtain = Math.max(0, curtain - dt)
+  screen.trip(curtain / SUDS)
+  if (curtain) return
+  screen.story(false)
+  screen.menu(true)
+  screen.ready()
 }
 
 // --- The phone, the job's list and getting there ----------------------------
@@ -300,7 +370,7 @@ function travel(dt) {
     return
   }
   const left = 1 - Math.max(0, gone - 1.5) / SUDS
-  screen.trip(left)
+  screen.trip(left, words)
   if (left > 0) return
   trip = null
   sound.door()
@@ -565,6 +635,7 @@ addEventListener('mousemove', (event) => {
   clean.turn(limit(event.movementX) * 0.0021 * settings.speed, limit(event.movementY) * 0.0021 * settings.speed)
 })
 renderer.domElement.addEventListener('mousedown', (event) => {
+  if (show) return show.on === 'playing' && show.film.next()
   if (event.button === 2) return useHand()
   if (!free() || event.button !== 0 || emptying || clean.lent) return
   if (tool === 'spray') {
@@ -605,6 +676,7 @@ addEventListener('wheel', (event) => {
 }, { passive: true })
 addEventListener('contextmenu', (event) => event.preventDefault())
 addEventListener('keydown', (event) => {
+  if (show?.on === 'playing') return watching(event)
   if (!playing || event.metaKey || event.ctrlKey || event.altKey) return
   if (event.code === 'Escape') return pause()
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.code)) event.preventDefault()
@@ -630,6 +702,14 @@ addEventListener('keydown', (event) => {
     home.messAgain(mess)
   }
 })
+function watching(event) {
+  if (event.code === 'Escape') return endStory()
+  const pressing = event.target.closest?.('button') // the Skip button takes its own keys
+  if (event.repeat || pressing || event.metaKey || event.ctrlKey || event.altKey) return
+  if (!['KeyE', 'Space', 'Enter', 'ArrowRight'].includes(event.code)) return
+  event.preventDefault()
+  show.film.next()
+}
 addEventListener('keyup', (event) => keys.delete(event.code))
 
 let lastWheel = 0
@@ -715,7 +795,7 @@ let promotion = null // { rank, wait } a promotion about to be announced
 let rubbed = 0 // seconds a beginner has been cleaning the same thing
 let fruitless = 0 // seconds of cleaning that cleaned nothing
 pickUpWhereWeLeftOff()
-describe()
+welcome()
 
 function tick(dt) {
   time += dt
@@ -992,8 +1072,14 @@ let last = performance.now()
 renderer.setAnimationLoop((now) => {
   const real = (now - last) / 1000
   last = now
-  tick(Math.min(0.05, Math.max(0.001, real)))
-  renderer.render(home.scene, camera)
+  const dt = Math.min(0.05, Math.max(0.001, real))
+  if (show) project(dt)
+  else {
+    if (curtain) reveal(dt)
+    tick(dt)
+  }
+  if (show) renderer.render(show.film.scene, show.film.camera)
+  else renderer.render(home.scene, camera)
   // If this computer struggles, trade a little sharpness for smoothness.
   slow = real > 0.024 && real < 0.2 ? slow + 1 : Math.max(0, slow - 2)
   if (slow > 90 && sharpness > 1) {
@@ -1013,6 +1099,14 @@ if (['localhost', '127.0.0.1'].includes(location.hostname)) {
     get home() { return home },
     get at() { return at },
     get trip() { return trip },
+    get show() { return show },
+    // Runs the story by hand, the way the screen would.
+    play(seconds, fps = 60) {
+      for (let i = 0; i < seconds * fps; i++) {
+        if (show) project(1 / fps)
+        else if (curtain) reveal(1 / fps)
+      }
+    },
     records, answer, cash,
     get scene() { return home.scene },
     get places() { return home.places },

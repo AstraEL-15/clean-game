@@ -1,7 +1,7 @@
 // Every sound is made here, in code. Scrubbing back and forth plays a little tune.
+import { CHORDS, createMoods, note } from './music.js'
+
 const SCALE = [0, 2, 4, 7, 9] // five friendly notes that never clash
-const CHORDS = [[0, 4, 7], [9, 12, 16], [5, 9, 12], [7, 11, 14]]
-const note = (steps, base = 261.6) => base * 2 ** (steps / 12)
 
 export function createSound() {
   let audio
@@ -108,6 +108,7 @@ export function createSound() {
     filter.type = type
     filter.frequency.value = hz
     filter.Q.value = q
+    gain.gain.value = 0 // or the first instant comes through at full blast
     gain.gain.setValueAtTime(loud, t)
     gain.gain.exponentialRampToValueAtTime(0.0001, t + length)
     source.connect(filter).connect(gain).connect(master)
@@ -115,6 +116,11 @@ export function createSound() {
     source.stop(t + length + 0.02)
   }
 
+  // The band plays softer while somebody talks.
+  let talked = -9
+  const softly = (play) => (what) => play({ ...what, loud: what.loud * (audio.currentTime - talked < 0.3 ? 0.3 : 0.75) })
+  const moods = createMoods({ tone: softly(tone), hiss: softly(hiss) })
+  let mood = 'home'
   const VOWELS = [[[730, 1.6], [1090, 1]], [[300, 1.8], [2200, 0.7]], [[570, 1.6], [850, 1]], [[520, 1.6], [1800, 0.8]]]
 
   return {
@@ -224,6 +230,7 @@ export function createSound() {
     },
 
     babble(pitch) {
+      if (audio) talked = audio.currentTime
       const hz = pitch * (0.88 + Math.random() * 0.34)
       tone({ from: hz, to: hz * (0.88 + Math.random() * 0.22), type: 'sawtooth', length: 0.085, loud: 0.15, vowel: VOWELS[Math.floor(Math.random() * 4)] })
     },
@@ -358,10 +365,89 @@ export function createSound() {
     },
     footstep: () => hiss({ hz: 420 + Math.random() * 160, length: 0.06, loud: 0.09, q: 1.6 }),
 
+    // --- For the story ---
+
+    // Lemom, humming to nobody. Then somebody.
+    hum() {
+      ;[[4, 0, 0.3], [7, 0.32, 0.3], [11, 0.64, 0.8]].forEach(([n, after, length]) => tone({ from: note(n, 508), to: note(n, 523.3), after, length, loud: 0.13, attack: 0.05, type: 'sawtooth', vowel: [[330, 1.8], [900, 0.6]] }))
+    },
+    // Lemon meets baking soda.
+    fizz(seconds = 1) {
+      hiss({ hz: 5200, length: seconds, loud: 0.13, q: 0.5, type: 'highpass' })
+      for (let i = 0; i < seconds * 22; i++) {
+        const hz = 700 + Math.random() * 1700
+        tone({ from: hz, to: hz * 1.7, after: Math.random() * seconds, length: 0.05, loud: 0.05 })
+      }
+    },
+    // The kitchen going round the corner.
+    trippy() {
+      tone({ from: 110, to: 880, length: 1.6, loud: 0.11, attack: 0.5, type: 'triangle' })
+      tone({ from: 1320, to: 165, length: 1.9, loud: 0.06, attack: 0.5 })
+    },
+    // Rubber glove on wet spray bottle.
+    squeaky() {
+      const hz = 900 + Math.random() * 250
+      tone({ from: hz, to: hz * 1.7, length: 0.12, loud: 0.12, type: 'square', vowel: [[1500, 1.4], [2900, 0.9]] })
+      tone({ from: hz * 1.5, to: hz * 0.9, after: 0.13, length: 0.1, loud: 0.09, type: 'square', vowel: [[1500, 1.4], [2900, 0.9]] })
+    },
+    snore() {
+      tone({ from: 92, to: 74, length: 0.42, loud: 0.16, attack: 0.14, type: 'sawtooth', vowel: VOWELS[2] })
+      tone({ from: 620, to: 980, after: 0.44, length: 0.26, loud: 0.03, attack: 0.08 })
+    },
+    // Somebody in town is a rooster.
+    dawn() {
+      ;[[7, 0, 0.13], [7, 0.16, 0.13], [12, 0.32, 0.2], [11, 0.54, 0.7]].forEach(([n, after, length]) => tone({ from: note(n, 505), to: note(n, length > 0.5 ? 440 : 540), after, length, loud: 0.17, attack: 0.02, type: 'sawtooth', vowel: VOWELS[0] }))
+    },
+    // Everyone who is anyone, all at once. size: 0 to 1.
+    crowd(size = 1) {
+      for (let i = 0; i < 16; i++) {
+        const hz = 210 + Math.random() * 330
+        tone({ from: hz, to: hz * 1.35, after: Math.random() * 0.35, length: 0.5 + Math.random() * 0.6, loud: 0.055 * size, attack: 0.08, type: 'sawtooth', vowel: VOWELS[i % 2 ? 0 : 3] })
+      }
+      for (let i = 0; i < 26; i++) hiss({ hz: 1300 + Math.random() * 1200, length: 0.035, loud: 0.09 * size, after: 0.1 + Math.random() * 1.3, q: 1.4 })
+    },
+    // Wood thinking about it, and wood making up its mind.
+    creak() {
+      for (let i = 0; i < 9; i++) tone({ from: 190 + i * 22, to: 160 + i * 26, after: i * 0.05, length: 0.045, loud: 0.05 + i * 0.012, type: 'sawtooth', vowel: [[800, 1.5], [2100, 1]] })
+    },
+    crack() {
+      hiss({ hz: 2400, length: 0.07, loud: 0.6, q: 0.5 })
+      hiss({ hz: 900, length: 0.2, loud: 0.4, q: 0.7, after: 0.015 })
+      tone({ from: 320, to: 60, length: 0.16, loud: 0.4, type: 'square', vowel: [[500, 1.5], [1700, 1]] })
+      for (let i = 0; i < 5; i++) tone({ from: 1300 - i * 150, to: 500, after: 0.12 + i * 0.07, length: 0.04, loud: 0.09, type: 'triangle' })
+    },
+    // 1 is arriving or leaving, 0 is stopping to be looked at.
+    engine(going) {
+      const buzz = [[190, 1.8], [620, 1], [1500, 0.4]]
+      if (going) for (const [from, to, after, length] of [[70, 210, 0, 0.5], [130, 290, 0.42, 0.55], [190, 360, 0.9, 0.9]]) tone({ from, to, after, length, loud: 0.3, attack: 0.04, type: 'sawtooth', vowel: buzz })
+      else for (let i = 0; i < 9; i++) tone({ from: 84, to: 62, after: i * 0.085, length: 0.07, loud: 0.24 - i * 0.02, type: 'sawtooth', vowel: buzz })
+    },
+    screech: () => tone({ from: 1250, to: 820, length: 0.5, loud: 0.1, attack: 0.03, type: 'sawtooth', vowel: [[1500, 1.6], [3000, 1]] }),
+    // A whole puddle changing address, slowly.
+    splash() {
+      tone({ from: 95, to: 38, length: 0.9, loud: 0.42, attack: 0.03 })
+      hiss({ hz: 520, length: 1.3, loud: 0.42, q: 0.5 })
+      hiss({ hz: 2100, length: 0.9, loud: 0.2, q: 0.5, after: 0.2 })
+      for (let i = 0; i < 14; i++) tone({ from: 420 + Math.random() * 300, to: 130, after: 0.75 + i * 0.075, length: 0.06, loud: 0.13 - i * 0.006 })
+    },
+
+    // What plays in the background: 'home' is the music box, and the story has its own.
+    mood(next) {
+      if (next === mood) return
+      mood = next
+      beat = 0
+      if (audio) nextBeat = audio.currentTime + 0.04
+    },
     // A quiet music box behind everything, in the same key as the squeaks.
     update() {
       if (!audio || audio.state !== 'running') return
       if (nextBeat < audio.currentTime - 1) nextBeat = audio.currentTime
+      const tune = moods[mood]
+      while (tune && nextBeat < audio.currentTime + 0.15) {
+        tune.play(beat++, nextBeat - audio.currentTime)
+        nextBeat += tune.beat
+      }
+      if (tune) return
       while (nextBeat < audio.currentTime + 0.15) {
         const chord = CHORDS[Math.floor(beat / 8) % 4]
         const after = nextBeat - audio.currentTime

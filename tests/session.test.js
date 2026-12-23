@@ -978,3 +978,22 @@ test('a line can belong to somebody else in the room', () => {
   scrub(game, 0.5, 0.5)
   assert.deepEqual(game.takeEvents(), [{ type: 'said', surface: 'table', text: 'Careful!', who: 'aunt' }])
 })
+
+// --- The opening story -------------------------------------------------------
+
+test('a new game starts with the story, once', () => {
+  const setup = { surfaces: [table] }
+  const game = openSession(setup)
+  assert.equal(game.knowsStory(), false)
+  game.hearStory()
+  assert.equal(game.knowsStory(), true)
+  assert.equal(openSession({ ...setup, pockets: JSON.parse(JSON.stringify(game.pockets())) }).knowsStory(), true, 'it was forgotten after closing the game')
+})
+
+test('a save from before there was a story counts as knowing it, so nobody is sent back to the start', () => {
+  const setup = { surfaces: [table] }
+  const { story, ...older } = openSession(setup).pockets()
+  assert.equal(openSession({ ...setup, pockets: { ...older, money: 45 } }).knowsStory(), true)
+  assert.equal(openSession({ ...setup, saved: { practice: 2, surfaces: {} } }).knowsStory(), true)
+  for (const nothing of [undefined, null, {}, []]) assert.equal(openSession({ ...setup, pockets: nothing }).knowsStory(), false)
+})

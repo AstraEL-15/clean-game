@@ -1,8 +1,10 @@
 // Everything drawn on top of the game: speech, hints, the aiming ring and the menu.
+import { LETTERS, linger } from './talk.js'
+
 const find = (id) => document.getElementById(id)
 
 // settings: { speed, volume, wobble } from last time. onSetting is told the name and the new value.
-export function createScreen({ settings, onStart, onStartOver, onSetting, onLetter }) {
+export function createScreen({ settings, onStart, onStartOver, onSetting, onLetter, onWatch, onSkip }) {
   const says = find('says')
   const [who, words] = says.children
   const hint = find('hint')
@@ -29,6 +31,8 @@ export function createScreen({ settings, onStart, onStartOver, onSetting, onLett
   let purse = { shown: 0, real: 0 }
 
   find('go').addEventListener('click', onStart)
+  find('watch').addEventListener('click', onWatch)
+  find('skip').addEventListener('click', onSkip)
   for (const [name, value] of Object.entries(settings)) {
     const slider = find(name)
     slider.value = value // the slider itself keeps this in range
@@ -53,7 +57,8 @@ export function createScreen({ settings, onStart, onStartOver, onSetting, onLett
     sure = setTimeout(calmDown, 5000)
   })
 
-  const spoken = (speaker, text) => ({ speaker, text, shown: 0, rest: 1 + text.length * 0.02 })
+  const spoken = (speaker, text) => ({ speaker, text, shown: 0, rest: linger(text) })
+  let aside = null // what was being said when the story came on
 
   return {
     ready() {
@@ -63,7 +68,7 @@ export function createScreen({ settings, onStart, onStartOver, onSetting, onLett
     broken(message) {
       find('title').textContent = "The room won't load"
       find('blurb').textContent = message
-      find('go').hidden = true
+      find('go').hidden = find('watch').hidden = true
     },
     menu(open) {
       find('menu').hidden = !open
@@ -72,8 +77,31 @@ export function createScreen({ settings, onStart, onStartOver, onSetting, onLett
       find('tools').hidden = soap.hidden = open
       for (const thing of [phone, list, money]) thing.classList.toggle('away', open)
     },
+    // Clears the screen for the story, and afterwards puts back whoever was in the middle of a sentence.
+    story(on) {
+      if (on === Boolean(aside)) return
+      find('story').hidden = !on
+      document.body.classList.toggle('watching', on)
+      if (on) {
+        aside = { line, talk, later, queue: [...queue] }
+        talk = later = line = null
+        queue.length = 0
+        says.classList.remove('on')
+        return
+      }
+      ;({ line, talk, later } = aside)
+      queue.splice(0, queue.length, ...aside.queue)
+      aside = null
+      says.classList.toggle('on', Boolean(line))
+      if (!line) return
+      who.textContent = line.speaker.name
+      words.textContent = line.text.slice(0, line.shown)
+    },
     // What the menu says. saves: whether this browser remembers progress. fresh: there's none to lose yet.
-    menuWords({ title, blurb, go, saves, fresh }) {
+    // watch: the button about the story. poster: the story hasn't been told, so the keys can wait.
+    menuWords({ title, blurb, go, saves, fresh, watch = 'Watch the story', poster = false }) {
+      find('watch').textContent = watch
+      find('keys').hidden = poster
       find('title').textContent = title
       find('blurb').textContent = blurb
       find('go').textContent = go
@@ -233,8 +261,8 @@ export function createScreen({ settings, onStart, onStartOver, onSetting, onLett
     // Returns who is talking and how open their mouth is.
     update(dt) {
       if (paused) return { speaker: null, open: 0 }
-      if (promotionTime > 0 && (promotionTime -= dt) <= 0) promotion.classList.remove('on')
-      if (hintTime > 0 && (hintTime -= dt) <= 0) hint.classList.remove('on')
+      if (!aside && promotionTime > 0 && (promotionTime -= dt) <= 0) promotion.classList.remove('on')
+      if (!aside && hintTime > 0 && (hintTime -= dt) <= 0) hint.classList.remove('on')
       if (purse.shown !== purse.real) {
         const step = Math.max(1, Math.round(Math.abs(purse.real - purse.shown) * dt * 9))
         purse.shown = purse.shown < purse.real ? Math.min(purse.real, purse.shown + step) : purse.real
@@ -264,7 +292,7 @@ export function createScreen({ settings, onStart, onStartOver, onSetting, onLett
       const { text, speaker } = line
       if (line.shown < text.length) {
         const before = Math.floor(line.shown)
-        line.shown = Math.min(text.length, line.shown + dt * 34)
+        line.shown = Math.min(text.length, line.shown + dt * LETTERS)
         const now = Math.floor(line.shown)
         if (now !== before) {
           words.textContent = text.slice(0, now)
