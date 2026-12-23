@@ -264,8 +264,9 @@ export function createSnacks({ onBite, onFling, onEaten }) {
     handSpot(item, mouth) {
       return item.t < GRABBED + 0.03 ? spot.copy(item.home).setY(TOP + 0.1) : mouth
     },
-    restock() {
-      for (const item of items) Object.assign(item, { t: -1, bites: 0, eaten: false })
+    // left: the ids of the snacks nobody has eaten yet.
+    restock(left) {
+      for (const item of items) Object.assign(item, { t: -1, bites: 0, eaten: !left.includes(item.id) })
       items.forEach((item) => (item.squash.value = 0.2))
     },
     // hand: the hand doing the eating. bin: where the rubbish flies. wanted: Clean is tired.

@@ -258,9 +258,14 @@ export function makeScatter(seed) {
   ]
 }
 
+// What it says on Clean's name badge, from his first day to the top.
+export const RANKS = ['new here', 'a sponge in training', 'getting a grip', 'a rub star', 'a squeaky pro']
+
 export const DESKMOND = {
   name: 'Deskmond',
   pitch: 210,
+  hello: ["New kid? You're holding the rag upside down. It's a RAG. How did you do that?"],
+  newbie: ['Is that a scrub or a pat? Go over it again. I have all day. I have no legs. Wait. I have legs.'],
   whileCleaning: [
     { at: 0.015, text: 'HEE HEE! Warn a desk first!' },
     { at: 0.18, text: "Not the corner! I'm ticklish on the corner!" },
@@ -318,6 +323,13 @@ export const SOCK = {
 export const POSTER = {
   name: "Cleaner's poster",
   pitch: 150,
+  // One for each promotion.
+  promoted: [
+    'They promoted you? To WHAT? Slightly wetter?',
+    'A grip? I was BORN with a grip. Look at this trigger.',
+    'You? A star? I have a star. On my DRESSING ROOM.',
+    'HEY! Squeaky is MY word! My lawyer owns squeaky!',
+  ],
   vacuumed: ["You'd LIKE a piece of me."],
   dusted: ["Keep going. I'm worth it."],
   thrown: ['Autographs are FIVE dollars.', 'Your aim is as bad as your scrubbing.'],
@@ -396,6 +408,7 @@ export const BEDWARD = {
 export const MATT = {
   name: 'Matt',
   pitch: 128,
+  newbie: ['You have to go over me a few times, kid. I hold on to things. Emotionally AND with fibers.'],
   whileCleaning: [
     { at: 0.015, text: 'Ooh. OOH. Little to the left.' },
     { at: 0.22, text: "Everyone walks all over me. You're the first to vacuum." },
@@ -413,6 +426,7 @@ export const MATT = {
 export const WEBSTER = {
   name: 'Webster',
   pitch: 520,
+  newbie: ['Beginner (noun): you, missing most of it. Do continue.'],
   whileCleaning: [
     { at: 0.02, text: 'Duster (noun): a MONSTER on a STICK!' },
     { at: 0.25, text: 'Eviction (noun): this. This, right here.' },

@@ -294,8 +294,9 @@ export function createClean(scene, camera, room, colliders) {
     // aimAt: the point the spray bottle should face, if any.
     // reach: { at, grounded } where the end of a long tool should go. running: the trigger is held.
     // carry: the free hand has something in it. weary: how tired Clean is, from 0 to 1.
+    // wobble: how much the camera bobs and shakes, from 0 to 1.
     // full: how dirty the held tool is, from 0 to 1. offer: where the hand is stretching out to, if anywhere.
-    update(dt, { walk, wipe, aimAt, reach, running, full, offer, carry, weary, scrubbing, calm, onStep, onLand, onReturn }) {
+    update(dt, { walk, wipe, aimAt, reach, running, full, offer, carry, weary, scrubbing, calm, wobble, onStep, onLand, onReturn }) {
       time += dt
       if (away > 0 && (away -= dt) <= 0) {
         away = 0
@@ -335,8 +336,8 @@ export function createClean(scene, camera, room, colliders) {
       const sway = calm ? 0 : bob
 
       const breath = calm ? 0 : Math.sin(time * 3.4) * 0.011 * droop // puffing a bit
-      camera.position.set(body.x, body.y + EYES + breath - 0.03 * droop + dip.update(dt) * 0.6 + Math.abs(Math.sin(stride)) * 0.032 * sway, body.z)
-      camera.rotation.set(look.pitch, look.yaw, Math.sin(stride) * 0.006 * sway)
+      camera.position.set(body.x, body.y + EYES + (breath - 0.03 * droop + dip.update(dt) * 0.6 + Math.abs(Math.sin(stride)) * 0.032 * bob) * wobble, body.z)
+      camera.rotation.set(look.pitch, look.yaw, Math.sin(stride) * 0.006 * bob * wobble)
       camera.updateMatrixWorld()
       right.set(1, 0, 0).applyQuaternion(camera.quaternion)
       forward.set(0, 0, -1).applyQuaternion(camera.quaternion)

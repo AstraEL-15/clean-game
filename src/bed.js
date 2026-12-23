@@ -185,10 +185,13 @@ export function createBed() {
     bounce: () => (squash.speed = -3),
     // The top edge of the cover being pulled, for a hand to hold on to.
     edge: () => new THREE.Vector3(root.position.x + WIDTH * 0.32, TOP + 0.08, root.position.z + tugged.edge),
-    reset() {
-      made = false
-      for (const cover of [sheet, blanket]) Object.assign(cover.pull, { value: 0, speed: 0 })
-      for (const cover of [sheet, blanket]) cover.shape(0)
+    // covers: how far up the sheet and blanket already are. done: the bed was made last time.
+    reset(covers, done) {
+      made = done
+      for (const [cover, up] of [[sheet, covers.sheet], [blanket, covers.blanket]]) {
+        Object.assign(cover.pull, { value: up, speed: 0 })
+        cover.shape(up)
+      }
     },
     celebrate() {
       made = true

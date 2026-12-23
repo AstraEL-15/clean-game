@@ -1,13 +1,14 @@
 // Puts it all together: input, the rules, the room, Clean and the sounds.
 import * as THREE from 'three'
 import { createSession } from './session.js'
-import { BANANO, BEDWARD, BINJAMIN, CANDICE, CEILING, DESK, DESKMOND, MATT, PLAN, RUG, SNACKS, SOCK, WEBSTER, makeCrumbs, makeMess, makeScatter, makeWebs } from './content.js'
+import { BANANO, BEDWARD, BINJAMIN, CANDICE, CEILING, DESK, DESKMOND, MATT, PLAN, POSTER, RANKS, RUG, SNACKS, SOCK, WEBSTER, makeCrumbs, makeMess, makeScatter, makeWebs } from './content.js'
 import { createDesk } from './desk.js'
 import { createRug } from './rug.js'
 import { createCeiling } from './ceiling.js'
 import { createBin, createPointer } from './bin.js'
 import { createBed } from './bed.js'
 import { createLaundry } from './laundry.js'
+import { memory } from './memory.js'
 import { SNACK_TIME, createSnacks } from './snacks.js'
 import { createRoom } from './room.js'
 import { createClean } from './clean.js'
@@ -42,6 +43,8 @@ const LEGEND = {
   bed: '<b style="color:#ff9d52">Orange</b>: press E.',
 }
 
+const ALL_DONE = 'The WHOLE ROOM is spotless! Press <kbd>R</kbd> and Cleaner will mess it all up again.'
+
 const FULL = {
   rag: 'Your rag is FILTHY. Click on <b>Washington</b>, the washing machine, to wash it',
   vacuum: "The vacuum is STUFFED. Click on <b>Bin-jamin</b>, the purple bin, to empty him",
@@ -53,17 +56,24 @@ const CLEAN_IT = { rag: 'wash the rag', vacuum: 'empty the vacuum', duster: 'sha
 let playing = false
 let started = false
 let locked = false // the mouse belongs to the game
-let mouseSpeed = 1
 const cursor = { x: innerWidth / 2, y: innerHeight / 2 }
 const keys = new Set()
 const scrub = { on: false, latched: false, since: 0, useful: false }
 const squirts = { on: false, wait: 0 }
 let tool = 'rag'
 
+const settings = { speed: 1, volume: 0.7, wobble: calm ? 0 : 1 }
+const wanted = memory.read('settings')
+for (const name of Object.keys(settings)) if (Number.isFinite(wanted[name])) settings[name] = wanted[name]
 const screen = createScreen({
+  settings,
   onStart: play,
-  onSpeed: (value) => (mouseSpeed = value),
-  onVolume: (value) => sound.setVolume(value),
+  onStartOver: startOver,
+  onSetting(name, value, changed) {
+    settings[name] = value
+    if (name === 'volume') sound.setVolume(value)
+    if (changed) memory.write('settings', settings)
+  },
   onLetter: (speaker) => sound.babble(speaker.pitch),
 })
 
@@ -149,34 +159,74 @@ resize()
 
 let session
 let toldToWipe = false
-let messes = 0
+let messes = 0 // how many rooms there have been, which also decides what the next one looks like
 let wiped = null // { id, spot }: where the tool in use is, in that surface's own coordinates
-function newMess() {
+// practice: chores Clean has ever finished, kept from one mess to the next. saved: this same mess, the way it was left last time.
+function newMess({ practice = session?.practice(), saved } = {}) {
   const seed = messes++
   const mess = { desk: makeMess(seed), rug: makeCrumbs(seed), ceiling: makeWebs(seed) }
   session = createSession({
     room: PLAN,
     things: makeScatter(seed),
     snacks: SNACKS,
+    practice,
+    saved,
     surfaces: [
       { id: 'desk', ...DESK, dirt: mess.desk.dirt, sticky: mess.desk.sticky, lines: DESKMOND.whileCleaning },
       { id: 'rug', ...RUG, mess: 'crumbs', dirt: mess.rug.dirt, lines: MATT.whileCleaning },
       { id: 'ceiling', ...CEILING, mess: 'cobwebs', dirt: mess.ceiling.dirt, lines: WEBSTER.whileCleaning },
     ],
   })
-  for (const [id, place] of Object.entries(places)) place.soil(session.dirtPicture(id), mess[id])
+  for (const [id, place] of Object.entries(places)) place.soil(session.dirtPicture(id), mess[id], session.cleanliness(id) === 1)
   laundry.scatter(session.things())
-  bed.reset()
-  snacks.restock()
-  energyShown = 1
+  bed.reset(session.covers(), session.cleanliness('bed') === 1)
+  snacks.restock(session.snacks())
+  energyShown = session.energy()
+  promotion = null
   thrown = null
   wiped = null
   toldToWipe = false
+  screen.rank(RANKS[session.rank()])
 }
 const unfinished = () => Object.keys(chores).filter((id) => session.cleanliness(id) < 1)
 
-// Everyone works through their own lines in order.
+// Everyone works through their own lines in order, and nobody forgets which ones they told you.
 const told = new Map()
+
+const past = memory.read('room')
+function pickUpWhereWeLeftOff() {
+  if (Number.isInteger(past.mess) && past.mess >= 0 && past.mess < 1e6) messes = past.mess
+  if (Array.isArray(past.told)) for (const line of past.told) if (Array.isArray(line) && Number.isInteger(line[1]) && line[1] >= 0) told.set(String(line[0]), line[1])
+  newMess({ saved: past.room })
+}
+let unsaved = 0 // seconds of play since the last save
+function save() {
+  unsaved = 0
+  memory.write('room', { version: 1, mess: messes - 1, told: [...told], room: session.save() })
+}
+const untouched = () => messes === 1 && !session.practice() && !told.size
+
+function describe() {
+  const rank = `Clean is ${RANKS[session.rank()]}.`
+  const more = session.untilPromoted()
+  const next = more ? ` ${more} more ${more === 1 ? 'chore' : 'chores'} until a promotion.` : ''
+  screen.menuWords({
+    saves: memory.works,
+    fresh: untouched(),
+    ...(untouched() ? { title: 'This room is filthy', blurb: 'The desk is sticky, the rug is full of breakfast, the laundry has escaped, and somebody lives on the ceiling. Sort it all out.', go: 'Grab the rag' }
+      : started ? { title: 'Tea break', blurb: `The dirt will wait. It has nowhere to be. ${rank}${next}`, go: 'Back to work' }
+        : { title: 'You came back!', blurb: `${unfinished().length ? 'So did the dirt. It never left.' : 'The room is still spotless. It missed you.'} ${rank}${next}`, go: 'Back to work' }),
+  })
+}
+
+function startOver() {
+  memory.forget('room')
+  told.clear()
+  messes = 0
+  started = false
+  newMess({ practice: 0 })
+  describe()
+}
 function nextLine(who, kind) {
   const key = `${who.name} ${kind}`
   told.set(key, (told.get(key) ?? -1) + 1)
@@ -222,7 +272,11 @@ function play() {
   try {
     renderer.domElement.requestPointerLock?.()?.catch?.(() => {})
   } catch { /* cursor mode still works */ }
-  if (messes === 1 && session.cleanliness('desk') === 0) screen.hint('Walk up to the desk, <kbd>hold click</kbd> and rub', 8)
+  const left = unfinished()
+  if (messes === 1 && !session.cleanliness('desk')) screen.hint('Walk up to the desk, <kbd>hold click</kbd> and rub', 8)
+  else if (left.length) screen.hint(NEXT[left[0]], 8)
+  else screen.hint(ALL_DONE, 8)
+  if (untouched()) screen.say(DESKMOND, nextLine(DESKMOND, 'hello'))
 }
 
 function pause() {
@@ -233,7 +287,9 @@ function pause() {
   sound.scrub(0, 0)
   sound.vacuum(false, 0)
   if (document.pointerLockElement) document.exitPointerLock()
-  screen.menu(true, true)
+  save()
+  describe()
+  screen.menu(true)
 }
 
 function stopScrubbing() {
@@ -485,13 +541,16 @@ document.addEventListener('pointerlockchange', () => {
   if (had && !locked) pause()
 })
 addEventListener('blur', () => playing && pause())
+// Closing the page can happen without warning, so save on the way out as well as every few seconds.
+addEventListener('pagehide', () => started && save())
+document.addEventListener('visibilitychange', () => document.hidden && started && save())
 addEventListener('mousemove', (event) => {
   cursor.x = event.clientX
   cursor.y = event.clientY
   if (!playing || !locked) return
   // Browsers sometimes report one giant jump; ignore the excess.
   const limit = (value) => Math.max(-180, Math.min(180, value))
-  clean.turn(limit(event.movementX) * 0.0021 * mouseSpeed, limit(event.movementY) * 0.0021 * mouseSpeed)
+  clean.turn(limit(event.movementX) * 0.0021 * settings.speed, limit(event.movementY) * 0.0021 * settings.speed)
 })
 renderer.domElement.addEventListener('mousedown', (event) => {
   if (event.button === 2) return useHand()
@@ -552,6 +611,7 @@ addEventListener('keydown', (event) => {
   if (event.code === 'KeyR') {
     stopScrubbing()
     newMess()
+    save()
     sound.thud(0.4)
     for (let i = 0; i < 40; i++) particles.dust(desk.toWorld([Math.random() * DESK.width, Math.random() * DESK.height], 0.03), new THREE.Vector3(0, 0.9, 0), 2)
     desk.poke()
@@ -640,8 +700,11 @@ let lastNag = 0
 let lastTired = -99
 let energyShown = 1
 let energyBefore = 1
+let promotion = null // { rank, wait } a promotion about to be announced
+let rubbed = 0 // seconds a beginner has been cleaning the same thing
 let fruitless = 0 // seconds of cleaning that cleaned nothing
-newMess()
+pickUpWhereWeLeftOff()
+describe()
 
 function tick(dt) {
   time += dt
@@ -652,7 +715,7 @@ function tick(dt) {
   if (playing && !locked) {
     // Cursor mode: the outer edges of the window turn your head.
     const edge = (value) => Math.sign(value) * Math.max(0, Math.abs(value) - 0.62) ** 1.4
-    const pace = dt * mouseSpeed * (scrub.on ? 0.8 : 6)
+    const pace = dt * settings.speed * (scrub.on ? 0.8 : 6)
     clean.turn(edge((cursor.x / innerWidth) * 2 - 1) * pace, edge((cursor.y / innerHeight) * 2 - 1) * pace * 0.7)
   }
   if (!playing && !started) clean.look.yaw = calm ? 0.1 : Math.sin(time * 0.35) * 0.1
@@ -667,7 +730,10 @@ function tick(dt) {
   if (scrub.on && fits) {
     const { id } = hit
     const place = places[id]
-    if (wiped?.id !== id) wiped = { id, spot: [...hit.spot] }
+    if (wiped?.id !== id) {
+      wiped = { id, spot: [...hit.spot] }
+      rubbed = 0
+    }
     const { spot } = wiped
     const before = [...spot]
     const follow = 1 - Math.exp(-(stuck ? 5 : FOLLOW[tool] * (1 - 0.6 * weary)) * dt) // slime grabs the rag, and tired arms lag
@@ -696,6 +762,8 @@ function tick(dt) {
       if (was < 1 || id === 'rug') place.show(session.dirtPicture(id)) // a clean rug still takes new lines
       if (was < 1) {
         place.rub(dx, dy, dt, at)
+        // On his first day everybody has advice.
+        if (!session.rank() && !stuck && (rubbed += dt) > 4 && !screen.busy && !told.has(`${place.who.name} newbie`)) screen.say(place.who, nextLine(place.who, 'newbie'))
         fruitless = gained > 0.00002 ? 0 : fruitless + dt
         if (was > 0.8 && fruitless > 1.6) {
           screen.hint('So close! Press <kbd>Q</kbd> to find the last bits', 6)
@@ -763,9 +831,14 @@ function tick(dt) {
       landed(event)
       continue
     }
+    if (event.type === 'promoted') {
+      promotion = { rank: event.rank, wait: 1.3 } // once the cheering dies down
+      continue
+    }
     const chore = chores[event.surface]
     if (event.type === 'said') screen.say(chore.who, event.text, session.cleanliness(event.surface) === 1)
     if (event.type === 'finished') {
+      unsaved = 9 // worth writing down right away
       chore.celebrate(wiped?.id === event.surface ? wiped.spot : undefined)
       if (chore.who.finished) screen.say(chore.who, nextLine(chore.who, 'finished'))
       clean.cheer()
@@ -778,10 +851,11 @@ function tick(dt) {
         particles.bubbles(at, left.length ? 60 : 50, 1.7)
       }
       if (left.length) screen.hint(NEXT[left[0]], 14)
-      else screen.hint('The WHOLE ROOM is spotless! Press <kbd>R</kbd> and Cleaner will mess it all up again.', 14)
+      else screen.hint(ALL_DONE, 14)
     }
   }
 
+  if (playing && (unsaved += dt) > 5) save()
   session.pass(dt)
   const things = session.things()
   checkHits(things)
@@ -805,6 +879,16 @@ function tick(dt) {
     if (tool === 'duster') particles.fluff(clean.tip, down, amount)
     else particles.dust(clean.tip, down, amount + 1)
     if ((emptying.left -= dt) <= 0) emptying = null
+  }
+
+  if (promotion && (promotion.wait -= dt) <= 0) {
+    screen.promote(RANKS[promotion.rank])
+    sound.promoted()
+    clean.cheer()
+    particles.stars(camera.localToWorld(new THREE.Vector3(0, 0.1, -1.1)), 26, 1.1)
+    particles.bubbles(camera.localToWorld(new THREE.Vector3(0, -0.2, -1.1)), 24, 1.2)
+    screen.say(POSTER, POSTER.promoted[promotion.rank - 1], false)
+    promotion = null
   }
 
   // The soap follows the real thing smoothly, except mid-snack, when it grows bite by bite.
@@ -834,6 +918,7 @@ function tick(dt) {
     full: fullness,
     carry: Boolean(session.held()),
     weary,
+    wobble: settings.wobble,
     offer: clean.lent ? helper.mouth : null,
     onReturn() {
       sound.burp()
@@ -892,7 +977,7 @@ screen.ready()
 // A test helper that only exists while making the game.
 if (['localhost', '127.0.0.1'].includes(location.hostname)) {
   window.testing = {
-    clean, desk, rug, ceiling, bin, bed, laundry, snacks, room, places, particles, choose, pokeables, squirts, screen, renderer, scene, camera, scrub, cursor,
+    clean, desk, rug, ceiling, bin, bed, laundry, snacks, room, places, particles, choose, pokeables, squirts, screen, settings, save, renderer, scene, camera, scrub, cursor,
     session: () => session,
     run(seconds, fps = 60) {
       for (let i = 0; i < seconds * fps; i++) tick(1 / fps)

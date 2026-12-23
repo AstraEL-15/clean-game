@@ -143,6 +143,7 @@ export function createLaundry({ onBounce }) {
         puppet.lie = i * 2.1 + thing.x * 3
         puppet.body.quaternion.setFromEuler(tilt.set(0, puppet.lie, 0))
         puppet.last = 0
+        puppet.settled = false
       })
     },
     // hand: where the carrying hand is. aimed: the id you could grab now.
@@ -183,6 +184,8 @@ export function createLaundry({ onBounce }) {
           } else facing.setFromEuler(tilt.set(0, puppet.lie, 0, 'YXZ'))
           hold = 60
         }
+        if (!puppet.settled) hold = 1e4 // straight to where it belongs, even if that's the basket
+        puppet.settled = true
         body.position.set(ease(body.position.x, goal.x, hold, dt), ease(body.position.y, goal.y, hold, dt), ease(body.position.z, goal.z, hold, dt))
         body.quaternion.slerp(facing, 1 - Math.exp(-(thing.state === 'flying' ? 30 : 13) * dt))
         const bump = puppet.last - thing.speed

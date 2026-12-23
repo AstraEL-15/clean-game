@@ -67,25 +67,36 @@ kbd { font: inherit; font-weight: 900; background: var(--foam); color: var(--ink
 #energy[data-mood=resting] .soap::after, #energy[data-mood=eating] .soap::after { opacity: 1; animation: foam .7s infinite alternate ease-in-out; }
 #energy span { position: absolute; right: 20px; top: 50%; translate: 0 -54%; color: #fff; font: 400 23px/1 var(--loud); opacity: 0; transition: opacity .3s; }
 #energy[data-mood=tired] span { opacity: 1; }
+/* A sticky name badge: Clean's rank. The big one drops in when he gets promoted. */
+.badge { display: grid; background: #fff; color: var(--ink); border-radius: 13px; overflow: hidden; pointer-events: none; text-align: center; box-shadow: 0 4px 0 rgba(43, 23, 69, .55); }
+.badge small { background: var(--pink); color: #fff; font: 900 13px/1 Nunito, system-ui, sans-serif; padding: 5px 12px 6px; }
+.badge b { font: 400 21px/1 var(--loud); padding: 7px 14px 10px; white-space: nowrap; }
+#energy .badge { position: absolute; left: 4px; bottom: calc(100% + 11px); rotate: -3deg; }
+#promotion { position: fixed; left: 50%; top: 20vh; border-radius: 30px; box-shadow: 0 9px 0 var(--ink); transform: translate(-50%, -70vh) rotate(-14deg); opacity: 0; transition: transform .45s cubic-bezier(.3, 1.5, .5, 1), opacity .2s; }
+#promotion.on { transform: translate(-50%, 0) rotate(-3deg); opacity: 1; }
+#promotion small { font-size: 23px; padding: 11px 34px 12px; }
+#promotion b { font-size: clamp(34px, 5.4vw, 62px); padding: 16px 38px 24px; }
 @keyframes foam { to { transform: translateY(-5px) scale(1.2); } }
 
 /* Lifted above the speech bubble when there's no room beside it. */
 @media (max-width: 1290px) { #energy { bottom: 172px; } }
 @media (max-width: 1000px) { #energy { width: 190px; height: 58px; } #energy .face { top: 8px; } #energy span { font-size: 18px; right: 14px; } }
 
-#menu { position: fixed; inset: 0; display: grid; align-content: end; justify-items: start; gap: 18px; padding: clamp(20px, 5vw, 64px); overflow: auto; }
+#menu { position: fixed; inset: 0; display: grid; align-content: safe end; justify-items: start; gap: 18px; padding: clamp(20px, 5vw, 64px); overflow: auto; }
 #menu[hidden] { display: none; }
 #menu h1 { margin: 0; color: #fff; font: 400 clamp(52px, 10.5vw, 132px)/.88 var(--loud); text-shadow: 0 .055em 0 var(--ink); rotate: -2deg; transform-origin: left bottom; max-width: 9em; }
 #menu p { margin: 0; max-width: 34em; font-size: 20px; color: #fff; background: var(--ink); border-radius: 16px; padding: 10px 18px 11px; }
 #go { border: 0; cursor: pointer; background: var(--glove); font: 400 34px/1 var(--loud); padding: 17px 32px 20px; border-radius: 24px; box-shadow: 0 8px 0 var(--ink); transition: transform .08s, box-shadow .08s; }
 #go:hover { transform: translateY(-3px); box-shadow: 0 11px 0 var(--ink); }
 #go:active { transform: translateY(6px); box-shadow: 0 2px 0 var(--ink); }
-#go:focus-visible, input:focus-visible { outline: 5px solid var(--pink); outline-offset: 4px; }
+#again { border: 0; cursor: pointer; background: #fff; color: var(--ink); border-radius: 11px; padding: 5px 14px 6px; font-weight: 900; }
+#again[hidden] { display: none; }
+#go:focus-visible, #again:focus-visible, input:focus-visible { outline: 5px solid var(--pink); outline-offset: 4px; }
 .row { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center; background: var(--ink); color: #fff; border-radius: 16px; padding: 13px 18px 14px; }
 .row span { white-space: nowrap; }
 label { display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; }
 input[type=range] { width: 130px; height: 28px; accent-color: var(--glove); }
-@media (max-height: 620px) { #menu { gap: 12px; } #menu h1 { font-size: clamp(40px, 13vh, 84px); } }
+@media (max-height: 700px) { #menu { gap: 10px; padding-block: 18px; } #menu h1 { font-size: clamp(38px, 11vh, 84px); } #menu p { font-size: 17px; padding-block: 7px 8px; } .row { padding-block: 8px 9px; gap: 7px 20px; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 </style>
 <script type="importmap">
@@ -113,6 +124,7 @@ input[type=range] { width: 130px; height: 28px; accent-color: var(--glove); }
     <svg viewBox="0 0 56 56" role="img" aria-label="Long duster"><path d="M8 50 28 28" stroke="#f96a12" stroke-width="6" stroke-linecap="round"/><g stroke-width="9" stroke-linecap="round"><path d="m26 30 8 6m-8-6-6-8" stroke="#8c5bd6"/><path d="m32 24 9 6m-9-6-6-9" stroke="#ff5f93"/><path d="m38 18 9 5m-9-5-5-9" stroke="#ffd21f"/><path d="m43 12 5-4" stroke="#37b6ff"/></g></svg></li>
 </ul>
 <div id="energy" role="meter" aria-label="Clean's energy" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" data-mood="fine" hidden>
+  <div class="badge"><small>Hello, I'm</small><b id="rank">new here</b></div>
   <span>snack time?</span>
   <div class="soap"><svg class="face" viewBox="0 0 42 30" aria-hidden="true">
     <g class="is-fine"><circle cx="10" cy="9" r="3.6"/><circle cx="32" cy="9" r="3.6"/><path d="M13 18q8 9 16 0"/></g>
@@ -121,6 +133,7 @@ input[type=range] { width: 130px; height: 28px; accent-color: var(--glove); }
     <g class="is-eating"><path d="M5 11q5-7 10 0M27 11q5-7 10 0"/><ellipse cx="21" cy="21" rx="6" ry="5"/></g>
   </svg></div>
 </div>
+<div id="promotion" class="badge" role="status"><small>Promoted! Hello, I'm</small><b></b></div>
 <div id="says" role="status"><b></b><span></span></div>
 <main id="menu">
   <h1 id="title">This room is filthy</h1>
@@ -143,7 +156,9 @@ input[type=range] { width: 130px; height: 28px; accent-color: var(--glove); }
   <div class="row">
     <label for="speed">Mouse speed <input id="speed" type="range" min="0.3" max="2.5" step="0.1" value="1"></label>
     <label for="volume">Volume <input id="volume" type="range" min="0" max="1" step="0.05" value="0.7"></label>
+    <label for="wobble">Camera wobble <input id="wobble" type="range" min="0" max="1" step="0.05" value="1"></label>
   </div>
+  <div class="row"><span id="saves">Your progress saves by itself, in this browser.</span> <button id="again" type="button" hidden>Start over</button></div>
 </main>
 <script type="module" src="src/main.js"></script>
 </body>

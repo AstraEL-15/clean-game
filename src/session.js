@@ -1,11 +1,13 @@
 // The game session: every rule of the game, with no graphics.
 // It takes player actions and reports what a player would notice.
+import { packDirt, packLines, unpackDirt, unpackLines } from './packing.js'
 import { createTossing } from './tossing.js'
 
 const CELLS_PER_METER = 160
 const FINISHES_ITSELF_AT = 0.95
 const SOAKED = 0.3 // how foamy sticky dirt must be before it lets go
 const WHEN_FULL = 0.2 // a full tool never stops cleaning, but it only works this well
+const WHEN_FULL_ON_DAY_ONE = 0.5 // kinder to a beginner, who has little strength to lose
 const LASTS = 45 // seconds of solid cleaning in a full tank of energy
 const LOW = 0.25 // energy left when Clean starts to slow down
 const HARDLY = 0.003 // square meters a second: polishing this little isn't tiring
@@ -16,14 +18,18 @@ const NOT_HUNGRY = 0.9 // too much energy left to bother with a snack
 const WHEN_TIRED = 0.55 // how well he works with none left. He never stops.
 const STUCK_AT = 0.3 // how much of the rag must be on dry stickiness before it won't budge
 
+// Clean gets promoted after finishing this many chores, ever.
+const PROMOTED_AT = [0, 3, 7, 12, 20] // a room is five chores
+
 // Each tool suits one kind of mess and does nothing to the others.
+// firstDay: how well it works in the hands of a total beginner, next to someone with the top rank.
 // holds: how much it picks up before it's full, in square meters of ordinary dirt.
 const TOOLS = {
   // Rubbing in place cleans by time. Moving cleans by distance, so quick swipes count too.
-  rag: { suits: 'dust', reachesUp: 2.2, radius: 0.115, perSecond: 2, perMeter: 6.6, touch: wipe, holds: 1 },
+  rag: { suits: 'dust', reachesUp: 2.2, radius: 0.115, perSecond: 2, perMeter: 6.6, touch: wipe, holds: 1, firstDay: 0.22 },
   spray: { suits: 'dust', reachesUp: 2.2, radius: 0.17, perSecond: 6, perMeter: 0, touch: soak },
-  vacuum: { suits: 'crumbs', reachesUp: 1.2, radius: 0.15, perSecond: 5, perMeter: 10, touch: wipe, combs: true, holds: 2.6 },
-  duster: { suits: 'cobwebs', reachesUp: 4, radius: 0.2, perSecond: 3, perMeter: 9, touch: wipe, holds: 3.4 },
+  vacuum: { suits: 'crumbs', reachesUp: 1.2, radius: 0.15, perSecond: 5, perMeter: 10, touch: wipe, combs: true, holds: 2.6, firstDay: 0.12 },
+  duster: { suits: 'cobwebs', reachesUp: 4, radius: 0.2, perSecond: 3, perMeter: 9, touch: wipe, holds: 3.4, firstDay: 0.12 },
 }
 
 // up: how many meters above the floor the surface is.
@@ -44,7 +50,7 @@ function createGrid({ id, width, height, mess = 'dust', up = 0, dirt, sticky = (
   }
   const total = cells.reduce((sum, cell) => sum + cell, 0)
   const gluedTotal = cells.reduce((sum, cell, i) => sum + cell * glued[i], 0)
-  return { id, mess, up, cols, rows, cells, glued, foam, lines, total, left: total, gluedTotal, gluedLeft: gluedTotal, finished: false, linesLeft: [...speech] }
+  return { id, mess, up, cols, rows, cells, fresh: cells.slice(), glued, foam, lines, total, left: total, gluedTotal, gluedLeft: gluedTotal, finished: false, linesLeft: [...speech], note: null }
 }
 
 // Returns true where the dirt is too sticky to move.
@@ -94,22 +100,64 @@ function eachCell(grid, x, y, radius, visit) {
   }
 }
 
+function wipeOut(grid) {
+  grid.cells.fill(0)
+  grid.foam.fill(0)
+  grid.left = 0
+  grid.finished = true
+  grid.note = null
+}
+
+function restore(grid, was) {
+  unpackLines(grid, was?.lines)
+  if (was?.finished === true) wipeOut(grid)
+  else if (unpackDirt(grid, was?.dirt)) {
+    grid.left = grid.cells.reduce((sum, cell) => sum + cell, 0)
+    grid.gluedLeft = grid.cells.reduce((sum, cell, i) => sum + cell * grid.glued[i], 0)
+  }
+  grid.linesLeft = grid.linesLeft.filter(({ at }) => at > howClean(grid))
+}
+
+// Only looks again at surfaces that changed since the last time.
+function remember(grid) {
+  const { finished, mess } = grid
+  return grid.note ??= { finished, ...(!finished && { dirt: packDirt(grid) }), ...(mess === 'crumbs' && { lines: packLines(grid) }) }
+}
+
+const howClean = (grid) => (grid.finished ? 1 : 1 - grid.left / grid.total)
+
 function cellAt(grid, x, y) {
   const col = Math.min(grid.cols - 1, Math.floor(x * CELLS_PER_METER))
   const row = Math.min(grid.rows - 1, Math.floor(y * CELLS_PER_METER))
   return row * grid.cols + col
 }
 
-export function createSession({ surfaces, things, room, snacks = [] }) {
+// practice: how many chores Clean has ever finished.
+// saved: what save() gave last time, if there was a last time.
+export function createSession({ surfaces, things, room, snacks = [], practice = 0, saved }) {
   const grids = new Map(surfaces.map((surface) => [surface.id, createGrid(surface)]))
-  const carried = { rag: 0, spray: 0, vacuum: 0, duster: 0 } // square meters of dirt in each tool
+  for (const [id, grid] of grids) restore(grid, saved?.surfaces?.[id])
+  // A remembered number, or what it would be in a new game if the save makes no sense.
+  const recall = (was, otherwise, most = Infinity) => (Number.isFinite(was) ? Math.min(most, Math.max(0, was)) : otherwise)
+  practice = Math.floor(recall(saved?.practice, practice))
+  // Square meters of dirt in each tool.
+  const carried = Object.fromEntries(Object.entries(TOOLS).map(([tool, { holds }]) => [tool, recall(saved?.carried?.[tool], 0, holds)]))
   let events = []
-  let energy = 1 // Clean's own, from 0 to 1
-  let tired = false
-  let larder = [...snacks]
+  let energy = recall(saved?.energy, 1, 1) // Clean's own, from 0 to 1
+  let tired = energy < LOW
+  let larder = snacks.filter(({ id }) => !Array.isArray(saved?.snacks) || saved.snacks.includes(id))
   let rested = 0 // seconds since he last rubbed at anything
 
-  const tossing = createTossing({ ...room, things, announce: (event) => events.push(event) })
+  // Every finished chore is practice, and enough practice means a promotion.
+  function announce(event) {
+    events.push(event)
+    if (event.type !== 'finished') return
+    const before = rank()
+    practice++
+    if (rank() > before) events.push({ type: 'promoted', rank: rank() })
+  }
+
+  const tossing = createTossing({ ...room, things, announce, saved: saved?.loose })
 
   const fullness = (tool) => Math.min(1, carried[tool] / (TOOLS[tool].holds ?? Infinity))
 
@@ -122,22 +170,22 @@ export function createSession({ surfaces, things, room, snacks = [] }) {
   const weariness = () => Math.max(0, 1 - energy / LOW)
   const vigor = () => 1 - (1 - WHEN_TIRED) * weariness()
 
-  const cleanliness = (grid) => (grid.finished ? 1 : 1 - grid.left / grid.total)
+  const rank = () => PROMOTED_AT.findLastIndex((chores) => practice >= chores)
+  // How far he has come, from 0 on his first day to 1.
+  const knowHow = () => rank() / (PROMOTED_AT.length - 1)
+  const skill = (tool) => (TOOLS[tool].firstDay ?? 1) ** (1 - knowHow())
 
   // Sticky dirt has to be nearly gone too, or the desk would forgive jam nobody sprayed.
   const nearlyDone = (grid) =>
-    cleanliness(grid) >= FINISHES_ITSELF_AT && grid.gluedLeft <= grid.gluedTotal * (1 - FINISHES_ITSELF_AT)
+    howClean(grid) >= FINISHES_ITSELF_AT && grid.gluedLeft <= grid.gluedTotal * (1 - FINISHES_ITSELF_AT)
 
   function finish(grid) {
-    grid.cells.fill(0)
-    grid.foam.fill(0)
-    grid.left = 0
-    grid.finished = true
-    events.push({ type: 'finished', surface: grid.id })
+    wipeOut(grid)
+    announce({ type: 'finished', surface: grid.id })
   }
 
   function speak(grid) {
-    while (grid.linesLeft.length && cleanliness(grid) >= grid.linesLeft[0].at) {
+    while (grid.linesLeft.length && howClean(grid) >= grid.linesLeft[0].at) {
       events.push({ type: 'said', surface: grid.id, text: grid.linesLeft.shift().text })
     }
   }
@@ -150,11 +198,13 @@ export function createSession({ surfaces, things, room, snacks = [] }) {
       if (grid.up > reachesUp) return { problem: 'too high' }
       if (suits !== grid.mess) return { problem: 'wrong tool' }
       let held = 0
+      if (dt > 0) grid.note = null
       const before = grid.left
       const distance = Math.hypot(to[0] - from[0], to[1] - from[1])
       const steps = Math.max(1, Math.ceil(distance / (radius / 5)))
       const wasFull = fullness(tool) === 1
-      const strength = Math.min(wasFull ? WHEN_FULL : 1, vigor()) // whichever is worse, never both
+      const whenFull = WHEN_FULL_ON_DAY_ONE + (WHEN_FULL - WHEN_FULL_ON_DAY_ONE) * knowHow()
+      const strength = skill(tool) * Math.min(wasFull ? whenFull : 1, vigor()) // full or tired: whichever is worse, never both
       const amount = (strength * (perSecond * dt + perMeter * distance)) / steps
       for (let step = 1; step <= steps; step++) {
         const t = step / steps
@@ -189,12 +239,18 @@ export function createSession({ surfaces, things, room, snacks = [] }) {
     cleanliness(id) {
       if (id === 'laundry') return tossing.tidied('basket')
       if (id === 'bed') return tossing.made()
-      return cleanliness(grids.get(id))
+      return howClean(grids.get(id))
     },
 
     // How full of dirt a tool is, from 0 to 1.
     fullness,
     freshen: (tool) => (carried[tool] = 0),
+
+    // How good Clean is: 0 on his first day, up to 4. practice counts the chores he has ever finished.
+    rank,
+    practice: () => practice,
+    // Chores until the next promotion, or 0 at the top.
+    untilPromoted: () => (PROMOTED_AT[rank() + 1] ?? practice) - practice,
 
     // How much energy Clean has left, from 0 to 1.
     energy: () => energy,
@@ -224,6 +280,16 @@ export function createSession({ surfaces, things, room, snacks = [] }) {
     toss: tossing.toss,
     tug: tossing.tug,
     covers: tossing.covers,
+
+    // Everything worth remembering, as plain data that can be written down.
+    save: () => ({
+      practice,
+      energy,
+      carried: { ...carried },
+      snacks: larder.map((snack) => snack.id),
+      loose: tossing.save(),
+      surfaces: Object.fromEntries([...grids].map(([id, grid]) => [id, remember(grid)])),
+    }),
 
     takeEvents() {
       const taken = events

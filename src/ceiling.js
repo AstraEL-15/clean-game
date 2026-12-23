@@ -63,6 +63,8 @@ function drawWebs(webs) {
   return texture
 }
 
+const cellUnder = ({ x, y }, { cols, rows }) => Math.floor((y / CEILING.height) * rows) * cols + Math.floor((x / CEILING.width) * cols)
+
 export function createCeiling() {
   const root = group()
   const uniforms = {
@@ -173,7 +175,8 @@ export function createCeiling() {
     who: WEBSTER,
     size: CEILING,
 
-    soil(picture, mess) {
+    // done: it was already finished when the game was last closed.
+    soil(picture, mess, done) {
       const { cols, rows } = picture
       pixels = new Uint8Array((cols >> 1) * (rows >> 1)) // half as fine as the rules; plenty for webs
       uniforms.tDirt.value?.dispose()
@@ -184,12 +187,14 @@ export function createCeiling() {
       uniforms.tDirt.value = texture
       uniforms.tWebs.value = drawWebs(mess.webs)
       uniforms.uSweep.value = -1
-      proud = 0
+      proud = done ? 1 : 0
       wads = mess.webs.flatMap((web, w) => Array.from({ length: 6 }, (_, i) => {
         const a = web.turn + i * 1.05
         const r = web.radius * (0.2 + 0.6 * ((i * 0.37 + w * 0.21) % 1))
         return { x: web.x + Math.cos(a) * r, y: web.y + Math.sin(a) * r, long: 0.08 + 0.17 * ((i * 0.61 + w * 0.3) % 1), fat: 0.7 + 0.6 * ((i * 0.43) % 1), phase: i * 1.7 + w, fall: 0, speed: 0 }
       })).filter(({ x, y }) => x > 0.05 && y > 0.05 && x < CEILING.width - 0.05 && y < CEILING.height - 0.05).slice(0, MOST_WADS)
+      // Whatever fell down last time stays gone.
+      wads = wads.filter((wad) => !(picture.cells[cellUnder(wad, picture)] < 0.4))
       this.show(picture)
     },
 
@@ -201,8 +206,7 @@ export function createCeiling() {
       uniforms.tDirt.value.needsUpdate = true
       for (const wad of wads) {
         if (wad.fall) continue
-        const i = Math.floor((wad.y / CEILING.height) * rows) * cols + Math.floor((wad.x / CEILING.width) * cols)
-        if (cells[i] < 0.4) wad.fall = 0.001
+        if (cells[cellUnder(wad, { cols, rows })] < 0.4) wad.fall = 0.001
       }
     },
 

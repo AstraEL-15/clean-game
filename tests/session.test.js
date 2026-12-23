@@ -1,6 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { createSession } from '../src/session.js'
+import { createSession as openSession } from '../src/session.js'
+
+// Most rules are about a Clean who knows what he's doing, so he starts these with plenty of practice.
+const createSession = (options) => openSession({ practice: 99, ...options })
 
 // A plain 2 m x 1 m table, evenly dusty, so expected results are easy to reason about.
 const table = { id: 'table', width: 2, height: 1, dirt: () => 1 }
@@ -558,4 +561,226 @@ test('tired and with a full rag is no slower than just the full rag, so it never
   dirtyTheRag(tired, 1)
   assert.equal(tired.energy(), 0)
   assert.equal(oneSwipe(tired, 5.5), oneSwipe(rested, 5.5))
+})
+
+const newcomer = (surface = table) => openSession({ surfaces: [surface] })
+const MESSES = [['rag', 'dust'], ['vacuum', 'crumbs'], ['duster', 'cobwebs']]
+const swipe = (game, tool) => game.stroke({ surface: 'table', tool, from: [0.3, 0.5], to: [1.7, 0.5], dt: 1.5 })
+
+test('on his first day Clean needs a few goes at what an old hand gets in one', () => {
+  for (const [tool, mess] of MESSES) {
+    const oldHand = newGame({ ...table, mess })
+    swipe(oldHand, tool)
+    assert.equal(oldHand.dirtAt('table', 1, 0.5), 0, tool)
+    const game = newcomer({ ...table, mess })
+    swipe(game, tool)
+    const left = game.dirtAt('table', 1, 0.5)
+    assert.ok(left > 0.25 && left < 0.75, `the ${tool} left ${left}`)
+    for (let i = 0; i < 4; i++) swipe(game, tool)
+    assert.equal(game.dirtAt('table', 1, 0.5), 0, tool)
+  }
+})
+
+// A row of little tables, each one a chore.
+const shift = (count, practice = 0) => openSession({ practice, surfaces: Array.from({ length: count }, (_, i) => ({ id: `table ${i}`, width: 0.1, height: 0.1, dirt: () => 1 })) })
+const doChore = (game, i) => { for (let rubs = 0; rubs < 200 && game.cleanliness(`table ${i}`) < 1; rubs++) game.stroke({ surface: `table ${i}`, tool: 'rag', from: [0.05, 0.05], to: [0.05, 0.05], dt: 0.1 }) }
+
+test('finishing chores gets Clean promoted, and the game says so', () => {
+  const game = shift(7)
+  const ranks = []
+  for (let i = 0; i < 7; i++) {
+    doChore(game, i)
+    ranks.push(...game.takeEvents().filter((event) => event.type === 'promoted').map((event) => [i + 1, event.rank]))
+  }
+  assert.deepEqual(ranks, [[3, 1], [7, 2]])
+  assert.equal(game.rank(), 2)
+  assert.equal(game.practice(), 7)
+})
+
+test('tidying the laundry and making the bed count as chores too', () => {
+  const game = openSession({ surfaces: [], room: den, things: [sock, pillow] })
+  toss(game, 'sock', [-2, 0.5, -2])
+  assert.equal(game.practice(), 1)
+  for (let i = 0; i < 4; i++) game.tug()
+  toss(game, 'pillow', [-2.5, 0.5, 1])
+  assert.equal(game.practice(), 2)
+})
+
+test('every promotion makes him stronger, and after four rooms he cleans like an old hand', () => {
+  const oneRub = (practice) => {
+    const game = shift(1, practice)
+    game.stroke({ surface: 'table 0', tool: 'rag', from: [0.05, 0.05], to: [0.05, 0.05], dt: 0.1 })
+    return 1 - game.dirtAt('table 0', 0.05, 0.05)
+  }
+  const power = [0, 3, 7, 12, 20].map(oneRub)
+  for (let i = 1; i < 5; i++) assert.ok(power[i] > power[i - 1] * 1.2, `${power}`)
+  assert.equal(oneRub(20), oneRub(500))
+})
+
+test('a dirty rag slows a beginner down too, but it never turns into a crawl', () => {
+  const pace = (practice, tool, mess) => {
+    const game = openSession({ practice, surfaces: [{ ...bench, height: 3, mess }] })
+    const rub = (x) => {
+      const before = game.dirtAt('table', x, 2.5)
+      game.stroke({ surface: 'table', tool, from: [x, 2.5], to: [x, 2.5], dt: 0.02 })
+      return before - game.dirtAt('table', x, 2.5)
+    }
+    const fresh = rub(0.5)
+    for (let i = 0; i < 4000 && game.fullness(tool) < 1; i++) game.stroke({ surface: 'table', tool, from: [0.1 + (i % 58) * 0.1, 0.1 + (Math.floor(i / 58) % 11) * 0.2], to: [0.1 + (i % 58) * 0.1, 0.1 + (Math.floor(i / 58) % 11) * 0.2], dt: 2 })
+    assert.equal(game.fullness(tool), 1)
+    wait(game, 15)
+    return rub(5.5) / fresh
+  }
+  for (const [tool, mess] of MESSES) {
+    const beginner = pace(0, tool, mess)
+    assert.ok(beginner > 0.4 && beginner < 0.6, `${tool}: ${beginner}`)
+    assert.ok(pace(99, tool, mess) < 0.25)
+  }
+})
+
+test('the spray bottle works just as well on the first day', () => {
+  const foam = (practice) => {
+    const game = openSession({ practice, surfaces: [table] })
+    game.stroke({ surface: 'table', tool: 'spray', from: [0.5, 0.5], to: [0.5, 0.5], dt: 0.1 })
+    return game.foamAt('table', 0.5, 0.5)
+  }
+  assert.equal(foam(0), foam(99))
+})
+
+// Closes the game and opens it again. A save has to survive being written down as text.
+const reopen = (game, setup) => openSession({ ...setup, saved: JSON.parse(JSON.stringify(game.save())) })
+
+test('finished surfaces stay finished after closing the game, without a second party', () => {
+  const setup = { surfaces: [{ ...table, lines: [{ at: 0.1, text: 'hee' }, { at: 1, text: 'done' }] }, { ...rug, id: 'other', mess: 'dust' }] }
+  const game = openSession({ ...setup, practice: 99 })
+  cleanUntil(game, 1)
+  const again = reopen(game, setup)
+  assert.equal(again.cleanliness('table'), 1)
+  assert.equal(again.dirtAt('table', 1, 0.5), 0)
+  assert.equal(again.cleanliness('other'), 0)
+  scrub(again, 1, 0.5)
+  assert.deepEqual(again.takeEvents(), [])
+})
+
+test('a half-cleaned surface comes back the way it was left', () => {
+  const setup = { surfaces: [{ ...table, sticky: (x) => x > 1.8 }] }
+  const game = openSession({ ...setup, practice: 99 })
+  for (let pass = 0; pass < 6; pass++) for (let y = 0.05; y < 1; y += 0.1) game.stroke({ surface: 'table', tool: 'rag', from: [0, y], to: [0.93, y], dt: 0.2 })
+  const beginner = openSession(setup)
+  scrub(beginner, 1.4, 0.5, 0.8)
+  for (const played of [game, beginner]) {
+    const again = reopen(played, setup)
+    assert.ok(Math.abs(again.cleanliness('table') - played.cleanliness('table')) < 0.01)
+    for (const x of [0.3, 0.6, 1.4, 1.7]) assert.ok(Math.abs(again.dirtAt('table', x, 0.5) - played.dirtAt('table', x, 0.5)) < 0.06, `at ${x} m`)
+  }
+  const again = reopen(game, setup)
+  again.stroke({ surface: 'table', tool: 'rag', from: [1.9, 0.5], to: [1.9, 0.5], dt: 1 })
+  assert.equal(again.dirtAt('table', 1.9, 0.5), 1) // still sticky
+})
+
+test('closing and opening the game over and over never brings dirt back', () => {
+  const setup = { surfaces: [table] }
+  let game = openSession({ ...setup, practice: 99 })
+  scrub(game, 0.5, 0.5)
+  const before = game.cleanliness('table')
+  for (let i = 0; i < 30; i++) game = reopen(game, setup)
+  assert.equal(game.dirtAt('table', 0.5, 0.5), 0)
+  assert.ok(Math.abs(game.cleanliness('table') - before) < 0.01, `${before} became ${game.cleanliness('table')}`)
+})
+
+test('the lines in the carpet are still there next time', () => {
+  const setup = { surfaces: [rug] }
+  const game = openSession(setup)
+  game.stroke({ surface: 'rug', tool: 'vacuum', from: [0.5, 0.8], to: [0.5, 0.2], dt: 0.5 })
+  const again = reopen(game, setup)
+  const [dx, dy] = again.lineAt('rug', 0.5, 0.5)
+  assert.ok(Math.abs(dx) < 0.1 && dy < -0.99, `${dx}, ${dy}`)
+  assert.equal(again.lineAt('rug', 1.5, 0.5), null)
+})
+
+test('laundry, bed, snacks, energy, dirty tools and practice are all remembered', () => {
+  const setup = { surfaces: [bench], room: den, things: [sock, pants, pillow], snacks: [{ id: 'one', energy: 0.5 }, { id: 'two', energy: 0.5 }] }
+  const game = openSession({ ...setup, practice: 8 })
+  toss(game, 'sock', [-2, 0.5, -2])
+  toss(game, 'pants', [0.4, 0, -1])
+  game.tug()
+  dirtyTheRag(game, 0.6)
+  game.eat('one')
+  const again = reopen(game, setup)
+  wait(again, 0.2)
+  assert.equal(thing(again, 'sock').state, 'away')
+  for (const axis of ['x', 'y', 'z']) assert.ok(Math.abs(thing(again, 'pants')[axis] - thing(game, 'pants')[axis]) < 0.03, axis)
+  assert.deepEqual(again.covers(), game.covers())
+  assert.deepEqual(again.snacks(), ['two'])
+  assert.ok(Math.abs(again.energy() - game.energy()) < 0.01)
+  assert.ok(Math.abs(again.fullness('rag') - game.fullness('rag')) < 0.01)
+  assert.equal(again.practice(), game.practice())
+  assert.ok(game.practice() >= 8)
+  assert.deepEqual(again.takeEvents(), [])
+})
+
+test('something held or in mid-air when the game closes is lying around next time, not lost', () => {
+  const setup = { surfaces: [], room: den, things: [sock, pants] }
+  const game = openSession(setup)
+  game.grab('sock')
+  game.toss({ from: HAND, to: [0, 2, 0] })
+  wait(game, 0.1)
+  game.grab('pants')
+  const again = reopen(game, setup)
+  assert.equal(again.held(), null)
+  wait(again, 5)
+  for (const id of ['sock', 'pants']) {
+    assert.equal(thing(again, id).state, 'resting')
+    assert.ok(again.grab(id))
+    again.toss({ from: HAND, to: [0, 0, 1] })
+  }
+})
+
+test('a damaged save never stops the game: whatever makes no sense is simply forgotten', () => {
+  const setup = { surfaces: [table, { ...rug, id: 'rug' }], room: den, things: [sock, pillow], snacks: [banano, can] }
+  const played = openSession(setup)
+  scrub(played, 0.5, 0.5)
+  const good = JSON.parse(JSON.stringify(played.save()))
+  const junk = [null, undefined, true, 0, -5, 1e99, NaN, '', 'soup', [], {}, [null], [1, 2], ['x', 'y', 'z'], [NaN, 1, 1], [1e9, -1e9, 1e9], { a: 1 }]
+  const spoiled = [...junk]
+  // Swaps every single part of a good save for every kind of junk.
+  const spoil = (part, path) => {
+    for (const bad of junk) {
+      const copy = structuredClone(good)
+      path.slice(0, -1).reduce((at, key) => at[key], copy)[path.at(-1)] = bad
+      spoiled.push(copy)
+    }
+    if (part && typeof part === 'object') for (const key of Object.keys(part)) spoil(part[key], [...path, key])
+  }
+  for (const key of Object.keys(good)) spoil(good[key], [key])
+  const cut = structuredClone(good)
+  cut.surfaces.table.dirt = cut.surfaces.table.dirt.slice(0, 100)
+  const scribbled = structuredClone(good)
+  scribbled.surfaces.table.dirt = scribbled.surfaces.table.dirt.replace(/^.{40}/, '?'.repeat(40))
+  for (const saved of [...spoiled, cut, scribbled]) {
+    const what = JSON.stringify(saved)?.slice(0, 160)
+    const game = openSession({ ...setup, saved })
+    wait(game, 0.5, 30)
+    for (const share of [game.energy(), game.fullness('rag'), game.cleanliness('table'), game.cleanliness('rug'), game.cleanliness('bed'), game.cleanliness('laundry')]) assert.ok(share >= 0 && share <= 1, what)
+    assert.ok(game.rank() >= 0 && game.rank() <= 4, what)
+    for (const { x, y, z } of game.things()) assert.ok(Math.abs(x) <= 3 && Math.abs(z) <= 3 && y >= 0 && y <= 3, `${x} ${y} ${z} from ${what}`)
+    if (game.cleanliness('table') < 1) {
+      scrub(game, 1.2, 0.5, 9)
+      assert.equal(game.dirtAt('table', 1.2, 0.5), 0, what)
+    }
+  }
+  assert.ok(spoiled.length > 200)
+})
+
+test('a damaged part does not take the rest of the save with it', () => {
+  const setup = { surfaces: [table, rug] }
+  const game = openSession({ ...setup, practice: 9 })
+  cleanUntil(game, 1)
+  const saved = game.save()
+  saved.surfaces.rug = 'jam'
+  saved.energy = 'jam'
+  const again = openSession({ ...setup, saved })
+  assert.equal(again.cleanliness('table'), 1)
+  assert.equal(again.cleanliness('rug'), 0)
+  assert.equal(again.practice(), 10)
 })

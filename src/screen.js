@@ -1,7 +1,8 @@
 // Everything drawn on top of the game: speech, hints, the aiming ring and the menu.
 const find = (id) => document.getElementById(id)
 
-export function createScreen({ onStart, onSpeed, onVolume, onLetter }) {
+// settings: { speed, volume, wobble } from last time. onSetting is told the name and the new value.
+export function createScreen({ settings, onStart, onStartOver, onSetting, onLetter }) {
   const says = find('says')
   const [who, words] = says.children
   const hint = find('hint')
@@ -14,16 +15,38 @@ export function createScreen({ onStart, onSpeed, onVolume, onLetter }) {
   const verb = find('verb')
   const soap = find('energy')
   let shownEnergy = -1
+  const promotion = find('promotion')
+  let promotionTime = 0
   let offered = ''
 
   find('go').addEventListener('click', onStart)
-  find('speed').addEventListener('input', (event) => onSpeed(+event.target.value))
-  find('volume').addEventListener('input', (event) => onVolume(+event.target.value))
+  for (const [name, value] of Object.entries(settings)) {
+    const slider = find(name)
+    slider.value = value // the slider itself keeps this in range
+    onSetting(name, +slider.value)
+    slider.addEventListener('input', () => onSetting(name, +slider.value, true))
+  }
+  // Starting over takes two clicks, so nobody loses a spotless room by accident.
+  const again = find('again')
+  let sure = 0
+  const calmDown = () => {
+    clearTimeout(sure)
+    sure = 0
+    again.textContent = 'Start over'
+  }
+  again.addEventListener('click', () => {
+    if (sure) {
+      calmDown()
+      onStartOver()
+      return
+    }
+    again.textContent = 'Forget it all? Click again'
+    sure = setTimeout(calmDown, 5000)
+  })
 
   return {
     ready() {
       find('go').disabled = false
-      find('go').textContent = 'Grab the rag'
       find('go').focus({ preventScroll: true })
     },
     broken(message) {
@@ -31,16 +54,20 @@ export function createScreen({ onStart, onSpeed, onVolume, onLetter }) {
       find('blurb').textContent = message
       find('go').hidden = true
     },
-    menu(open, onBreak) {
+    menu(open) {
       find('menu').hidden = !open
-      says.hidden = hint.hidden = verb.hidden = paused = open // speech waits, so nobody's joke gets lost
+      says.hidden = hint.hidden = verb.hidden = promotion.hidden = paused = open // speech waits, so nobody's joke gets lost
       aim.toggleAttribute('hidden', open)
       find('tools').hidden = soap.hidden = open
-      if (onBreak) {
-        find('title').textContent = 'Tea break'
-        find('blurb').textContent = 'The dirt will wait. It has nowhere to be.'
-        find('go').textContent = 'Back to work'
-      }
+    },
+    // What the menu says. saves: whether this browser remembers progress. fresh: there's none to lose yet.
+    menuWords({ title, blurb, go, saves, fresh }) {
+      find('title').textContent = title
+      find('blurb').textContent = blurb
+      find('go').textContent = go
+      find('saves').textContent = saves ? 'Your progress saves by itself, in this browser.' : "This browser won't let the game save. Your progress lasts until you close it."
+      again.hidden = fresh
+      if (sure) calmDown()
     },
     tool(name) {
       for (const slot of document.querySelectorAll('#tools li')) slot.toggleAttribute('data-held', slot.dataset.tool === name)
@@ -60,6 +87,13 @@ export function createScreen({ onStart, onSpeed, onVolume, onLetter }) {
         soap.setAttribute('aria-valuenow', Math.round(percent))
       }
       if (soap.dataset.mood !== mood) soap.dataset.mood = mood
+    },
+    // What the name badge says about Clean.
+    rank: (name) => (find('rank').textContent = name),
+    promote(name) {
+      promotion.lastElementChild.textContent = find('rank').textContent = name
+      promotion.classList.add('on')
+      promotionTime = 3.6
     },
     // A few words under the aiming ring about what a click would do here.
     offer(html = '') {
@@ -91,6 +125,7 @@ export function createScreen({ onStart, onSpeed, onVolume, onLetter }) {
     // Returns who is talking and how open their mouth is.
     update(dt) {
       if (paused) return { speaker: null, open: 0 }
+      if (promotionTime > 0 && (promotionTime -= dt) <= 0) promotion.classList.remove('on')
       if (hintTime > 0 && (hintTime -= dt) <= 0) hint.classList.remove('on')
       if (!line && queue.length) {
         line = queue.shift()

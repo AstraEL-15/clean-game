@@ -98,7 +98,7 @@ async function work(id, code, path, speed) {
   step(15)
   mouse('mousedown', ...middle())
   const tool = { Digit1: 'rag', Digit3: 'vacuum', Digit4: 'duster' }[code]
-  for (let pass = 0; pass < 9; pass++) {
+  for (let pass = 0; pass < 20; pass++) {
     await snackBreak(id, path)
     const stopped = sweep(id, path, speed, () => T.session().cleanliness(id) >= 1 || T.session().fullness(tool) === 1)
     if (T.session().cleanliness(id) >= 1) break
@@ -140,29 +140,34 @@ export async function cleanRug() {
 }
 export async function cleanCeiling(seed) {
   const { makeWebs } = await import('/src/content.js')
-  let done = 0
-  for (const web of makeWebs(seed).webs) {
+  const { webs } = makeWebs(seed)
+  const done = () => T.session().cleanliness('ceiling') >= 1
+  const inside = (v, most) => Math.max(0.08, Math.min(most - 0.08, v))
+  tap('Digit4')
+  step(30)
+  for (let turn = 0; turn < webs.length * 12 && !done(); turn++) {
+    const web = webs[turn % webs.length]
     // A step back from underneath, toward the middle of the room, like a person would.
     const [wx, wz] = [web.x - 2.7, web.y - 2.25]
     const back = Math.hypot(wx, wz - 0.4) || 1
     const toward = back > 0.9 ? 1 : -1
     stand(Math.max(-1.9, Math.min(1.7, wx - (toward * wx * 1.25) / back)), Math.max(-0.6, Math.min(1.9, wz - (toward * (wz - 0.4) * 1.25) / back)), 0, 0.5)
     const r = web.radius
-    const inside = (v, most) => Math.max(0.08, Math.min(most - 0.08, v))
     const path = rows(inside(web.x - r, 5.4), inside(web.x + r, 5.4), inside(web.y - r, 4.75), inside(web.y + r, 4.75), 0.24)
-    tap('Digit4')
-    step(30)
     face('ceiling', path[0])
     step(15)
     mouse('mousedown', ...middle())
-    if (sweep('ceiling', path, 1.8, () => T.session().cleanliness('ceiling') >= 1 || T.session().fullness('duster') === 1) && T.session().fullness('duster') === 1) {
-      await cleanUp('ceiling', 'duster', path)
-      sweep('ceiling', path, 1.8, () => T.session().cleanliness('ceiling') >= 1)
+    await snackBreak('ceiling', path)
+    const full = () => T.session().fullness('duster') === 1
+    // Goes over the same web a few times before moving on, while there's anything left on it.
+    for (let pass = 0; pass < 5 && !done(); pass++) {
+      const before = T.session().cleanliness('ceiling')
+      if (sweep('ceiling', path, 1.8, () => done() || full()) && full()) await cleanUp('ceiling', 'duster', path)
+      if (T.session().cleanliness('ceiling') - before < 0.002) break
     }
     await release()
-    done = cleanliness('ceiling')
   }
-  return done
+  return cleanliness('ceiling')
 }
 
 // How long frames really take, waiting for the graphics card each time. `slow` lists stalls as [frame, thinking ms, total ms].
@@ -250,18 +255,25 @@ export async function cleanRoom(seed, { snacking = true, pace: speed = 1 } = {})
   hungry = false
   return { seed, done, seconds: Math.round(step() - from), lowest: +lowest.toFixed(2), tiredFor: Math.round(tiredFor), energy: trace.join(' '), snacksLeft: T.session().snacks().length, hint: document.getElementById('hint').textContent }
 }
-// Starts a second copy of the game as someone who asked their computer for less motion would see it.
-export async function calmCopy() {
+// Starts a second copy of the game after running a bit of script in it first.
+export async function copyWith(script) {
+  document.querySelector('iframe')?.remove()
   const frame = Object.assign(document.createElement('iframe'), { style: 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:99' })
   document.body.append(frame)
   const page = await (await fetch('/')).text()
   const inside = frame.contentDocument
   inside.open()
-  inside.write(page.replace('<head>', '<head><script>{ const ask = matchMedia.bind(window); window.matchMedia = (q) => q.includes("reduced-motion") ? { matches: true, addEventListener() {} } : ask(q) }</script>'))
+  inside.write(page.replace('<head>', `<head><script>${script}</script>`))
   inside.close()
-  while (!frame.contentWindow.testing) await new Promise((r) => setTimeout(r, 100))
+  for (let i = 0; i < 200 && !frame.contentWindow.testing; i++) await new Promise((r) => setTimeout(r, 100))
   return frame.contentWindow
 }
+// As someone who asked their computer for less motion would see it.
+export const calmCopy = () => copyWith('{ const ask = matchMedia.bind(window); window.matchMedia = (q) => q.includes("reduced-motion") ? { matches: true, addEventListener() {} } : ask(q) }')
+// As someone whose browser refuses to remember anything.
+export const forgetfulCopy = () => copyWith('Object.defineProperty(window, "localStorage", { get() { throw new DOMException("no", "SecurityError") } })')
+// As someone whose save was written by this text.
+export const copyFrom = (room, settings = '{}') => copyWith(`{ const kept = ${JSON.stringify({ 'clean-game room': room, 'clean-game settings': settings }).replaceAll('</', '<\\/')}; Object.defineProperty(window, "localStorage", { value: { getItem: (k) => kept[k] ?? null, setItem: (k, v) => { kept[k] = v }, removeItem: (k) => { delete kept[k] } } }); window.kept = kept }`)
 
 // Points the head at someone and clicks on them once.
 export async function click(name) {
@@ -342,3 +354,9 @@ export async function tireOut(left = 0.1) {
   await release()
   return energy()
 }
+
+// What the player would see and have right now, to compare before and after closing the game.
+export const everything = () => ({
+  ...Object.fromEntries(['desk', 'rug', 'ceiling', 'laundry', 'bed'].map((id) => [id, cleanliness(id)])),
+  energy: energy(), snacks: T.session().snacks().length, practice: T.session().practice(), badge: document.getElementById('rank').textContent, ...fullness(),
+})

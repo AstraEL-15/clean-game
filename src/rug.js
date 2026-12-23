@@ -57,6 +57,8 @@ function pileGeometry() {
   return geometry
 }
 
+const cellUnder = ({ x, y }, { cols, rows }) => Math.floor((y / RUG.height) * rows) * cols + Math.floor((x / RUG.width) * cols)
+
 export function createRug() {
   const root = group()
   root.position.copy(CENTER)
@@ -211,7 +213,8 @@ export function createRug() {
     who: MATT,
     size: RUG,
 
-    soil(picture, mess) {
+    // done: it was already finished when the game was last closed.
+    soil(picture, mess, done) {
       const { cols, rows } = picture
       pixels = new Uint8Array(cols * rows * 4) // dirt, brushed left-right, brushed near-far, unused
       uniforms.tRug.value?.dispose()
@@ -219,20 +222,20 @@ export function createRug() {
       texture.minFilter = texture.magFilter = THREE.LinearFilter
       uniforms.tRug.value = texture
       uniforms.uSweep.value = -1
-      proud = 0
+      proud = done ? 1 : 0
       const used = { ring: 0, popcorn: 0, crumb: 0 }
       crumbs = mess.crumbs.filter((crumb) => used[crumb.kind] < kinds[crumb.kind][1]).map((crumb) => {
         const slot = used[crumb.kind]++
         const color = { ring: CEREAL_COLORS[crumb.hue], popcorn: 0xfff0c0, crumb: [0xc98a3c, 0xe0a850][slot % 2] }[crumb.kind]
         heaps[crumb.kind].setColorAt(slot, paint.setHex(color))
         const home = new THREE.Vector3(crumb.x - RUG.width / 2, FLOOR + PILE + 0.008, crumb.y - RUG.height / 2)
-        return { ...crumb, slot, home, flight: 0, gone: false }
+        return { ...crumb, slot, home, flight: 0, gone: picture.cells[cellUnder(crumb, picture)] < 0.3 }
       })
       for (const [kind, heap] of Object.entries(heaps)) {
         heap.count = used[kind]
         if (heap.instanceColor) heap.instanceColor.needsUpdate = true
       }
-      crumbs.forEach((crumb) => put(crumb, crumb.home, crumb.size))
+      crumbs.forEach((crumb) => put(crumb, crumb.home, crumb.gone ? 0 : crumb.size))
       this.show(picture)
     },
 
@@ -245,8 +248,7 @@ export function createRug() {
       uniforms.tRug.value.needsUpdate = true
       for (const crumb of crumbs) {
         if (crumb.flight || crumb.gone) continue
-        const i = Math.floor((crumb.y / RUG.height) * rows) * cols + Math.floor((crumb.x / RUG.width) * cols)
-        if (cells[i] < 0.3) crumb.flight = 0.001
+        if (cells[cellUnder(crumb, { cols, rows })] < 0.3) crumb.flight = 0.001
       }
     },
 

@@ -55,6 +55,8 @@ function woodTop() {
   })
 }
 
+const cellUnder = ({ x, y }, { cols, rows }) => Math.floor((y / DESK.height) * rows) * cols + Math.floor((x / DESK.width) * cols)
+
 export function createDesk() {
   const wood = toon(COLORS.wood)
   const woodDark = toon(COLORS.woodDark)
@@ -279,7 +281,8 @@ export function createDesk() {
     face: { get center() { return face.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.45, 0)) }, radius: 0.55 },
 
     // Paints a brand new mess.
-    soil(picture, mess) {
+    // done: it was already finished when the game was last closed.
+    soil(picture, mess, done) {
       const { cols, rows } = picture
       pixels = new Uint8Array(cols * rows * 2) // dirt, foam
       // Color is painted finer than the dirt grid, so slime and jam get smooth edges.
@@ -306,10 +309,11 @@ export function createDesk() {
       uniforms.tColor.value = color
       uniforms.uTexel.value.set(1.5 / cols, 1.5 / rows)
       uniforms.uSweep.value = -1
-      dirtLayer.visible = true
-      proud = 0
+      dirtLayer.visible = !done
+      proud = done ? 1 : 0
       clearGerms()
       mess.germs.forEach(addGerm)
+      for (const germ of germs) if (picture.cells[cellUnder(germ, picture)] < 0.5) germ.gone = 1 // popped last time
       this.show(picture)
     },
 
@@ -321,7 +325,7 @@ export function createDesk() {
       uniforms.tDirt.value.needsUpdate = true
       for (const germ of germs) {
         if (germ.gone) continue
-        const i = Math.floor((germ.y / DESK.height) * rows) * cols + Math.floor((germ.x / DESK.width) * cols)
+        const i = cellUnder(germ, { cols, rows })
         const at = this.toWorld([germ.x, germ.y], 0.05)
         if (cells[i] < 0.5) {
           germ.gone = 0.001

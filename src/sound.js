@@ -180,6 +180,15 @@ export function createSound() {
       tone({ from: 300, to: 210, length: 0.5, loud: 0.17, attack: 0.04, type: 'sawtooth', vowel: VOWELS[0] })
       ;[4, 7, 12].forEach((n, i) => tone({ from: note(n, 523.3), after: 0.05 + i * 0.07, length: 0.4, loud: 0.1, type: 'triangle' }))
     },
+    // A promotion: a very small, very proud kazoo band.
+    promoted() {
+      const tune = [[0, 0], [0, 0.13], [0, 0.26], [5, 0.4], [9, 0.66], [7, 0.86], [12, 1.02]]
+      for (const [n, after] of tune) {
+        tone({ from: note(n, 330), to: note(n, 336), after, length: n === 12 ? 0.8 : 0.16, loud: 0.17, attack: 0.02, type: 'sawtooth', vowel: VOWELS[1] })
+        tone({ from: note(n - 12, 330), after, length: n === 12 ? 0.7 : 0.13, loud: 0.12, type: 'triangle' })
+      }
+      hiss({ hz: 5200, length: 0.7, loud: 0.07, after: 1.02, type: 'highpass' })
+    },
     // A sad, stuffed little parp: this tool is full.
     stuffed() {
       tone({ from: 260, to: 150, length: 0.22, loud: 0.2, type: 'sawtooth', vowel: VOWELS[2] })

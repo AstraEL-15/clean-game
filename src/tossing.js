@@ -10,7 +10,8 @@ const TUGS = 2 // pulls it takes to straighten the sheet, and again for the blan
 const NEAR_MISS = 0.55 // meters from where it belongs that still count
 
 // bounds, solids, basket and bed are plain boxes and circles, in meters.
-export function createTossing({ things = [], bounds, solids = [], basket, bed, announce }) {
+// saved: what save() gave last time, if there was a last time.
+export function createTossing({ things = [], bounds, solids = [], basket, bed, announce, saved }) {
   // Where each kind of thing belongs: aim for the middle, let go of it inside the box.
   const homes = {
     basket: basket && {
@@ -21,6 +22,15 @@ export function createTossing({ things = [], bounds, solids = [], basket, bed, a
   }
   const obstacles = [...solids, ...Object.values(homes).filter(Boolean)]
   const all = things.map(({ id, goes, at: [x, y, z] }) => ({ id, goes, x, y: y + THICK, z, vx: 0, vy: 0, vz: 0, state: 'resting' }))
+  for (const thing of all) {
+    const was = saved?.things?.[thing.id]
+    if (was === 'away') thing.state = 'away'
+    else if (Array.isArray(was) && was.length === 3 && was.every(Number.isFinite)) {
+      // Let go of it where it was, and it settles by itself.
+      ;[thing.x, thing.y, thing.z] = was
+      thing.state = 'flying'
+    }
+  }
   const find = (id) => all.find((thing) => thing.id === id)
   const held = () => all.find((thing) => thing.state === 'held') ?? null
 
@@ -49,6 +59,7 @@ export function createTossing({ things = [], bounds, solids = [], basket, bed, a
 
   // Making the bed: sheet, then blanket. The pillow can go on whenever you like.
   const pulls = { sheet: 0, blanket: 0 }
+  for (const name of Object.keys(pulls)) if (Number.isInteger(saved?.pulls?.[name])) pulls[name] = Math.min(TUGS, Math.max(0, saved.pulls[name]))
   const made = () => (pulls.sheet + pulls.blanket + tidied('bed')) / (2 * TUGS + 1)
   const checkBed = () => made() === 1 && announce({ type: 'finished', surface: 'bed' })
   function tug() {
@@ -141,6 +152,10 @@ export function createTossing({ things = [], bounds, solids = [], basket, bed, a
   return {
     list: () => all.map(({ id, goes, x, y, z, vx, vy, vz, state }) => ({ id, goes, x, y, z, speed: Math.hypot(vx, vy, vz), state })),
     held: () => held()?.id ?? null,
+    save: () => ({
+      things: Object.fromEntries(all.map(({ id, state, x, y, z }) => [id, state === 'away' ? 'away' : [x, y, z]])),
+      pulls: { ...pulls },
+    }),
     tidied,
     made,
     tug,
