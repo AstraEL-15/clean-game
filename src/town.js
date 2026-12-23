@@ -1,13 +1,15 @@
 // Muckingham on foot: one street, a lot of opinions, and Gee P.S. on Clean's palm, pointing the way.
 import * as THREE from 'three'
-import { FOUND, GEE_PS } from './geelines.js'
-import { EMPTY, LITTERALLY, NEIGHBORS, SOMEBODY } from './townlines.js'
-import { FILLERS, PLACES, PLAZA, POND, STANDS, TOWN, TUB, WATER, bounded, createGuide, doorstep, ground, inset, onStreet, standsAt, toSolids } from './townmap.js'
+import { ADOPTED, FOUND, GEE_PS } from './geelines.js'
+import { EMPTY, LITTERALLY, NEIGHBORS, SOMEBODY, WAGGLES } from './townlines.js'
+import { FILLERS, PLACES, PLAZA, POND, STANDS, TOWN, TUB, WATER, bounded, createGuide, doorstep, ground, inset, onRunway, onStreet, standsAt, toSolids } from './townmap.js'
 import { FRONTS } from './townfronts.js'
 import { CALLS, JOBS } from './jobs.js'
 import { createFeelings } from './feelings.js'
 import { createGadget } from './geeps.js'
 import { createStreetfolk } from './townfolk.js'
+import { createRamps, createWaggles } from './waggles.js'
+import { createWagon } from './wagon.js'
 import { createHeavens, createLand, createPond, createWords, greenery, trees } from './townland.js'
 import { house, laundromat } from './townhouses.js'
 import { homeOf, letsIn, nextStop, wantedBy } from './homes.js'
@@ -19,6 +21,7 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
 const NAMES = { room: 'The laundromat', family: 'Home' }
 const nameOf = (id) => JOBS[id]?.place ?? NAMES[id]
 const DOORS = 2.4 // how close he has to be to a door
+const SEAT = 0.17 // how far back he sits in the wagon
 const AREA = 27 // how far around him things have a shadow
 const DAY = { sun: 0xffe2ad, power: 3.9, above: 0xf4fbff, below: 0x9fd98f, fill: 2.05, fog: 0xcfeef2 }
 const DUSK = { sun: 0xffa066, power: 3.2, above: 0xe6c4ff, below: 0xb98a9a, fill: 1.95, fog: 0xf5b48c }
@@ -48,7 +51,7 @@ export function createTownPlace(game) {
   const pond = createPond()
   add(heavens.root, pond.root)
   const homes = [...Object.values(PLACES), ...FILLERS].map(({ lot }) => lot)
-  const clear = ({ x, z }, room = 0.35) => !onStreet(x, z) && homes.every(({ minX, maxX, minZ, maxZ }) => x < minX - room || x > maxX + room || z < minZ - room || z > maxZ + room) && Object.values(STANDS).every((each) => Math.hypot(each.x - x, each.z - z) > each.radius + room)
+  const clear = ({ x, z }, room = 0.35) => !onStreet(x, z) && !onRunway(x, z, -0.2) && homes.every(({ minX, maxX, minZ, maxZ }) => x < minX - room || x > maxX + room || z < minZ - room || z > maxZ + room) && Object.values(STANDS).every((each) => Math.hypot(each.x - x, each.z - z) > each.radius + room)
   trees(add)
   greenery(add, land, clear)
   const settle = (part, { x, z, y, turn }) => {
@@ -73,12 +76,18 @@ export function createTownPlace(game) {
     if (made.update) busy.push({ ...made, id })
   }
 
+  createRamps(words3d).forEach((ramp) => add(ramp))
+
   // --- Everybody who does ---
   const crowd = group()
   const folk = createStreetfolk(crowd, words3d)
   melt(crowd)
   add(crowd)
   const litterally = folk.pokeables.find(({ id }) => id === 'bin')
+  const waggles = createWaggles(words3d)
+  add(waggles.rope)
+  folk.add({ who: WAGGLES, id: 'waggles', body: waggles.root, center: V(), radius: 0.5, look: waggles.look, say: [waggles.lips], faces: waggles.faces, onPoke: () => (waggles.cheer(), sound.honk()) })
+  const puppy = folk.pokeables.at(-1)
   const gadget = createGadget(clean.leftHand)
   const feelings = createFeelings()
 
@@ -145,8 +154,10 @@ export function createTownPlace(game) {
   const binSpot = V()
   const binBox = { minX: 0, maxX: 0, minZ: 0, maxZ: 0, top: 14 }
   const duckBox = { minX: 0, maxX: 0, minZ: 0, maxZ: 0, top: 3 } // Bob has right of way
+  const wagonBox = { minX: 0, maxX: 0, minZ: 0, maxZ: 0, top: 14 } // only while she's waiting
   const { bin: still3d } = STANDS
-  const solids = [...toSolids().filter((solid) => !(solid.minX < still3d.x && solid.maxX > still3d.x && solid.minZ < still3d.z && solid.maxZ > still3d.z)), binBox, duckBox]
+  const houses = [...toSolids().filter((solid) => !(solid.minX < still3d.x && solid.maxX > still3d.x && solid.minZ < still3d.z && solid.maxZ > still3d.z)), binBox, duckBox]
+  const solids = [...houses, wagonBox]
   // He stands by the first door Clean ever came out of, and never moved since. Literally.
   function putBin() {
     const id = Object.keys(PLACES).find((each) => each !== 'room' && game.toldBefore(`Litterally by ${each}`))
@@ -184,6 +195,133 @@ export function createTownPlace(game) {
       },
     })
   }
+  // --- The wagon ---
+  const wagon = createWagon({ ground, solids: () => houses, within: bounded, water: (x, z) => (Math.hypot(x - POND.x, z - POND.z) < POND.radius + 2 ? WATER : -Infinity) })
+  let here = false // whether she's in town yet
+  let adopted = false
+  let savedWagon = null
+  let record = 0 // seconds
+  let chatter = 0 // seconds until somebody has something to say about it again
+  let cruising = 0 // seconds at full speed
+  let climbing = 0
+  let squeaks = 0
+  let trail = 0
+  let visits = 0
+  let missed = 0 // seconds until she says so
+  const hip = V()
+  const sitting = { at: V(), speed: 0, lean: 0, rattle: 0, grip: V() }
+  // They take turns, because they'd never shut up otherwise. first: something they always mention the first time.
+  let geesTurn = false
+  function comment(kind) {
+    const first = !game.toldBefore(`wagon ${kind}`)
+    if (screen.talking || (chatter > 0 && !first) || (screen.busy && !(first && ['lands', 'splash'].includes(kind)))) return
+    game.firstTime(`wagon ${kind}`)
+    chatter = 9
+    quiet = Math.max(quiet, 7)
+    geesTurn = !geesTurn
+    if (geesTurn && !feelings.sulking) {
+      say(GEE_PS, `wagon ${kind}`)
+      gadget.nudge(8)
+    } else if (WAGGLES[kind]) say(WAGGLES, kind)
+  }
+  // Next to the door he just came out of, or wherever there's room.
+  function waitBy(id) {
+    const { x, z, turn } = PLACES[id]
+    const [ax, az] = [Math.cos(turn), -Math.sin(turn)]
+    const [bx, bz] = [Math.sin(turn), Math.cos(turn)]
+    for (const [across, out] of [[-2.2, 1.35], [2.2, 1.6], [-2.8, 1.5], [3.4, 1.6], [-1.7, 2.3], [1.7, 2.6], [0, 3.2]]) {
+      const [dx, dz] = [ax * across + bx * (out - 1), az * across + bz * (out - 1)] // from where he comes out
+      if (wagon.restore({ x: x + dx + bx, z: z + dz + bz, heading: Math.atan2(dx, dz), mode: 'waits' })) return true
+    }
+    return false
+  }
+  function park() {
+    const box = wagon.mode === 'waits' && here ? 0.42 : -1
+    Object.assign(wagonBox, box < 0 ? { minX: 999, maxX: 999, minZ: 999, maxZ: 999 } : { minX: wagon.x - box, maxX: wagon.x + box, minZ: wagon.z - box, maxZ: wagon.z + box })
+  }
+  function adopt() {
+    game.firstTime('met Waggles')
+    adopted = true
+    screen.dismissHint()
+    waggles.cheer(20)
+    puppy.react(world)
+    screen.converse(ADOPTED.map(([speaker, text]) => ({ speaker, text })), {
+      onEnd() {
+        waggles.sale = false
+        particles.hearts(puppy.center, 8)
+        sound.chime()
+        wagon.follow()
+        park()
+        chatter = 8
+        screen.hint('You have a wagon! She comes along by herself. Press <kbd>E</kbd> to hop on', 12)
+        game.save()
+      },
+    })
+  }
+  function hopOn() {
+    wagon.hopOn()
+    park()
+    waggles.cheer()
+    waggles.bump(3)
+    sound.whoosh()
+    sound.honk()
+    particles.hearts(puppy.center, 3)
+    cruising = climbing = 0
+    if (game.firstTime('rode Waggles')) screen.hint('<kbd>W</kbd> is go and <kbd>S</kbd> is brake. She rolls to where you look. <kbd>Space</kbd> hops, a click honks, <kbd>E</kbd> gets you off', 14)
+    else screen.dismissHint()
+    comment('on')
+  }
+  // Whatever just happened to her, and to him in her.
+  function happens({ what, hard = 0, air = 0, to }) {
+    const { center } = puppy
+    if (what === 'bonk') {
+      sound.clonk(hard)
+      waggles.bump(2 + hard * 0.5)
+      particles.stars(center, 8 + Math.round(hard * 2), 0.6)
+      const victim = folk.pokeables.find((one) => one !== puppy && !one.gone && Math.hypot(one.center.x - wagon.x, one.center.z - wagon.z) < 1.9)
+      if (victim) {
+        victim.react(world)
+        if (!screen.talking) say(victim.who, 'poked')
+        chatter = Math.max(chatter, 5)
+      } else comment('bonk')
+    } else if (what === 'lands') {
+      sound.thud(Math.min(0.6, 0.2 + air * 0.4))
+      waggles.bump(3 + air * 4)
+      particles.dust(V(wagon.x, wagon.y + 0.05, wagon.z), V(0, 1.1, 0), 12)
+      if (air < 0.56) return
+      waggles.cheer()
+      waggles.twirl()
+      particles.stars(center, 18, 0.9)
+      if (air > record + 0.02) {
+        if (record) sound.finished()
+        record = air
+        screen.hint(`<b>${air.toFixed(1)} seconds in the air!</b> That is your new record`, 5)
+      }
+      comment('lands')
+    } else if (what === 'splash') {
+      sound.plunge()
+      particles.bubbles(center, 26, 1.3)
+      waggles.bump(5)
+      comment('splash')
+    } else if (what === 'wet') {
+      if (met && !feelings.sulking) say(GEE_PS, 'wagon wet')
+      screen.hint('Not in the middle of the pond! Paddle to the beach first', 5)
+    } else if (what === 'cramped') screen.hint('There is no room to get off here. Roll on a bit', 4)
+    else if (what === 'off') {
+      clean.body.set(to.x, ground(to.x, to.z), to.z)
+      sound.thud(0.25)
+      waggles.bump(-2)
+      waggles.cheer()
+      if (!feelings.sulking) feelings.cheer()
+      comment('off')
+    } else if (what === 'skips') {
+      waggles.skip()
+      if (Math.hypot(clean.body.x - wagon.x, clean.body.z - wagon.z) < 9 && !screen.busy && chatter <= 0) {
+        say(WAGGLES, 'skips', false)
+        chatter = 20
+      }
+    }
+  }
   function apologize() {
     feelings.cheer()
     say(GEE_PS, 'sorry')
@@ -213,8 +351,12 @@ export function createTownPlace(game) {
     blocks: () => solids,
     within: bounded,
     start: at(doorstep('room')),
-    startsAt: (saved) => at(standsAt(saved?.spot) ? { ...saved.spot, yaw: Number.isFinite(saved.spot.yaw) ? saved.spot.yaw : 0 } : doorstep('room')),
-    remembers: () => ({ spot: { x: clean.body.x, z: clean.body.z, yaw: clean.look.yaw } }),
+    startsAt(saved) {
+      savedWagon = saved?.wagon
+      record = Number.isFinite(saved?.record) ? saved.record : 0
+      return at(standsAt(saved?.spot) ? { ...saved.spot, yaw: Number.isFinite(saved.spot.yaw) ? saved.spot.yaw : 0 } : doorstep('room'))
+    },
+    remembers: () => ({ spot: { x: clean.body.x, z: clean.body.z, yaw: clean.look.yaw }, record, ...(adopted && { wagon: { x: wagon.x, z: wagon.z, heading: wagon.heading, mode: 'follows' } }) }),
     arriveFrom(from) {
       cameFrom = from
       return at(doorstep(PLACES[from] ? from : 'room'))
@@ -228,6 +370,7 @@ export function createTownPlace(game) {
     hideAgain: () => (gadget.root.visible = met),
     leave() {
       gadget.root.visible = false
+      sound.wheels(0)
       sound.mood('home')
     },
     ready: () => true,
@@ -246,6 +389,19 @@ export function createTownPlace(game) {
         if (!met && cameFrom && cameFrom !== 'room' && !game.toldBefore('Litterally by room')) game.firstTime(`Litterally by ${cameFrom}`)
         else if (!met && cameFrom === 'room' && !Object.keys(PLACES).some((id) => game.toldBefore(`Litterally by ${id}`))) game.firstTime('Litterally by room')
         putBin()
+        // She turns up once he knows his way around, and never lets him go anywhere without her again.
+        adopted = game.toldBefore('met Waggles')
+        if (!adopted || !wagon.restore(savedWagon)) here = met && waitBy(cameFrom ?? homeOf(jobs()))
+        else here = true
+        savedWagon = null
+        if (adopted) wagon.follow()
+        waggles.root.visible = here
+        waggles.sale = !adopted
+        puppy.gone = !here
+        waggles.cheer(adopted ? 5 : 0)
+        chatter = 4
+        missed = adopted && cameFrom && visits++ % 2 === 0 ? 1.5 : 0
+        park()
         folk.bin.rattles = met ? 0 : 1
         gadget.root.visible = met
         goal = undefined
@@ -263,6 +419,7 @@ export function createTownPlace(game) {
     }),
     arrived() {
       if (!met) screen.hint('Something is beeping. It is coming from that BIN', 9)
+      else if (here && !adopted && Math.hypot(wagon.x - clean.body.x, wagon.z - clean.body.z) < 12) screen.hint('Somebody is wagging at you. She has WHEELS', 9)
       else screen.hint(plainly(), 8)
     },
     tomorrow: () => screen.hint('One problem a day. Go home to bed first. Follow the pink arrow', 7),
@@ -282,12 +439,45 @@ export function createTownPlace(game) {
       screen.hint(plainly(), 6)
     },
     get showing() { return met && gadget.root.visible },
+    // --- Sitting in the wagon ---
+    get riding() { return wagon.mode === 'ridden' },
+    honk() {
+      sound.honk()
+      waggles.bump(2)
+      waggles.cheer(1.5)
+    },
+    leap() {
+      if (!wagon.hop()) return false
+      waggles.bump(-3)
+      return true
+    },
+    // push: 1 is go, -1 is brake. turn: 1 is right. Says where he sits, or nothing if he doesn't.
+    // No time, no rolling: that's what a pause is.
+    ride(dt, { push, turn, time }) {
+      if (!here) return null
+      if (wagon.mode !== 'ridden') {
+        if (dt && wagon.mode === 'follows') wagon.update(dt, clean.body).forEach(happens)
+        return null
+      }
+      clean.look.yaw -= turn * 1.9 * dt
+      if (dt) wagon.update(dt, { push, look: clean.look.yaw }).forEach(happens)
+      if (wagon.mode !== 'ridden') return null
+      const { speed, flying, afloat } = wagon
+      const drift = Math.atan2(Math.sin(clean.look.yaw - wagon.heading), Math.cos(clean.look.yaw - wagon.heading))
+      sitting.at.set(wagon.x + Math.sin(wagon.heading) * SEAT, wagon.y, wagon.z + Math.cos(wagon.heading) * SEAT)
+      sitting.speed = speed
+      sitting.lean += (Math.max(-0.07, Math.min(0.07, (drift * 0.35 + turn * -0.03) * Math.min(1, speed / 6))) - sitting.lean) * (1 - Math.exp(-6 * dt))
+      sitting.rattle = flying || afloat ? 0 : Math.sin(time * 41) * 0.007 * Math.min(1, speed / 8)
+      waggles.grip(sitting.grip, wagon)
+      return sitting
+    },
     // Whether he's standing in the pond.
     wet: () => Math.hypot(clean.body.x - POND.x, clean.body.z - POND.z) < POND.radius + 0.4 && clean.body.y < WATER - 0.02,
     // Points at the door once it's close, and at the bin until somebody looks in it.
     guide() {
       if (screen.talking) return null
       const { x, z } = clean.body
+      if (here && !adopted && Math.hypot(wagon.x - x, wagon.z - z) < 11) return puppy.center.clone().setY(puppy.top)
       if (!met && Math.hypot(binSpot.x - x, binSpot.z - z) < 9) return binSpot.clone().setY(litterally.top)
       if (goal && left !== null && left < 13) return door
       return !met && hop ? V(hop.x, ground(hop.x, hop.z) + 1.5, hop.z) : null
@@ -296,9 +486,13 @@ export function createTownPlace(game) {
     hand(ray) {
       if (screen.talking) return { words: 'go on', run: screen.hurry }
       if (!met && ray.distanceToPoint(litterally.center) < 0.65 && litterally.center.distanceTo(ray.origin) < 2.5) return { words: 'look in the bin', run: dig }
+      if (here && !adopted && ray.distanceToPoint(puppy.center) < 0.75 && puppy.center.distanceTo(ray.origin) < 3) return { words: 'adopt the wagon', run: adopt }
       const there = doorAt(ray)
       if (there && (there.who || !letsIn(there.id, jobs()))) return { words: 'ring the bell', run: () => knock(there) }
-      return !there && met && feelings.sulking ? { words: 'say sorry to Gee P.S.', run: apologize } : null
+      if (there) return null
+      if (wagon.mode === 'ridden') return { words: wagon.leaving ? '' : 'hop off', run: wagon.hopOff }
+      if (met && feelings.sulking) return { words: 'say sorry to Gee P.S.', run: apologize }
+      return adopted && Math.hypot(wagon.x - clean.body.x, wagon.z - clean.body.z) < 3.2 ? { words: 'hop on Waggles', run: hopOn } : null
     },
 
     update(dt, { calm, mouth, time }) {
@@ -322,13 +516,11 @@ export function createTownPlace(game) {
       left = goal ? guide.left(x, z) : null
       hop = null
       if (goal) {
-        hop = { x, z }
-        for (let i = 0; i < 4; i++) hop = guide.next(hop.x, hop.z)
-        if (left < 3) hop = { x: door.x, z: door.z }
+        hop = left < 3 ? { x: door.x, z: door.z } : guide.ahead(x, z)
       }
       if (met && free && !screen.talking) {
         const wasSulking = feelings.sulking
-        const felt = feelings.update(dt, { left, going: goal })
+        const felt = wagon.mode === 'ridden' && !wasSulking ? null : feelings.update(dt, { left, going: goal }) // on wheels, anything goes
         if (felt) {
           say(GEE_PS, felt)
           gadget.nudge(felt === 'forgives' ? 9 : 5)
@@ -350,7 +542,7 @@ export function createTownPlace(game) {
           gadget.nudge(8)
           quiet = 6
         }
-        grass = onStreet(x, z) || !goal ? 0 : grass + dt
+        grass = onStreet(x, z) || !goal || wagon.mode === 'ridden' ? 0 : grass + dt
         mumbled = Math.max(0, mumbled - dt)
         quiet = Math.max(0, quiet - dt)
         if (!feelings.sulking && !screen.busy) {
@@ -367,6 +559,46 @@ export function createTownPlace(game) {
         calls = 7
       }
 
+      // --- The wagon ---
+      chatter = Math.max(0, chatter - dt)
+      if (here) {
+        const { speed, flying, afloat, mode } = wagon
+        const ridden = mode === 'ridden'
+        puppy.gone = ridden // nobody pokes what he's sitting in
+        const { yaw } = clean.look
+        hip.set(x + Math.cos(yaw) * 0.16 + Math.sin(yaw) * 0.12, y + 0.72, z - Math.sin(yaw) * 0.16 + Math.cos(yaw) * 0.12)
+        waggles.update(dt, wagon, { him: hip, calm, time, talking: mouth.speaker === WAGGLES ? mouth.open : 0 })
+        puppy.center.copy(waggles.root.position).y += 0.5
+        puppy.top = waggles.root.position.y + 1.25
+        sound.wheels(free || !ridden ? speed * (ridden ? 1 : 0.55) : 0, { flying, afloat })
+        if (speed > 0.8 && !flying && !afloat && (squeaks -= dt * speed) <= 0) {
+          squeaks = 3.4
+          sound.axle(speed)
+        }
+        // She used to be full of soap.
+        if (ridden && speed > 6.5 && (trail -= dt) <= 0) {
+          trail = 0.09
+          particles.bubbles(V(wagon.x + Math.sin(wagon.heading) * 0.6, wagon.y + 0.25, wagon.z + Math.cos(wagon.heading) * 0.6), 1, 0.35)
+        }
+        cruising = ridden && speed > 8 ? cruising + dt : 0
+        climbing = ridden && speed < 2.6 && speed > 0.6 && !afloat && ground(x - Math.sin(wagon.heading), z - Math.cos(wagon.heading)) - y > 0.2 ? climbing + dt : 0
+        if (cruising > 0.4) {
+          if (cruising < 0.4 + dt * 1.5) sound.whee(0.9)
+          comment('fast')
+        }
+        if (climbing > 1.6) comment('climbs')
+        if (missed && free && !screen.busy && (missed -= dt) <= 0) {
+          missed = 0
+          say(WAGGLES, 'waited', false)
+          waggles.cheer()
+        }
+        if (!adopted && free && !screen.busy && (calls -= dt) <= 0 && Math.hypot(wagon.x - x, wagon.z - z) < 13) {
+          say(WAGGLES, 'wags', false)
+          sound.honk()
+          calls = 9
+        }
+      }
+
       // --- Everybody ---
       folk.talk(mouth.speaker, mouth.open)
       folk.update(dt, time, world)
@@ -378,13 +610,14 @@ export function createTownPlace(game) {
       if (!calm) front.washers.forEach((drum, i) => (drum.rotation.z = -time * (1.6 + i * 0.7)))
       heavens.sky.position.copy(world.camera.position)
       if (!calm) heavens.puff(time)
-      const pace = clean.running ? 1.6 : 1
+      const hurry = wagon.mode === 'ridden' ? wagon.speed : 0
+      const pace = clean.running ? 1.6 : 1 + hurry * 0.35
       const [dx, dz] = hop ? [hop.x - x, hop.z - z] : [0, 0]
       const { yaw } = clean.look
       gadget.update(dt, {
         way: hop ? Math.atan2(dx * Math.cos(yaw) - dz * Math.sin(yaw), -dx * Math.sin(yaw) - dz * Math.cos(yaw)) : null,
         meters: left, open: mouth.speaker === GEE_PS ? mouth.open : 0, calm, time, pace,
-        mood: feelings.sulking ? 'sulking' : grass > 2 ? 'worried' : 'happy',
+        mood: feelings.sulking ? 'sulking' : grass > 2 || hurry > 6.5 || wagon.flying ? 'worried' : 'happy',
       })
       // The sun comes along, one big step at a time, so shadows don't crawl.
       if (Math.hypot(seen.x - x, seen.z - z) > 5) {
@@ -393,7 +626,7 @@ export function createTownPlace(game) {
         sun.target.position.copy(seen).addScaledVector(toward, 2)
       }
     },
-    parts: { folk, gadget, feelings, land, heavens, front, get goal() { return goal }, get left() { return left }, get hop() { return hop }, get met() { return met }, dig },
+    parts: { folk, wagon, waggles, puppy, get adopted() { return adopted }, gadget, feelings, land, heavens, front, get goal() { return goal }, get left() { return left }, get hop() { return hop }, get met() { return met }, dig },
   }
   // The light of the day, or of the end of it.
   function paint() {

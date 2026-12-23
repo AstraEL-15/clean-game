@@ -6,6 +6,7 @@ import { pushOut } from './bump.js'
 import { createDuster, createSprayBottle, createVacuum } from './tools.js'
 
 const EYES = 1.36
+const SITTING = 1.04 // the same, in a wagon
 const RADIUS = 0.26
 const WALK = 2.7 // meters a second
 const RUN = 4.5
@@ -171,6 +172,10 @@ export function createClean(scene, camera) {
   let jab = 0
   let errand = null // { at, left, length, had, done } while the right hand puts something down or picks it up
   let hugging = 0 // from 0 to 1: how much both arms are round something big
+  let riding = false // sitting in something with wheels
+  const eye = V() // where his eyes were, and how far they still have to go after he hopped on or off
+  const leap = V()
+  let leaping = 0
   let showing = 0 // from 0 to 1: how far his left palm is up in front of him
   const SHOWN = V(-0.26, -0.2, -0.6)
   const palmUp = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(V(-1, 0, 0), V(0, 0, -1), V(0, -1, 0))) // fingers up, palm toward his nose
@@ -188,6 +193,7 @@ export function createClean(scene, camera) {
   const forward = V()
   const up = V(0, 1, 0)
   const goal = V()
+  const wheel = new THREE.Euler(0.3, 0.1, -0.35) // his hand on the end of a stick
   const toShow = V()
   const turn = new THREE.Quaternion()
   const tilt = new THREE.Euler()
@@ -223,7 +229,8 @@ export function createClean(scene, camera) {
       Object.assign(look, { yaw, pitch })
       fresh = true
       errand = null
-      hugging = showing = 0
+      hugging = showing = leaping = 0
+      riding = false
     },
     get contact() { return contact },
     get running() { return rushing },
@@ -283,8 +290,9 @@ export function createClean(scene, camera) {
     // wobble: how much the camera bobs and shakes, from 0 to 1.
     // full: how dirty the held tool is, from 0 to 1. bare: his rag is in the wash.
     // show: he's looking at something on his left palm.
+    // ride: { at, speed, lean, rattle, grip } while he sits in something that moves by itself. grip: what his right hand holds on to.
     // hug(): asked every frame while he has something big in his arms. Says where on it each hand goes, and which way it faces.
-    update(dt, { walk, wipe, aimAt, reach, running, full, bare, hug, carry, show, weary, scrubbing, calm, wobble, onStep, onLand }) {
+    update(dt, { walk, wipe, aimAt, reach, running, full, bare, hug, carry, show, ride, weary, scrubbing, calm, wobble, onStep, onLand }) {
       time += dt
       if (errand) {
         errand.left -= dt
@@ -304,7 +312,13 @@ export function createClean(scene, camera) {
       const fast = (walk.run ? RUN : WALK) * (1 - (walk.drag ?? 0))
       const wx = ((walk.x * cos + walk.z * sin) / Math.max(1, length)) * fast
       const wz = ((-walk.x * sin + walk.z * cos) / Math.max(1, length)) * fast
-      for (let i = 0; i < steps; i++) {
+      if (ride) {
+        for (const { place } of arms) place.add(ride.at).sub(body) // his hands come along, however fast that is
+        body.copy(ride.at)
+        velocity.set(0, 0, 0)
+        grounded = true
+      }
+      for (let i = 0; i < steps && !ride; i++) {
         const h = dt / steps
         velocity.x = ease(velocity.x, wx, grounded ? 13 : 4, h)
         velocity.z = ease(velocity.z, wz, grounded ? 13 : 4, h)
@@ -326,14 +340,14 @@ export function createClean(scene, camera) {
           }
         }
       }
-      const pace = grounded ? Math.hypot(velocity.x, velocity.z) : 0
+      const pace = grounded && !ride ? Math.hypot(velocity.x, velocity.z) : 0
       const before = Math.floor(stride / Math.PI)
       stride += pace * dt * 4.3
       if (Math.floor(stride / Math.PI) !== before && pace > 0.6) onStep()
       bob = ease(bob, clamp(pace / WALK), 9, dt)
       rushing = pace > WALK + 0.6
       // The world stretches a little when he runs.
-      const lens = LENS + (rushing && !calm ? 5 * wobble : 0)
+      const lens = LENS + (calm ? 0 : ride ? 15 * wobble * clamp((ride.speed - 4) / 8) : rushing ? 5 * wobble : 0)
       if (Math.abs(camera.fov - lens) > 0.01) {
         camera.fov = ease(camera.fov, lens, 7, dt)
         camera.updateProjectionMatrix()
@@ -341,13 +355,28 @@ export function createClean(scene, camera) {
       const sway = calm ? 0 : bob
 
       const breath = calm ? 0 : Math.sin(time * 3.4) * 0.011 * droop // puffing a bit
-      camera.position.set(body.x, body.y + EYES + (breath - 0.03 * droop + dip.update(dt) * 0.6 + Math.abs(Math.sin(stride)) * 0.032 * bob) * wobble, body.z)
-      camera.rotation.set(look.pitch, look.yaw, Math.sin(stride) * 0.006 * bob * wobble)
+      const tall = ride ? SITTING : EYES
+      camera.position.set(body.x, body.y + tall + (breath - 0.03 * droop + dip.update(dt) * 0.6 + Math.abs(Math.sin(stride)) * 0.032 * bob + (ride && !calm ? ride.rattle : 0)) * wobble, body.z)
+      // Hops on and off in one big leap, instead of just being there.
+      if (Boolean(ride) !== riding) {
+        riding = !riding
+        if (!fresh) {
+          leap.copy(eye).sub(camera.position)
+          leaping = 1
+        }
+      }
+      if (leaping) {
+        leaping = Math.max(0, leaping - dt * 3.2)
+        camera.position.addScaledVector(leap, leaping ** 2 * (3 - 2 * leaping))
+        camera.position.y += Math.sin(leaping * Math.PI) * 0.22 * wobble
+      }
+      eye.copy(camera.position)
+      camera.rotation.set(look.pitch, look.yaw, Math.sin(stride) * 0.006 * bob * wobble + (ride && !calm ? ride.lean * wobble : 0))
       camera.updateMatrixWorld()
       right.set(1, 0, 0).applyQuaternion(camera.quaternion)
       forward.set(0, 0, -1).applyQuaternion(camera.quaternion)
 
-      const long = longTools[tool]
+      const long = ride ? null : longTools[tool] // he needs that hand to steer
       const arrived = !long || (wipe && tip.distanceTo(wipe.at) < 0.14)
       contact = ease(contact, wipe && arrived ? 1 : 0, wipe ? 26 : 12, dt)
       cheer = Math.max(0, cheer - dt * (wipe || running ? 14 : 1)) // back to work cuts the party short
@@ -359,13 +388,13 @@ export function createClean(scene, camera) {
       if (stretch && (stretch.left -= dt) <= 0) stretch = null
       const reaching = stretch ? Math.min(1, 1.7 * Math.sin((1 - stretch.left / stretch.length) * Math.PI)) : 0
       if (swap < 0.5) {
-        rag.visible = tool === 'rag' && (outbound ? errand.had : !bare)
-        bottle.visible = tool === 'spray'
+        rag.visible = !ride && tool === 'rag' && (outbound ? errand.had : !bare)
+        bottle.visible = !ride && tool === 'spray'
         for (const [name, { root }] of Object.entries(longTools)) {
           if (name === tool && !root.visible) tip.copy(arms[0].place).addScaledVector(forward, 0.3)
-          root.visible = name === tool
+          root.visible = !ride && name === tool
         }
-        hose.visible = tool === 'vacuum'
+        hose.visible = !ride && tool === 'vacuum'
       }
       const held = hug?.()
       hugging = held ? ease(hugging, 1, 12, dt) : 0
@@ -432,6 +461,10 @@ export function createClean(scene, camera) {
           turn.setFromRotationMatrix(toTarget)
         }
 
+        if (main && ride && leaping < 0.5) {
+          goal.copy(ride.grip)
+          turn.copy(camera.quaternion).multiply(tiltTurn.setFromEuler(wheel))
+        }
         if (main && handing) goal.lerp(errand.at, handing)
         if (!main && reaching) goal.lerp(stretch.at(), reaching)
         if (main && !long && contact > 0.001) {
@@ -455,9 +488,10 @@ export function createClean(scene, camera) {
         place.x = ease(place.x, goal.x, hold, dt)
         place.y = ease(place.y, goal.y, hold, dt)
         place.z = ease(place.z, goal.z, hold, dt)
+        if (main && ride && !leaping) place.copy(goal) // at that speed, a hand that's a bit late is a hand that's gone
         hand.position.copy(place)
         hand.quaternion.slerp(turn, 1 - Math.exp(-26 * dt))
-        arm.pose(held ? 0.3 + 0.35 * hugging : spraying(main) ? 0.95 + kick - 0.8 * joy : holding(main) ? 1.35 : main ? 0.55 - 0.35 * contact - 0.3 * joy : 0.32 - 0.3 * joy - 0.2 * jab + 1.05 * Math.max(carrying, reaching > 0.9 && !flat ? 1 : 0) * (1 - flick) - 0.3 * flat, time, 0.05 + 0.4 * joy + 0.25 * flat)
+        arm.pose(held ? 0.3 + 0.35 * hugging : main && ride ? 1.3 : spraying(main) ? 0.95 + kick - 0.8 * joy : holding(main) ? 1.35 : main ? 0.55 - 0.35 * contact - 0.3 * joy : 0.32 - 0.3 * joy - 0.2 * jab + 1.05 * Math.max(carrying, reaching > 0.9 && !flat ? 1 : 0) * (1 - flick) - 0.3 * flat, time, 0.05 + 0.4 * joy + 0.25 * flat)
 
         const wrist = V(0, 0, 0.115).applyQuaternion(hand.quaternion).add(place)
         const shoulder = camera.position.clone().addScaledVector(right, side * 0.3).addScaledVector(forward, -0.05)

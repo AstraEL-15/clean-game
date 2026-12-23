@@ -106,3 +106,24 @@ export const EMPTY = {
   germaphobe: 'The doorbell is wrapped in plastic. Nobody opens',
   family: 'You know this gate. You are not ready to knock on it yet. First, a job',
 }
+
+// The wagon. As far as she knows, she's a puppy.
+export const WAGGLES = who('Waggles', 520, [
+  'HONK! That means hello! It also means goodbye! It means HONK!',
+  'Is it a hill? Are we going to a HILL? WHERE is the HILL?',
+  'I can sit! I can ONLY sit! Look how GOOD I am at it!',
+  'Scratch my axle! Lower. LOWER! Oh, now my wheel is going by itself!',
+  'I used to carry soap. Then the soap got a van. Now I carry HOPE! It weighs NOTHING!',
+  'I chased a car once. I caught it! Now I do not know what to do with my life!',
+], {
+  wags: ['Psst! PSST! Person! I have WHEELS!', 'HONK! Over HERE! I am FREE! Free is my favorite price!'],
+  on: ['Are we GOING? We are GOING!', 'Everybody IN! It is just you! EVERYBODY IN!', 'Hold on to the plunger! It is STUCK! It is FINE!', 'You sat! I SIT TOO! We are both so GOOD at it!'],
+  fast: ['WHEEEEEEE!', 'All my wheels are SCREAMING! Me TOO!', 'FASTER! No! YES! FASTER!', 'My ears are BEHIND me! We left my EARS!'],
+  bonk: ['FOUND it! With my FACE!', 'That was not there YESTERDAY! It was. It WAS there!', 'HONK! I mean OW! I mean AGAIN!', 'I hit it and it did not even say SORRY!'],
+  lands: ['I was a BIRD!', 'Did you SEE that? We were UP! Now we are DOWN! BOTH were good!', 'Again! Again again AGAIN!'],
+  splash: ['I am a BOAT! Nobody TOLD me I am a BOAT!', 'A bath! IN the bath! We are in a bath in a BATH!'],
+  off: ['Good SIT! Who is a good sitter? YOU are!', 'Are we THERE? I love there!', 'I will be right behind you! I will ALWAYS be right behind you!'],
+  skips: ['Coming! COMING! There was a THING!', 'Wait for MEEE! ...Hi!'],
+  waited: ['You came BACK! You were gone for a HUNDRED YEARS!', 'I did not move! I moved a LITTLE! I did not move FAR!', 'I waited and I WAITED and I bit a leaf!'],
+  sprayed: ['BATH! I love a BATH! I hate it! I LOVE it!'], vacuumed: ['It is EATING me! HA! It TICKLES!'], dusted: ['Belly! I mean BOTTOM! Do my BOTTOM!'],
+})

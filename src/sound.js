@@ -9,6 +9,7 @@ export function createSound() {
   let noise
   let scrub
   let vacuum
+  let wheels
   let lastRattle = 0
   let volume = 0.7
   let step = 0
@@ -39,6 +40,19 @@ export function createSound() {
     source.connect(band).connect(gain).connect(master)
     source.start()
     scrub = { band, gain }
+    // Four wheels that don't match.
+    const rumble = audio.createBufferSource()
+    const road = audio.createBiquadFilter()
+    const roll = audio.createGain()
+    rumble.buffer = noise
+    rumble.loop = true
+    rumble.playbackRate.value = 0.55
+    road.type = 'bandpass'
+    road.Q.value = 0.7
+    roll.gain.value = 0
+    rumble.connect(road).connect(roll).connect(master)
+    rumble.start()
+    wheels = { road, roll }
     // The vacuum's motor: a grumpy hum plus rushing air.
     const motor = audio.createGain()
     motor.gain.value = 0
@@ -207,6 +221,35 @@ export function createSound() {
       const strength = Math.min(1, speed / 2.2)
       scrub.gain.gain.setTargetAtTime(strength * 0.2, audio.currentTime, 0.03)
       scrub.band.frequency.setTargetAtTime(900 + strength * 1500 + cleanliness * 900, audio.currentTime, 0.04)
+    },
+
+    // How fast the wagon goes. In the air she's quiet, and on the water she only hisses.
+    wheels(speed, { flying = false, afloat = false } = {}) {
+      if (!wheels) return
+      const strength = Math.min(1, speed / 11)
+      wheels.roll.gain.setTargetAtTime(flying ? 0 : strength * (afloat ? 0.12 : 0.27), audio.currentTime, flying ? 0.02 : 0.06)
+      wheels.road.frequency.setTargetAtTime(afloat ? 1500 : 150 + 620 * strength, audio.currentTime, 0.08)
+    },
+    // The one that squeaks.
+    axle(speed) {
+      const hz = 1250 + speed * 45 + Math.random() * 90
+      tone({ from: hz, to: hz * 1.25, length: 0.05, loud: 0.022, type: 'triangle' })
+    },
+    honk() {
+      for (const [after, hz] of [[0, 370], [0.13, 392]]) tone({ from: hz * 1.04, to: hz * 0.96, after, length: 0.12, loud: 0.42, type: 'sawtooth', vowel: [[620, 1.7], [1500, 0.8]] })
+    },
+    // Up on a slide whistle, and down again.
+    whee(seconds = 0.6) {
+      tone({ from: 620, to: 1750, length: seconds * 0.55, loud: 0.1, attack: 0.02 })
+      tone({ from: 1750, to: 560, after: seconds * 0.55, length: seconds * 0.6, loud: 0.1, attack: 0.02 })
+    },
+    // Wood meets something that isn't moving.
+    clonk(hard = 1) {
+      const loud = Math.min(1, 0.35 + hard * 0.08)
+      tone({ from: 210, to: 74, length: 0.16, loud: 0.42 * loud, type: 'triangle' })
+      tone({ from: 460, to: 210, length: 0.07, loud: 0.22 * loud, type: 'square', vowel: [[700, 1.5], [1800, 0.7]] })
+      hiss({ hz: 1500, length: 0.06, loud: 0.3 * loud, q: 0.7 })
+      tone({ from: 240, to: 520, after: 0.07, length: 0.2, loud: 0.17 * loud, type: 'triangle' }) // boing
     },
 
     // One note each time the rag changes direction. The tune climbs as the desk gets cleaner.

@@ -1,5 +1,5 @@
 // Everything Gee P.S. says. He was a very good GPS once. Plain data, no rules.
-import { LITTERALLY } from './townlines.js'
+import { LITTERALLY, WAGGLES } from './townlines.js'
 
 export const GEE_PS = {
   name: 'Gee P.S.', pitch: 610,
@@ -92,9 +92,44 @@ export const GEE_PS = {
   'by plaza': ['The middle of town! All roads lead here. There is one road. P.S. I find that restful.'],
   // His street. Gee P.S. keeps his voice down.
   'by slasher': ['(psst) This is HIS end of the street. Walk softly. P.S. My beep is off. My heart is on vibrate.', '(psst) If anybody asks, I am a phone. P.S. I would never.'],
+  // About the wagon. He has notes.
+  'wagon on': [
+    'We are a VEHICLE now. I was BORN for this. P.S. Slow down.',
+    'In ten meters, hold on. In nine meters, hold on HARDER. P.S. That is all I have.',
+    'Estimated arrival: too soon. P.S. Estimated landing: my face.',
+    'No seat belts. No airbags. No WARRANTY. P.S. I am closing my eyes.',
+  ],
+  'wagon fast': [
+    'You are doing FORTY! Forty WHAT? I do not KNOW! P.S. AAAAA.',
+    'RECALCULATING! RECALCU... we passed it. We passed ALL of it. P.S. Hold my antenna.',
+    'The speed limit is WALKING! P.S. I can see yesterday from here.',
+    'Brakes! She has BRAKES! They are on the S key! P.S. S for SURVIVING.',
+  ],
+  'wagon bonk': [
+    'You have arrived. At a WALL. P.S. Nobody asked me.',
+    'Next time, turn BEFORE the thing. P.S. That is most of my job.',
+    'Impact detected. With my whole FACE. P.S. Is my crack bigger?',
+    'That was not on the route. That was IN the route. P.S. We are fine. Say we are fine.',
+  ],
+  'wagon lands': [
+    'We left the MAP! There is no street UP there! P.S. Do it again.',
+    'For one second I had no opinion. P.S. It is back, and it says: AGAIN.',
+    'I am a GPS, not a G P... LANE! P.S. Plane. It works better when I am calm.',
+  ],
+  'wagon splash': ['A city device! In a BOAT! In a POND! P.S. Do NOT let go of me.', 'I know where we are. We are IN it. P.S. My warranty says "splash". This is a SPLOSH.'],
+  'wagon wet': ['Get off? HERE? In the LOCH? P.S. Paddle to the beach. P.P.S. Quickly.'],
+  'wagon climbs': ['I have seen SNAILS go up this hill. P.S. They waved.', 'Push! PUSH! P.S. I would help, but I am holding on to you.', 'We are going up. In theory. P.S. The way down will be worth it.'],
+  'wagon off': ['Solid ground! I could kiss it. P.S. Hold me lower.', 'You have arrived. ALIVE. P.S. That was a guess.', 'Never again. P.S. Tomorrow?'],
   'by edge': ['That is the edge of the bathtub. It goes up. We do not. P.S. Somebody should really clean that ring.'],
 }
 
+// The day they get a wagon.
+export const ADOPTED = [
+  [WAGGLES, 'A PERSON! A person with LEGS! Hi! HI! I am Waggles! I am a good girl! I have WHEELS!'],
+  [GEE_PS, 'No. Absolutely not. That is a BOX. P.S. A box with EYES.'],
+  [WAGGLES, 'Do you like hills? I LOVE hills! I love YOU! I love HILLS!'],
+  [GEE_PS, 'I am stuck to your hand with a SUCTION CUP, kid. Think about that. P.S. ...Does it go left?'],
+]
 // The day they meet. He's in a bin.
 export const FOUND = [
   [GEE_PS, 'FINALLY! Hands! In zero meters, take me OUT of here. P.S. Hello.'],

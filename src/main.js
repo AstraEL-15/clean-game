@@ -611,7 +611,7 @@ function stopScrubbing() {
 }
 
 function choose(next) {
-  if (next === tool || clean.visiting || session.carryingBin() || armful()) return
+  if (next === tool || clean.visiting || session.carryingBin() || armful() || home.riding) return
   if (!session.tools().includes(next)) return
   tool = next
   stopScrubbing()
@@ -892,6 +892,7 @@ renderer.domElement.addEventListener('mousedown', (event) => {
   if (event.button === 2) return useHand()
   if (event.button === 0 && screen.replyNow()) return
   if (!free() || event.button !== 0 || emptying || clean.visiting) return
+  if (home.riding) return home.honk()
   if (haul.holding) return haul.squeeze()
   if (session.carryingBin()) return // he's just going over the edge
   if (armful()) return home.armful.press()
@@ -945,7 +946,7 @@ addEventListener('keydown', (event) => {
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.code)) event.preventDefault()
   if (event.repeat || trip) return
   keys.add(event.code)
-  if (event.code === 'Space' && clean.hop()) sound.boing()
+  if (event.code === 'Space' && (home.riding ? home.leap() : clean.hop())) sound.boing()
   if (screen.asking && /^Digit[1-9]$/.test(event.code)) return screen.reply(event.code.at(-1) - 1)
   if (/^Digit[1-4]$/.test(event.code)) {
     if (home.armful?.holding) home.armful.leave()
@@ -1093,6 +1094,7 @@ function tick(dt) {
     clean.turn(edge((cursor.x / innerWidth) * 2 - 1) * pace, edge((cursor.y / innerHeight) * 2 - 1) * pace * 0.7)
   }
   if (!playing && !started) clean.look.yaw = calm ? 0.1 : Math.sin(time * 0.35) * 0.1
+  const ride = home.ride?.(free() ? dt : 0, { push: -walk.z, turn: walk.x, calm, time }) ?? null
 
   const ray = gazeRay()
   const hit = free() ? lookedAt(ray) : null
@@ -1336,7 +1338,7 @@ function tick(dt) {
   }
 
   clean.update(dt, {
-    walk, wipe, scrubbing: speed > 0.2, calm,
+    walk, ride, wipe, scrubbing: speed > 0.2, calm,
     aimAt: tool === 'spray' && free() ? (hit ? home.places[hit.id].toWorld(hit.spot) : ray.origin.clone().addScaledVector(ray.direction, 2.2)) : null,
     reach: wipe ? { at: wipe.at, grounded: true }
       : emptying ? { at: emptying.into.mouth.clone().setY(emptying.into.mouth.y + 0.3 + (calm ? 0 : 0.05 * Math.sin(time * 38))), grounded: false }

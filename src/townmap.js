@@ -1,4 +1,5 @@
 // Muckingham, the town in the bathtub. Where everything is, how high up, and how to get there. Plain numbers, no graphics.
+import { clearWay } from './bump.js'
 
 export const TOWN = 'Muckingham'
 const clamp = (value, low = 0, high = 1) => Math.min(high, Math.max(low, value))
@@ -145,6 +146,23 @@ export const STANDS = {
   board: { x: -7.4, z: 15.2, radius: 0.5, turn: 2.4 },
   tree: { x: -40.6, z: 17.4, radius: 0.5 },
 }
+// Giant doorstops, for whoever sits in something with wheels. x, z: where they start going up. turn: which way you go up them.
+export const RAMPS = [{ x: -7.6, z: -10.6, turn: Math.PI }, { x: 30, z: -14.4, turn: Math.PI }, { x: -5.2, z: 18.4, turn: Math.PI }]
+export const RAMP = { long: 2.5, wide: 2.7, high: 0.85 }
+// Where a spot is on a ramp: how far up it, and how far from the middle.
+const upRamp = ({ x, z, turn }, px, pz) => [-(px - x) * Math.sin(turn) - (pz - z) * Math.cos(turn), (px - x) * Math.cos(turn) - (pz - z) * Math.sin(turn)]
+const lift = (x, z) => {
+  for (const ramp of RAMPS) {
+    const [along, across] = upRamp(ramp, x, z)
+    if (along > 0 && along < RAMP.long && Math.abs(across) < RAMP.wide / 2) return RAMP.high * (along / RAMP.long) ** 1.3
+  }
+  return 0
+}
+// Whether something would stand on a ramp, or in the way of somebody who comes flying off it.
+export const onRunway = (x, z, room = 0) => RAMPS.some((ramp) => {
+  const [along, across] = upRamp(ramp, x, z)
+  return along > -7 - room && along < 12 + room && Math.abs(across) < 1.3 + room
+})
 // The same scattered numbers every time.
 function dice(seed) {
   let n = seed * 7919 + 17
@@ -173,7 +191,7 @@ export const TREES = (() => {
     const woods = list.length > 54 // the last ones all go to the corner by Mr. Slasher
     const [x, z] = woods ? [roll(36, 62), roll(6, 50)] : [roll(-TUB.x, TUB.x), roll(-TUB.z, TUB.z)]
     const size = roll(0.75, 1.35)
-    if (clearOf(x, z, 0.9) && Object.values(STANDS).every((each) => Math.hypot(each.x - x, each.z - z) > 4.6) && list.every((tree) => Math.hypot(tree.x - x, tree.z - z) > (woods ? 2.4 : 3.4))) list.push({ x, z, size, kind: Math.floor(roll(0, 3)), spin: roll(0, 6) })
+    if (clearOf(x, z, 0.9) && Object.values(STANDS).every((each) => Math.hypot(each.x - x, each.z - z) > 4.6) && !onRunway(x, z, 0.6) && list.every((tree) => Math.hypot(tree.x - x, tree.z - z) > (woods ? 2.4 : 3.4))) list.push({ x, z, size, kind: Math.floor(roll(0, 3)), spin: roll(0, 6) })
   }
   return list
 })()
@@ -234,7 +252,7 @@ export function ground(x, z) {
   const at = (c, r) => HEIGHTS[(row + r) * COLS + col + c]
   const flat = u + v < 1 ? at(0, 0) + (at(1, 0) - at(0, 0)) * u + (at(0, 1) - at(0, 0)) * v : at(1, 1) + (at(0, 1) - at(1, 1)) * (1 - u) + (at(1, 0) - at(1, 1)) * (1 - v)
   const up = clamp(inset(x, z) + TUB.lip, 0, TUB.lip)
-  return flat + (TUB.lip - Math.sqrt(TUB.lip ** 2 - up ** 2))
+  return flat + (TUB.lip - Math.sqrt(TUB.lip ** 2 - up ** 2)) + lift(x, z)
 }
 
 // --- Finding the way ---------------------------------------------------------
@@ -362,6 +380,16 @@ export function createGuide(id) {
         best = to
       }
       return best
+    },
+    // Where to point: a few steps further on, but never through somebody's house.
+    ahead(x, z) {
+      let to = this.next(x, z)
+      for (let i = 0; i < 3; i++) {
+        const further = this.next(to.x, to.z)
+        if (!clearWay({ x, z }, further, SOLIDS, 0.6)) break
+        to = further
+      }
+      return to
     },
     left(x, z) {
       const cell = start(x, z, true)

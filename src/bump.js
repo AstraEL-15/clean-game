@@ -22,3 +22,21 @@ export function pushOut(body, boxes, radius) {
   }
   return body
 }
+
+// Whether somebody that round can go straight from one spot to another.
+export function clearWay(from, to, boxes, radius) {
+  const [dx, dz] = [to.x - from.x, to.z - from.z]
+  return !boxes.some(({ minX, maxX, minZ, maxZ }) => {
+    let [enter, leave] = [0, 1]
+    for (const [at, d, low, high] of [[from.x, dx, minX - radius, maxX + radius], [from.z, dz, minZ - radius, maxZ + radius]]) {
+      if (Math.abs(d) < 1e-9) {
+        if (at <= low || at >= high) return false
+        continue
+      }
+      const [one, other] = [(low - at) / d, (high - at) / d]
+      enter = Math.max(enter, Math.min(one, other))
+      leave = Math.min(leave, Math.max(one, other))
+    }
+    return enter < leave
+  })
+}

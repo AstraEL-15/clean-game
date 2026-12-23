@@ -151,3 +151,58 @@ export async function hello() {
   }
   return said
 }
+
+// --- The wagon ---
+
+const wagon = () => parts().wagon
+// Walks up to her and takes her home.
+export function adopt() {
+  const { x, z } = wagon()
+  pose(x + 0.3, z + 1.5)
+  const { center } = parts().puppy
+  lookAt(center.x, center.y, center.z)
+  const offered = verb()
+  tap('KeyE')
+  listen()
+  step(20)
+  return { offered, adopted: parts().adopted, mode: wagon().mode }
+}
+export function hopOn() {
+  const offered = verb()
+  tap('KeyE')
+  step(30)
+  return { offered, mode: wagon().mode }
+}
+// Presses E until he's out, like anybody would. Says how long that took and where he stands.
+export function hopOff() {
+  const offered = verb()
+  tap('KeyE')
+  const from = step(1)
+  while (wagon().mode === 'ridden' && step() - from < 6) { /* brakes */ }
+  return { offered, seconds: +(step() - from).toFixed(2), mode: wagon().mode, at: [+body().x.toFixed(1), +body().z.toFixed(1)] }
+}
+// Drives from where she is. how(seconds, wagon): { look, push } where push is 1 for W and -1 for S. Says how it went.
+export function drive(seconds, how, each) {
+  const out = { top: 0, air: 0, meters: 0 }
+  for (let i = 0; i < seconds * 60; i++) {
+    const { look, push = 1 } = how(i / 60, wagon()) ?? {}
+    if (look === undefined) break
+    Object.assign(T.clean.look, { yaw: look })
+    key(push > 0 ? 'keydown' : 'keyup', 'KeyW')
+    key(push < 0 ? 'keydown' : 'keyup', 'KeyS')
+    step()
+    out.top = Math.max(out.top, wagon().speed)
+    out.air = Math.max(out.air, wagon().air)
+    out.meters += wagon().speed / 60
+    out.seconds = +(i / 60).toFixed(1)
+    each?.(i, wagon())
+  }
+  key('keyup', 'KeyW')
+  key('keyup', 'KeyS')
+  return Object.fromEntries(Object.entries(out).map(([name, value]) => [name, +value.toFixed(2)]))
+}
+// Rides after the pink arrow.
+export const rideThere = (each, most = 120) => drive(most, () => {
+  const { hop, left } = parts()
+  return hop && left > 2.5 ? { look: Math.atan2(wagon().x - hop.x, wagon().z - hop.z) } : null
+}, each)
