@@ -130,6 +130,16 @@ export const TROUBLE = {
       shell: [new THREE.SphereGeometry(0.022, 14, 8, 0, 6.3, 0, 1.6).scale(1, 0.7, 1.2), 50, each([0xffc9d8, 0xfff3d6, 0xffb48a])],
     },
   }),
+  // What the lake had in its pockets.
+  whirl: () => ({
+    bits: {
+      lint: [lumpy(new THREE.IcosahedronGeometry(0.03, 2).scale(1, 0.6, 1), 0.009, 80), 100, each([0xc6b8e6, 0xa9c4ee, 0xe9dcf4, 0xb3a3d6])],
+      button: [new THREE.CylinderGeometry(0.019, 0.019, 0.008, 18).translate(0, 0.004, 0), 34, each([0xff5f93, 0xffd21f, 0x37c8a8, 0x4f9df0])],
+      suds: [new THREE.IcosahedronGeometry(0.028, 2).scale(1, 0.75, 1), 64, each([0xffffff, 0xe4f8ff, 0xffeaf6])],
+      sock: [mergeGeometries([new THREE.CapsuleGeometry(0.018, 0.05, 4, 10).rotateX(Math.PI / 2).scale(1, 0.6, 1), new THREE.CapsuleGeometry(0.017, 0.026, 4, 10).rotateZ(Math.PI / 2).scale(1, 0.6, 1).translate(0.018, 0, 0.03)]).translate(0, 0.012, 0), 34, each([0x7ed957, 0x37b6ff, 0xff8c33, 0x8c5bd6])],
+    },
+  }),
+  tide: () => ({ giggle: 320 }),
   // What a small flame, an old extinguisher and a corn can do together.
   soot: () => ({ giggle: 300, bits: { popcorn: [popcornShape(0.036), 30, each([0xfffaf0, 0xffe9ac, 0xfff3d2])] } }),
   // What a pool leaves behind when it moves out.

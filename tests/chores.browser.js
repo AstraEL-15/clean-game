@@ -167,3 +167,12 @@ export function skipAhead(pockets = {}) {
   const things = Object.fromEntries([1, 2, 3, 4, 5].map((n) => [`suspicious tissue ${n}`, 'away']))
   localStorage.setItem('clean-game germaphobe', JSON.stringify({ version: 1, mess: 0, done: ['table', 'rug', 'laundry', 'curb', 'bubble'], room: { surfaces, loose: { things }, bin: { full: 0, out: true } } }))
 }
+// Remember where the game is now, and go back there. Like wipeSave, `rewind` only works before the game was started.
+const SAVED = ['clean-game pockets', 'clean-game germaphobe', 'clean-game room']
+export function bookmark(name) {
+  window.testing.save()
+  sessionStorage.setItem(`bookmark ${name}`, JSON.stringify(SAVED.map((key) => [key, localStorage.getItem(key)])))
+}
+export function rewind(name) {
+  for (const [key, value] of JSON.parse(sessionStorage.getItem(`bookmark ${name}`))) value === null ? localStorage.removeItem(key) : localStorage.setItem(key, value)
+}

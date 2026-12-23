@@ -2,11 +2,11 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createSession } from '../src/session.js'
 import { GOSSIP } from '../src/gossip.js'
-import { JOBS, PROBLEMS } from '../src/jobs.js'
+import { HOUSES, JOBS, PROBLEMS } from '../src/jobs.js'
 import { freshen, takeOut } from './hands.js'
 
 const wait = (game, seconds) => { for (let i = 0; i < seconds * 60; i++) game.pass(1 / 60) }
-const open = (job, seed, more) => createSession({ practice: 3, problems: PROBLEMS, ...job.open(seed), ...more })
+const open = (job, seed, more) => createSession({ practice: 3, problems: PROBLEMS, houses: HOUSES, ...job.open(seed), ...more })
 
 // Goes over a whole surface in rows with one tool.
 function goOver(game, { id, width, height }, tool) {
@@ -76,8 +76,8 @@ for (const [name, job] of Object.entries(JOBS)) {
     assert.ok(open(job, 0, { pockets }).problems(name).every(({ solved }) => solved))
   })
 
-  test(`${name}: an emergency can be left until it is as big as it gets, and pays the same`, () => {
-    for (const { id, pays, tasks, patches, emergency } of job.problems.filter((problem) => problem.emergency)) {
+  test(`${name}: an emergency that grows can be left until it is as big as it gets, and pays the same`, () => {
+    for (const { id, pays, tasks, patches, emergency } of job.problems.filter((problem) => problem.emergency?.grows)) {
       const { surfaces } = job.open(0)
       const mess = (late) => {
         const game = open(job, 0, { pockets: { jobs: { [name]: 'done' }, kept: job.lends } })
@@ -139,8 +139,27 @@ test('Ms. Germaphobe pays $45 and lends a spray bottle and a vacuum', () => {
   assert.deepEqual(JOBS.germaphobe.lends, ['spray', 'vacuum'])
 })
 
-test('her other problems pay $25 each', () => {
-  assert.ok(JOBS.germaphobe.problems.length >= 4)
-  assert.ok(JOBS.germaphobe.problems.filter(({ emergency }) => emergency).length >= 2)
-  for (const { pays } of JOBS.germaphobe.problems) assert.equal(pays, 25)
+test('her five other problems pay $25 each, and two of them are real emergencies', () => {
+  const { problems, pays } = JOBS.germaphobe
+  assert.deepEqual(problems.map(({ id }) => id).sort(), ['her bedroom', 'her garage', 'her kitchen', 'her laundry', 'her pool'])
+  assert.equal(problems.filter(({ emergency }) => emergency?.grows).length, 2)
+  assert.equal(problems.reduce((sum, problem) => sum + problem.pays, pays), 170)
+  for (const { pays, again } of problems) assert.deepEqual([pays, again], [25, 15])
+})
+
+test('every problem has its own kind of mess, and a new one every time it comes back', () => {
+  for (const { problems, house } of Object.values(JOBS)) {
+    assert.ok(house.bonus > 0 && house.treasure)
+    for (const { again, patches, picks, words } of problems) {
+      assert.ok(again > 0 && again < 25, words)
+      assert.ok(picks.length >= 2, `${words}: something new to say about it`)
+      for (const { id, make, size } of patches) {
+        const looks = [0, 1, 2].map((seed) => {
+          const { dirt } = make(seed, size)
+          return Array.from({ length: 300 }, (_, i) => dirt(((i * 0.618) % 1) * size.width, (i / 300) * size.height).toFixed(2)).join()
+        })
+        assert.equal(new Set(looks).size, 3, id)
+      }
+    }
+  }
 })

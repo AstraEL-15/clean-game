@@ -2,9 +2,9 @@
 
 const plain = (value) => (value && typeof value === 'object' && !Array.isArray(value) ? value : {})
 
-// task: what is finished once it's over. starts: how big it is when it begins, up to 1. grows: seconds from there to as big as it gets.
+// task: what is finished once it's over. starts: how big it is when it begins, up to 1. grows: seconds from there to as big as it gets, if it does.
 // was: what save() gave last time, on whichever day that was.
-export function createEmergency({ task, starts, grows }, was) {
+export function createEmergency({ task, starts, grows = Infinity }, was) {
   const { size: before, underway: on, over: done, turned: since } = plain(was)
   let over = done === true
   let underway = on === true && !over

@@ -2,6 +2,7 @@
 // A new problem means a new entry here, and how it looks in hertrouble.js.
 import { BEDROOM, GARAGE, UPSTAIRS } from './herhouse.js'
 import { CARLOTTA, MIRRORBELLE, ROLANDA } from './herlines.js'
+import { LAUNDRY_FLOOD } from './flood.js'
 import { KITCHEN_FIRE } from './kitchenfire.js'
 import { POOL_TROUBLE } from './pooltrouble.js'
 import { across, blobs, cloudy, distance, randomFrom, scratched, smooth, writeInDust } from './messes.js'
@@ -190,9 +191,10 @@ const ACCOMPLICE = {
 // mess: which tool it needs. make: what it looks like. next: what to tell Clean about it.
 // emergency: how fast it grows by itself, and what the town says about it afterwards. after: that patch is only there once this task is done.
 // pick: what she says when he picks it. solved: what she says when it's over.
+// again: what it pays when it happens another time. picks: what she says on the phone then.
 export const HER_PROBLEMS = [
   {
-    id: 'her bedroom', room: 'bedroom', pays: 25,
+    id: 'her bedroom', room: 'bedroom', pays: 25, again: 15,
     words: 'Something is living under the bed',
     tasks: [{ id: 'bunnies', words: 'Evict the dust bunnies' }, { id: 'prints', words: 'Wipe off the paw prints' }],
     patches: [
@@ -206,10 +208,15 @@ export const HER_PROBLEMS = [
       },
     ],
     pick: 'I looked UNDER the bed. For the first time in NINE YEARS. They have a MAYOR.',
+    picks: [
+      'They are BACK! Under the bed! There is a new mayor. He won by TWO HOPS.',
+      'I can hear HOPPING. Under me. In RHYTHM. I think they have a DANCE SCHOOL.',
+      'They sent me a LETTER. From under my own BED. They would like a second bathroom.',
+    ],
     solved: ['I looked under the bed again. This time, nothing looked back.', 'pay', 'Twenty-five dollars. Tonight I sleep IN the bed. ...ON the bed. ...NEAR the bed.'],
   },
   {
-    id: 'her garage', room: 'garage', pays: 25,
+    id: 'her garage', room: 'garage', pays: 25, again: 15,
     words: 'Carlotta has sand in her wheels',
     tasks: [{ id: 'splats', words: 'Wash the mud off Carlotta' }, { id: 'skids', words: 'Vacuum up her tire tracks' }],
     patches: [
@@ -223,8 +230,14 @@ export const HER_PROBLEMS = [
       },
     ],
     pick: 'Carlotta has ZERO miles. So WHY is there a LEAF on her? Go to the garage. Ask her where she was.',
+    picks: [
+      'Carlotta is MUDDY. Again. There is a TICKET on her windshield. For DANCING.',
+      'She has zero miles and a SUNBURN. Go and ask her. She will not look at me.',
+      'There is a SHELL in the garage. It is not mine. It is singing her NAME.',
+    ],
     solved: ['Zero miles. ZERO. We will never speak of the beach.', 'pay', 'Twenty-five dollars. And hide her keys.'],
   },
+  LAUNDRY_FLOOD,
   KITCHEN_FIRE,
   POOL_TROUBLE,
 ]

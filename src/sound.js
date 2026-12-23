@@ -395,9 +395,35 @@ export function createSound() {
       for (let i = 0; i < 9; i++) tone({ from: 500 + Math.random() * 500, to: 260, after: 0.3 + i * 0.07, length: 0.05, loud: 0.1 })
     },
     // One gulp of a pool.
-    glug() {
+    gurgle() {
       tone({ from: 130, to: 330, length: 0.13, loud: 0.2 })
       tone({ from: 260, to: 120, after: 0.12, length: 0.1, loud: 0.14 })
+    },
+    // Something stretchy, on its way to being too long. far: 0 to 1.
+    stretch: (far) => tone({ from: 110 + far * 260, to: 128 + far * 330, length: 0.17, loud: 0.09, attack: 0.03, type: 'sawtooth', vowel: [[380, 1.8], [900, 0.8]] }),
+    // A rope over a squeaky wheel, letting something heavy down.
+    winch() {
+      for (let i = 0; i < 9; i++) tone({ from: 700 + (i % 2) * 260, to: 900 + (i % 2) * 200, after: i * 0.17, length: 0.09, loud: 0.05, type: 'triangle' })
+      tone({ from: 300, to: 130, length: 1.5, loud: 0.06, attack: 0.1, type: 'triangle' })
+      ;[12, 16, 19, 24].forEach((n, i) => tone({ from: note(n, 1046.5), after: 1.45 + i * 0.05, length: 0.6, loud: 0.035 }))
+    },
+    // The biggest cork there is.
+    uncork() {
+      tone({ from: 190, to: 1500, length: 0.1, loud: 0.42 })
+      tone({ from: 90, to: 40, length: 0.3, loud: 0.4 })
+      hiss({ hz: 1500, length: 0.16, loud: 0.3, q: 0.6 })
+      for (let i = 0; i < 7; i++) tone({ from: 240 + i * 60, to: 520 + i * 50, after: 0.16 + i * 0.07, length: 0.08, loud: 0.13 - i * 0.012, type: 'triangle' })
+    },
+    // A lake going down a drain, and the last slurp of it.
+    swallow(seconds) {
+      hiss({ hz: 420, length: seconds, loud: 0.3, q: 0.5 })
+      for (let i = 0; i < seconds * 7; i++) tone({ from: 90 + Math.random() * 60, to: 220 + i * 7 + Math.random() * 90, after: i / 7 + Math.random() * 0.07, length: 0.09, loud: 0.13 })
+      tone({ from: 160, to: 900, after: seconds, length: 0.5, loud: 0.16, type: 'sawtooth', vowel: [[500, 1.6], [1300, 1]] })
+    },
+    // Wading.
+    slosh() {
+      hiss({ hz: 620 + Math.random() * 260, length: 0.24, loud: 0.14, q: 0.8 })
+      tone({ from: 210 + Math.random() * 80, to: 110, length: 0.12, loud: 0.08 })
     },
     // A wet somebody, being squeezed.
     squelch() {

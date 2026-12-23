@@ -304,7 +304,7 @@ export function createClean(scene, camera) {
       const length = Math.hypot(walk.x, walk.z) || 1
       const sin = Math.sin(look.yaw)
       const cos = Math.cos(look.yaw)
-      const fast = walk.run ? RUN : WALK
+      const fast = (walk.run ? RUN : WALK) * (1 - (walk.drag ?? 0))
       const wx = ((walk.x * cos + walk.z * sin) / Math.max(1, length)) * fast
       const wz = ((-walk.x * sin + walk.z * cos) / Math.max(1, length)) * fast
       for (let i = 0; i < steps; i++) {

@@ -1,5 +1,6 @@
 // Walks around Ms. Germaphobe's house with real key presses. Import from the console on localhost, once he's at her place.
 import { binTissues, cleanBubble, cleanPartyRug, cleanTable, click, goOut, key, listen, lookAt, stand, step, tap, thing, timing, verb } from './helpers.browser.js'
+import { Matrix4 } from 'three'
 const T = window.testing
 const { plan } = T.home
 const where = () => plan.roomAt(T.clean.body.x, T.clean.body.z, T.clean.body.y)
@@ -420,5 +421,21 @@ export function sameView(spots = null, turns = 8) {
     if (off > (w * h) / 2000) out.different.push([where(), ...round([x, z, y]), i, pitch, `${((off / (w * h)) * 100).toFixed(2)}%`, `without ${all.filter((name) => !few.includes(name)).join('+')}`])
   }
   T.renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
+  return out
+}
+// Anything drawn once to get it ready has to be put away again: heaps that still show a piece where nobody ever put one.
+export function leftovers() {
+  step(3)
+  const matrix = new Matrix4()
+  const nowhere = new Matrix4()
+  const out = []
+  T.scene.traverse((thing) => {
+    for (let up = thing; up; up = up.parent) if (!up.visible) return
+    if (!thing.isInstancedMesh) return
+    for (let i = 0; i < thing.count; i++) {
+      thing.getMatrixAt(i, matrix)
+      if (matrix.equals(nowhere)) return out.push([thing.geometry.type, thing.material.color?.getHexString(), i, thing.count])
+    }
+  })
   return out
 }

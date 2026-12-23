@@ -95,6 +95,7 @@ export function createLivingRoom(root) {
   const updates = []
   const pokeables = []
   const nooks = [] // places where something is hidden: { id, words, who, center, radius, open(), from }
+  const dancers = [] // what each of them does on a beat, if there's music
   const talkers = [] // [who, set how open the mouth is]
   const add = (...things) => (root.add(...things), things[0])
 
@@ -219,6 +220,7 @@ export function createLivingRoom(root) {
       // There's a lump in it, and it fidgets.
       restless: (on) => (flaps[1].userData.lump = on),
     })
+    dancers.push(() => (squash.speed = -2.6))
     updates.push((dt, t, world) => {
       const tall = clamp(squash.update(dt), 0.7, 1.3)
       sofa.scale.set(1 + (1 - tall) * 0.3, tall, 1 + (1 - tall) * 0.3)
@@ -249,6 +251,7 @@ export function createLivingRoom(root) {
       open: () => (swing.speed = 9),
       restless(on) { swing.target = on ? 0.09 : 0 }, // hangs straight once there's nothing left to hide
     })
+    dancers.push((beat) => (swing.speed += beat % 2 ? 1.5 : -1.5))
     updates.push((dt) => (picture.rotation.z = clamp(swing.update(dt), -1, 1)))
   }
 
@@ -308,6 +311,10 @@ export function createLivingRoom(root) {
         world.particles.bubbles(nozzle, 22, 1.1)
         world.sound.sploort()
       },
+    })
+    dancers.push((beat) => {
+      squash.speed -= 2
+      if (beat % 2) press.speed = 7
     })
     updates.push((dt, t, world) => {
       const down = clamp(press.update(dt), 0, 1)
@@ -383,6 +390,10 @@ export function createLivingRoom(root) {
       },
       restless() {},
     })
+    dancers.push(() => {
+      squash.speed -= 2.4
+      rustle = 0.6
+    })
     updates.push((dt, t, world) => {
       rustle = Math.max(0, rustle - dt * 0.9)
       const tall = clamp(squash.update(dt), 0.6, 1.4)
@@ -428,6 +439,7 @@ export function createLivingRoom(root) {
     add(cell)
     let rattle = 0
     let talking = 0
+    let [up, jump] = [0, 0] // which shoe is dancing, and how far into it
     talkers.push([SHOES, (open) => (talking = open)])
     pokeables.push({
       who: SHOES, center: home.clone().setY(0.32), radius: 0.38,
@@ -438,13 +450,19 @@ export function createLivingRoom(root) {
         world.sound.thud(0.16)
       },
     })
+    dancers.push((beat) => {
+      rattle = 0.5
+      jump = 1
+      up = beat % 2 ? 1 : -1
+    })
     updates.push((dt, t, world) => {
+      jump = Math.max(0, jump - dt * 2.6)
       rattle = Math.max(0, rattle - dt * 1.4)
       cell.rotation.z = world.calm ? 0 : Math.sin(t * 47) * 0.02 * rattle
       for (const { shoe, eye, side } of inmates) {
         // They take turns talking, and they pace.
         const mine = Math.sin(t * 2.6) * side > 0 ? talking : 0
-        shoe.position.y = 0.06 + (world.calm ? 0 : mine * 0.05 + Math.max(0, Math.sin(t * 2.1 + side) - 0.7) * 0.05)
+        shoe.position.y = 0.06 + (side === up ? Math.sin(jump * Math.PI) * 0.09 : 0) + (world.calm ? 0 : mine * 0.05 + Math.max(0, Math.sin(t * 2.1 + side) - 0.7) * 0.05)
         shoe.rotation.x = -mine * 0.25
         eye.update(dt, world.lookAt)
       }
@@ -456,11 +474,13 @@ export function createLivingRoom(root) {
   return {
     pokeables,
     nooks,
+    dancers,
     talk: (speaker, open) => talkers.forEach(([who, set]) => set(who === speaker ? open : 0)),
     colliders: [
       { minX: -2.12, maxX: 0.12, minZ, maxZ: -1.78 }, // Sofia
       { minX, maxX: -2.36, minZ: -0.5, maxZ: 0.1 }, // Pump-ernickel
       { minX, maxX: -2.44, minZ: 1.12, maxZ: 1.84 }, // the shoe jail
+      { minX, maxX: -2.44, minZ: -1.22, maxZ: -0.5 }, // Vaultaire
       { minX: 2.42, maxX, minZ: 2.1, maxZ }, // Planthony
     ],
     update: (dt, t, world) => updates.forEach((update) => update(dt, t, world)),

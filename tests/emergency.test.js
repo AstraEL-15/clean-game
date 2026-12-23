@@ -208,6 +208,17 @@ test('a half-cleaned mess is still half clean after closing the game', () => {
   assert.ok(Math.abs(later.cleanliness('soot') - was) < 0.02)
 })
 
+test('trouble that nobody gave a hurry stays exactly as big as it is', () => {
+  const FLOOD = { id: 'laundry', house: 'corner', pays: 25, tasks: ['sock', 'mat'], emergency: { task: 'sock', starts: 0.6 } }
+  const session = at({ problems: [FLOOD] })
+  session.begin('laundry')
+  wait(session, 400)
+  const { size, turned, underway } = session.emergency('laundry')
+  assert.deepEqual({ size, turned, underway }, { size: 0.6, turned: false, underway: true })
+  session.soothe(1)
+  assert.equal(session.cleanliness('sock'), 1)
+})
+
 test('a damaged save is only a little fire', () => {
   for (const trouble of [null, 7, 'x', [], { kitchen: 3 }, { kitchen: { size: 'big', underway: 1 } }, { kitchen: { size: 99, underway: true } }, { other: { over: true } }]) {
     const session = at({ pockets: { ...pockets, trouble } })

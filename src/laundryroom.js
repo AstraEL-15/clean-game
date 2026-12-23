@@ -52,6 +52,7 @@ function gloveShape() {
 
 export function createLaundryRoom(root) {
   const home = createHousehold(root)
+  const couple = {} // what each of them is made of, for whoever wants to give them something to wear
   const updates = []
   const add = (...things) => (root.add(...things), things[0])
   const white = toon(0xffffff, { rim: 0.4 })
@@ -135,6 +136,7 @@ export function createLaundryRoom(root) {
       paint: 0xe9e2ff, trim: 0xa58cf0, at: LAUNDRY.washer, drum,
       extras: [...look, lips, ...curl, crown, mesh(new THREE.TorusGeometry(0.1, 0.012, 8, 30), gold, [0.13, 0.83, front + 0.05], [0, 0, 0], { cast: false })],
     })
+    couple.lord = made
     let churn = 0
     home.add({
       who: RINSEWORTH, body: made, look, say: [lips], bounce: 260, center: new THREE.Vector3(LAUNDRY.washer.x, 0.65, LAUNDRY.washer.z - 0.1), radius: 0.44,
@@ -188,6 +190,7 @@ export function createLaundryRoom(root) {
       drum: [cloth(0xffd21f, 0.08, 0.06, 0.6), cloth(0x37b6ff, -0.09, 0.02, -0.8), cloth(0x7ed957, 0.02, -0.1, 1.5)],
       extras: [...look, lips, ...lashes, bow, drawer],
     })
+    couple.wife = made
     const slide = new Spring(0, 90, 9)
     let whirl = 0
     let open = 0
@@ -434,7 +437,7 @@ export function createLaundryRoom(root) {
   home.pokeables.push(pile)
 
   return {
-    ...home, pile,
+    ...home, pile, couple,
     talk(speaker, open) {
       home.talk(speaker, open)
       pile.talking = speaker === CREASER ? open : 0

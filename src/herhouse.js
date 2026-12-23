@@ -8,12 +8,14 @@ export const LIVING_ROOM = {
   table: { x: -1, z: -1, top: 0.5 },
   rug: { x: -0.35, z: 0.85 },
   bubble: { x: 1.72, y: 0.76, z: -1.5, yaw: -0.34 },
+  vaultaire: { z: -0.9 }, // with his back to the west wall
   solids: [
     { minX: -2.1, maxX: 0.1, minZ: -2.7, maxZ: -1.8, top: 0.48 }, // Sofia
     { minX: -2.1, maxX: 0.1, minZ: -2.7, maxZ: -2.4, top: 1.02 }, // and her back
     { minX: -1.65, maxX: -0.35, minZ: -1.35, maxZ: -0.65, top: 0.5 }, // Tabletha
     { minX: -3, maxX: -2.32, minZ: -0.52, maxZ: 0.12, top: 1.1 }, // Pump-ernickel
     { minX: -3, maxX: -2.42, minZ: 1.1, maxZ: 1.86, top: 0.56 }, // the shoe jail
+    { minX: -3, maxX: -2.44, minZ: -1.22, maxZ: -0.52, top: 0.94 }, // Vaultaire
     { minX: 2.36, maxX: 3, minZ: 2, maxZ: 2.7, top: 0.42 }, // Planthony
   ],
 }

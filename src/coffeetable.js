@@ -156,6 +156,8 @@ export function createCoffeeTable({ x: homeX, z: homeZ, top: TOP }) {
       lean.speed += dx * 9
       eyes.forEach((eye, i) => eye.kick(dx * (24 + i * 8), -dy * 24))
     },
+    // On a beat.
+    bop: () => (squash.speed -= 1.8),
     poke() {
       squash.speed -= 2.8
       tickle = Math.min(1, tickle + 0.5)

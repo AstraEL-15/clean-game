@@ -2,6 +2,7 @@
 // It takes player actions and reports what a player would notice.
 import { createEmergency } from './emergency.js'
 import { packDirt, packLines, unpackDirt, unpackLines } from './packing.js'
+import { createPerfection } from './perfection.js'
 import { createTossing } from './tossing.js'
 import { createTrash } from './trash.js'
 
@@ -11,6 +12,7 @@ const SOAKED = 0.3 // how foamy sticky dirt must be before it lets go
 const WHEN_FULL = 0.2 // a full tool never stops cleaning, but it only works this well
 const WHEN_FULL_ON_DAY_ONE = 0.5 // kinder to a beginner, who has little strength to lose
 const LASTS = 45 // seconds of solid cleaning in a full tank of energy
+const GOLDEN = 1.5 // how much longer that is with the golden soap
 const LOW = 0.25 // energy left when Clean starts to slow down
 const HARDLY = 0.003 // square meters a second: polishing this little isn't tiring
 const BREATHER = 1 // seconds without rubbing before he starts to recover
@@ -147,12 +149,13 @@ function cellAt(grid, x, y) {
 // tools: what is lying around here to use. Clean always has his rag, and anything he was given to keep.
 // job: { id, pays, lends, tasks }, when somebody is paying for this. tasks: the surfaces and chores to finish.
 // cash: money hidden around here: [{ id, amount }].
-// problems: what else is wrong at the houses in town, once the first job there is done: [{ id, house, pays, tasks, emergency }].
+// problems: what else is wrong at the houses in town, once the first job there is done: [{ id, house, pays, again, tasks, emergency }]. again: what it pays when it happens another time.
+// houses: what's in it for him once everything in a house is solved: { house: { bonus, treasure } }.
 // emergency: { task, starts, grows } if it gets bigger by itself. Surfaces that come after it say so: after: the task. turned: what's different about them if it got as big as it gets.
 // practice: how many chores Clean has ever finished.
 // saved: what save() gave last time, if there was a last time.
 // pockets: what pockets() gave in the place he just came from. It wins over anything saved here.
-export function createSession({ surfaces, things, room, snacks = [], calls = [], tools = Object.keys(TOOLS), job, cash = [], problems = [], practice = 0, saved, pockets }) {
+export function createSession({ surfaces, things, room, snacks = [], calls = [], tools = Object.keys(TOOLS), job, cash = [], problems = [], houses = {}, practice = 0, saved, pockets }) {
   // A remembered number, or what it would be in a new game if the save makes no sense.
   const recall = (was, otherwise, most = Infinity) => (Number.isFinite(was) ? Math.min(most, Math.max(0, was)) : otherwise)
   const own = { ...plain(saved), ...plain(pockets) }
@@ -184,8 +187,10 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
   let day = Math.max(1, Math.floor(recall(own.day, 1, 1e6)))
   // One problem a day. today: the one Clean picked, and whether it's solved already. Then the rest wait until he has slept.
   const solved = new Set(problems.map(({ id }) => id).filter((id) => Array.isArray(own.solved) && own.solved.includes(id)))
-  const isOpen = ({ id, house }) => jobs[house] === 'done' && !solved.has(id)
-  const today = { problem: problems.find(({ id }) => id === plain(own.today).problem && !solved.has(id))?.id ?? null, over: plain(own.today).over === true }
+  const perfection = createPerfection({ houses, problems, jobs, solved }, own)
+  const isOver = (id) => solved.has(id) && !perfection.isBack(id)
+  const isOpen = ({ id, house }) => jobs[house] === 'done' && !isOver(id)
+  const today = { problem: problems.find(({ id }) => id === plain(own.today).problem && !isOver(id))?.id ?? null, over: plain(own.today).over === true }
   const emergencies = new Map(problems.filter(({ emergency }) => emergency).map(({ id, emergency }) => [id, createEmergency(emergency, plain(own.trouble)[id])]))
   const underway = () => [...emergencies].find(([, each]) => each.look(day).underway)?.[0] ?? null
   // The mess of a problem isn't there before the first job is done, and what an emergency leaves behind isn't there before it's over.
@@ -193,8 +198,9 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
   function lay(surface) {
     const trouble = surface.after && emergencies.get(surface.problem)?.look(day)
     if ((surface.problem && jobs[job?.id] !== 'done') || (trouble && !trouble.over)) return
-    const grid = createGrid({ ...surface, ...(trouble?.grew && surface.turned) }, solved.has(surface.problem))
-    if (!grid.finished) restore(grid, plain(saved?.surfaces)[surface.id])
+    const grid = createGrid({ ...surface, ...(trouble?.grew && surface.turned) }, isOver(surface.problem))
+    const old = perfection.isBack(surface.problem) && !perfection.sameAs(saved, problems.find(({ id }) => id === surface.problem).house) // from the last time this happened
+    if (!grid.finished && !old) restore(grid, plain(saved?.surfaces)[surface.id])
     grids.set(surface.id, grid)
   }
   surfaces.forEach(lay)
@@ -211,15 +217,18 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
       quiet = TRIES_AGAIN_AFTER
       return
     }
-    const next = calls.find(({ id, after }) => practice >= after && !jobs[id])
+    // Somebody new comes first. After that, somebody with new trouble, unless he has done enough for today.
+    const next = calls.find(({ id, after }) => practice >= after && !jobs[id])?.id ?? (today.over ? null : perfection.caller(calls.map(({ id }) => id)))
     if (!next || (quiet -= dt) > 0) return
-    ringing = { id: next.id, left: RINGS_FOR }
-    events.push({ type: 'ringing', call: next.id })
+    ringing = { id: next, left: RINGS_FOR }
+    events.push({ type: 'ringing', call: next })
   }
 
   const calmed = (task) => [...emergencies.values()].find((each) => each.task === task)?.look(day)
   const howDone = (id) => (calmed(id) ? Number(calmed(id).over) : id === 'laundry' ? tossing.tidied('basket') : id === 'bed' ? tossing.made() : id === 'curb' ? Number(tookOut) : grids.has(id) ? howClean(grids.get(id)) : 0)
 
+  // The same trouble as last time pays a little extra, and not all of it again.
+  const terms = ({ id, pays, again = pays, tasks }) => ({ pays: perfection.isBack(id) ? again : pays, tasks })
   function choose(id) {
     const problem = problems.find((each) => each.id === id)
     if (!problem || !isOpen(problem) || today.over || (underway() && underway() !== id)) return false
@@ -229,13 +238,17 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
   // Pays for whatever is finished: the first job here, or today's problem.
   function settleUp() {
     const problem = job && jobs[job.id] === 'done' ? problems.find(({ id, house }) => id === today.problem && house === job.id) : null
-    const { pays, tasks } = problem ?? { ...job }
+    const { pays, tasks } = problem ? terms(problem) : { ...job }
     if (!job || (!problem && jobs[job.id] === 'done') || tasks.some((id) => howDone(id) < 1)) return
-    if (problem) solved.add(problem.id)
-    else jobs[job.id] = 'done'
+    const before = perfection.perfect(job.id)
+    if (problem) {
+      solved.add(problem.id)
+      perfection.settle(problem.id)
+    } else jobs[job.id] = 'done'
     Object.assign(today, { problem: null, over: true })
     money += pays
     events.push(problem ? { type: 'solved', problem: problem.id, amount: pays } : { type: 'paid', job: job.id, amount: pays })
+    if (!before && perfection.perfect(job.id)) events.push({ type: 'perfect', house: job.id })
   }
 
   const tossing = createTossing({ ...room, things, announce, saved: saved?.loose })
@@ -278,7 +291,7 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
     }
   }
 
-  const inPockets = () => ({ practice, energy, carried: { ...carried }, money, kept: [...kept], found: [...found], jobs: { ...jobs }, story: knowsStory, day, solved: [...solved], today: { ...today }, trouble: Object.fromEntries([...emergencies].map(([id, each]) => [id, each.save()])) })
+  const inPockets = () => ({ practice, energy, carried: { ...carried }, money, kept: [...kept], found: [...found], jobs: { ...jobs }, story: knowsStory, day, solved: [...solved], today: { ...today }, trouble: Object.fromEntries([...emergencies].map(([id, each]) => [id, each.save()])), ...perfection.save() })
   const remembered = (some) => Object.fromEntries(some.map(([id, grid]) => [id, remember(grid)]))
 
   return {
@@ -288,7 +301,7 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
       const grid = grids.get(surface)
       if (!grid) return { problem: 'nothing there' }
       if (trash.carried()) return { problem: 'hands full' }
-      if (grid.problem && !solved.has(grid.problem) && today.over) return { problem: 'tomorrow' }
+      if (grid.problem && !isOver(grid.problem) && today.over) return { problem: 'tomorrow' }
       if (grid.problem && underway() && underway() !== grid.problem) return { problem: 'emergency' }
       if (!has(tool)) return { problem: 'no tool' }
       if (tool === 'rag' && bare) return { problem: 'no rag' }
@@ -315,7 +328,7 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
       carried[tool] += cleaned
       rested = 0
       if (cleaned > HARDLY * dt) {
-        energy = Math.max(0, energy - dt / LASTS)
+        energy = Math.max(0, energy - dt / (LASTS * (perfection.owns('golden soap') ? GOLDEN : 1)))
         if (energy < LOW && !tired) {
           tired = true
           events.push({ type: 'tired' })
@@ -407,14 +420,36 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
 
     // Who is calling right now, or null.
     phone: () => ringing?.id ?? null,
-    // Picks up, which takes the job. Says who it was, or null if nobody was calling.
+    // Picks up, which takes the job, or opens up a problem she had before. Says who it was, or null if nobody was calling.
     answer() {
       if (!ringing) return null
       const { id } = ringing
       ringing = null
-      jobs[id] = 'accepted'
+      if (jobs[id] !== 'done') jobs[id] = 'accepted'
+      else {
+        const problem = perfection.reopen(id)
+        const { emergency } = problems.find((each) => each.id === problem)
+        if (emergency) emergencies.set(problem, createEmergency(emergency))
+        for (const surface of surfaces) if (surface.problem === problem) lay(surface)
+      }
       return id
     },
+
+    // Whether everything in a house is solved.
+    perfect: perfection.perfect,
+    // The party, with the bonus. Says how much that was: nothing before the house is perfect, and nothing the second time.
+    celebrate(house) {
+      const bonus = perfection.celebrate(house)
+      money += bonus
+      return bonus
+    },
+    celebrated: perfection.celebrated,
+    // The best thing hidden in a house: 'locked', 'open' or 'taken'. claim: Clean takes it. Says what it was, or null.
+    treasure: perfection.treasure,
+    claim: (house) => perfection.claim(house),
+    treasures: perfection.treasures,
+    // What somebody with a perfect house called about: { problem, round }, or null. round: how many times she has called.
+    trouble: perfection.trouble,
     // Every job so far by name: 'accepted' or 'done'.
     jobs: () => ({ ...jobs }),
     money: () => money,
@@ -458,9 +493,9 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
       return true
     },
 
-    // Everything else wrong at somebody's house, once the first job there is done: [{ id, pays, tasks, solved, chosen }].
+    // Everything else wrong at somebody's house, once the first job there is done: [{ id, pays, tasks, solved, chosen, again }]. again: it was solved before.
     problems: (house) => problems.filter((problem) => problem.house === house && jobs[house] === 'done')
-      .map(({ id, pays, tasks }) => ({ id, pays, tasks, solved: solved.has(id), chosen: today.problem === id })),
+      .map((problem) => ({ id: problem.id, ...terms(problem), solved: isOver(problem.id), chosen: today.problem === problem.id, again: perfection.isBack(problem.id) })),
     // Picks today's problem. He can change his mind until it's solved.
     choose,
     chosen: () => today.problem,
@@ -500,7 +535,7 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
       surfaces: remembered([...grids]),
     }),
     // The part of that which stays when the first room is messed up again for fun.
-    keep: () => ({ surfaces: remembered([...grids].filter(([, { problem }]) => problem)) }),
+    keep: () => ({ surfaces: remembered([...grids].filter(([, { problem }]) => problem)), again: perfection.save().again }),
 
     takeEvents() {
       const taken = events

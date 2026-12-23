@@ -1,5 +1,6 @@
 // The customers: who they are, what they say, what they want done and what it pays. Plain data, no rules.
 // A new customer means a new entry here and a place to clean.
+import { AFTER } from './bigday.js'
 import { HER_HOUSE, NOSY } from './herhouse.js'
 import { HER_DAY } from './herlines.js'
 import { HER_PROBLEMS } from './herproblems.js'
@@ -49,6 +50,7 @@ export const GERMAPHOBE = {
   ...NOSY,
   ...HER_DAY,
   ...HER_SWIM,
+  ...AFTER,
   taskDone: {
     table: ['Tabletha! You are GLOWING! I could eat off you! I WON\'T! But I COULD!'],
     rug: ['The party is OVER. Nobody invited me anyway.'],
@@ -64,6 +66,9 @@ export const GERMAPHOBE = {
     fire: ['It is OUT? Is my kitchen still a ROOM? Does it still have WALLS?'],
     soot: ['The wall is YELLOW again! I thought I only DREAMED it was yellow!'],
     foam: ['I can see the TILES! I know them all by NAME!'],
+    sock: ['It is going DOWN! The whole LAKE! Wave goodbye to the DUCKS!'],
+    whirl: ['That is not LINT. That is what is left of my TOWELS. Goodbye, towels.'],
+    tide: ['No more HIGH TIDE in my laundry room! It is a DRY county!'],
     skids: ['I can see the floor! Hello, floor! We are not leaving you alone with her again!'],
   },
   // A new day, and she has been listening to the walls all night.
@@ -368,6 +373,8 @@ export const JOBS = {
     ],
     words: 'Germs in the living room', // what the first job is called, once it's one of many
     problems: HER_PROBLEMS,
+    house: { bonus: 50, treasure: 'golden soap' }, // for the day all of it is solved
+    after: { party: 'Go to the living room. NOW', prize: 'See what Vaultaire is hiding', back: 'AGAIN', all: 'PERFECT' }, // what the list says from then on
     cash: [
       { id: 'under Sofia', amount: 2 }, { id: 'behind Grandpa', amount: 5 }, { id: 'in Planthony', amount: 3 },
       { id: 'in the clock', amount: 3 }, { id: 'in the cookie jar', amount: 4 }, { id: 'in the lint', amount: 5 },
@@ -404,4 +411,6 @@ export const JOBS = {
 }
 
 // Every other problem in town, for the rules.
-export const PROBLEMS = Object.values(JOBS).flatMap(({ id: house, problems }) => problems.map(({ id, pays, tasks, emergency }) => ({ id, house, pays, tasks: tasks.map((task) => task.id), emergency })))
+export const PROBLEMS = Object.values(JOBS).flatMap(({ id: house, problems }) => problems.map(({ id, pays, again, tasks, emergency }) => ({ id, house, pays, again, tasks: tasks.map((task) => task.id), emergency })))
+// What everything in a house being solved is good for.
+export const HOUSES = Object.fromEntries(Object.values(JOBS).map(({ id, house }) => [id, house]))

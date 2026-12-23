@@ -128,10 +128,18 @@ export function createScreen({ settings, onStart, onStartOver, onSetting, onLett
       }
       if (soap.dataset.mood !== mood) soap.dataset.mood = mood
     },
+    // Whether that soap is made of gold.
+    golden: (on) => soap.classList.toggle('golden', on),
     // What the name badge says about Clean.
     rank: (name) => (find('rank').textContent = name),
     promote(name) {
-      promotion.lastElementChild.textContent = find('rank').textContent = name
+      find('rank').textContent = name
+      this.award(name, "Promoted! Hello, I'm")
+    },
+    // The same badge for anything else worth dropping one for.
+    award(name, small) {
+      promotion.firstElementChild.textContent = small
+      promotion.lastElementChild.textContent = name
       promotion.classList.add('on')
       promotionTime = 3.6
     },
@@ -194,7 +202,7 @@ export function createScreen({ settings, onStart, onStartOver, onSetting, onLett
       }
       phone.classList.toggle('talking', Boolean(call?.talking))
     },
-    // The job's list. { title, day, tasks: [{ words, done, kind }], pays, paid, note }, or null.
+    // The job's list. { title, day, tasks: [{ words, done, kind }], pays, paid, note }, or null. sum: what it says there instead of what it pays.
     // kind: a 'problem' in the house, the one he 'picked', or a 'task' that belongs to it.
     list(job) {
       const now = JSON.stringify(job)
@@ -216,7 +224,7 @@ export function createScreen({ settings, onStart, onStartOver, onSetting, onLett
         item.setAttribute('aria-label', `${task.words}: ${task.done ? 'done' : 'to do'}`)
         return item
       }))
-      find('pays').textContent = job.paid ? `PAID $${job.pays}` : `Pays $${job.pays}`
+      find('pays').textContent = job.sum ?? (job.paid ? `PAID $${job.pays}` : `Pays $${job.pays}`)
       find('pays').classList.toggle('paid', Boolean(job.paid))
       find('note').innerHTML = job.note ?? ''
     },

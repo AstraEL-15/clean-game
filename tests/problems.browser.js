@@ -12,6 +12,8 @@ const FROM = {
   foam: [[0.4, 7.1, 0, 0, 0.55], [1.7, 7.1, 0, 0.4, 1]],
   slime: [[-11.2, 5.05, 0, 0, 1]],
   weed: [[-7.6, 8.4, 0, 0, 1], [-7.6, 5, 0, 0, 1]],
+  whirl: [[-2.9, 5.75, 0, 0, 1], [-1.75, 6.9, 0, 0.4, 1], [-3.7, 6.9, 0, 0, 0.5]],
+  tide: [[-2.5, 6.1, 0, 0, 0.6], [-2.5, 6.6, 0, 0.4, 1]],
   skids: [[-0.2, -3.2, 0, 0, 0.4], [1, -3.2, 0, 0.3, 0.75], [2.4, -3.2, 0, 0.6, 1]],
 }
 const zigzag = (a, b, height, gap) => {
@@ -244,6 +246,100 @@ export async function wringOut({ late = false, wait = 0, at = {} } = {}) {
   out.said = log.slice(said).filter((line) => line.includes(' says: ')).map((line) => line.replace(/^[\d.]+ /, ''))
   return out
 }
+// And for the lake in the laundry room: wade in, grab the end of the sock, walk off with it and bring it to Tumbelina.
+export async function unplug({ at = {}, letGo = false } = {}) {
+  const id = 'her laundry'
+  const from = step(1)
+  const said = log.length
+  const out = {}
+  const pause = async (name) => at[name] && (await at[name]())
+  const { flood } = T.home.parts
+  const walkTo = (x, z, pitch = -0.1, speed = 2.4) => {
+    const { body } = T.clean
+    const [dx, dz] = [x - body.x, z - body.z]
+    const far = Math.hypot(dx, dz)
+    const yaw = Math.atan2(-dx, -dz)
+    const [x0, z0] = [body.x, body.z]
+    for (let gone = 0; gone < far && flood.stage === stage;) {
+      gone = Math.min(far, gone + speed / 60)
+      body.set(x0 + (dx / far) * gone, body.y, z0 + (dz / far) * gone) // stand() takes its time
+      Object.assign(T.clean.look, { yaw, pitch })
+      step(1)
+    }
+  }
+  let stage = flood.stage
+  if (s().chosen() !== id) s().choose(id)
+  out.start = stage
+  stand(-2.05, 4.1, Math.PI, -0.15)
+  step(60)
+  await pause('door')
+  walkTo(-2.05, 5.75)
+  step(30)
+  await pause('lake')
+  lookAt(...flood.toe.head.position.toArray())
+  step(5)
+  out.offer = verb()
+  await pause('toe')
+  tap('KeyE')
+  step(30)
+  stage = flood.stage
+  out.grabbed = stage
+  await pause('grabbed')
+  walkTo(-2.05, 4.2)
+  if (letGo) {
+    tap('Digit1')
+    step(40)
+    out.letGo = [flood.stage, T.clean.held?.() ?? '']
+    stage = flood.stage
+    walkTo(-2.05, 5.75)
+    lookAt(...flood.toe.head.position.toArray())
+    step(5)
+    tap('KeyE')
+    step(20)
+    stage = flood.stage
+    walkTo(-2.05, 4.2)
+  }
+  await pause('hall')
+  walkTo(0.4, 4)
+  T.clean.look.yaw = 1.57
+  step(3)
+  await pause('stretched')
+  walkTo(2.6, 4)
+  out.far = +flood.stretched.toFixed(2)
+  await pause('far')
+  walkTo(5, 4)
+  await pause('lawn')
+  walkTo(11, 4)
+  out.popped = [flood.stage, T.clean.body.x.toFixed(2), +(step(0) - from).toFixed(1)]
+  await pause('pop')
+  step(50)
+  stage = flood.stage
+  await pause('carried')
+  stand(-2.05, 4.1, Math.PI, -0.2)
+  walkTo(-2.05, 5.7, -0.35)
+  step(70)
+  await pause('drains')
+  step(80)
+  await pause('whirl')
+  step(200)
+  out.level = flood.level
+  walkTo(-2.9, 6.9)
+  lookAt(-3.08, 0.8, 7.9)
+  step(5)
+  out.give = verb()
+  await pause('give')
+  tap('KeyE')
+  step(25)
+  await pause('flying')
+  step(70)
+  await pause('reunion')
+  out.talk = listen()
+  await pause('after')
+  out.hint = document.getElementById('hint').innerText
+  out.seconds = Math.round(step(1) - from)
+  out.said = log.slice(said).filter((line) => line.includes(' says: ')).map((line) => line.replace(/^[\d.]+ /, ''))
+  return out
+}
 // Everybody talks until they're done.
 export function listen(most = 60) {
   const said = log.length
@@ -257,7 +353,7 @@ export async function solve(problem, options) {
   const before = s().money()
   const { tasks } = s().problems('germaphobe').find(({ id }) => id === problem)
   const out = {}
-  if (s().emergency(problem) && !s().emergency(problem).over) out.drama = await (problem === 'her pool' ? wringOut : putOut)(options)
+  if (s().emergency(problem) && !s().emergency(problem).over) out.drama = await ({ 'her pool': wringOut, 'her laundry': unplug }[problem] ?? putOut)(options)
   for (const id of tasks) if (T.places[id]) out[id] = await cleanPatch(id)
   out.said = listen()
   out.earned = s().money() - before

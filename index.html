@@ -69,6 +69,7 @@ kbd { font: inherit; font-weight: 900; background: var(--foam); color: var(--ink
 #energy[data-mood=fine] .is-fine, #energy[data-mood=tired] .is-tired, #energy[data-mood=resting] .is-resting, #energy[data-mood=eating] .is-eating { display: inline; }
 #energy .soap::after { content: ""; position: absolute; right: -7px; top: 6px; width: 17px; height: 17px; border-radius: 50%; border: 3px solid #fff; background: rgba(255, 255, 255, .35); box-shadow: -7px 21px 0 -3px rgba(255, 255, 255, .85); opacity: 0; }
 #energy[data-mood=resting] .soap::after, #energy[data-mood=eating] .soap::after { opacity: 1; animation: foam .7s infinite alternate ease-in-out; }
+#energy.golden .soap { background: #ffc72e; box-shadow: inset 0 -8px 0 #e09a12, inset 0 6px 0 rgba(255, 255, 255, .7), 0 0 18px rgba(255, 205, 60, .65); }
 #energy span { position: absolute; right: 20px; top: 50%; translate: 0 -54%; color: #fff; font: 400 23px/1 var(--loud); opacity: 0; transition: opacity .3s; }
 #energy[data-mood=tired] span { opacity: 1; }
 /* A sticky name badge: Clean's rank. The big one drops in when he gets promoted. */

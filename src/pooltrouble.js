@@ -131,7 +131,7 @@ export function makeWeed(seed, size, grew) {
 
 const { pool } = OUTSIDE
 export const POOL_TROUBLE = {
-  id: 'her pool', room: 'outside', pays: 25,
+  id: 'her pool', room: 'outside', pays: 25, again: 15,
   words: 'She went to LOOK at the pool',
   // The garden is big, so this is where to go.
   spot: [pool.x + pool.wide / 2 + 0.4, 1.5, pool.z],
@@ -157,6 +157,11 @@ export const POOL_TROUBLE = {
     },
   ],
   pick: 'I am going OUT there. To LOOK at the pool. Only LOOK. What could possibly get WET?!',
+  picks: [
+    'I am going to look at the pool again. It is only POLITE. I will hold on to the FENCE.',
+    'Poolina says the water is LOVELY. I am going to stand NEAR it. With one TOE of courage.',
+    'I left my cap in the pool. I am going to ask for it back. From the EDGE.',
+  ],
   solved: ['The pool is clean. The lawn is VACUUMED. I have gone OUTSIDE and I would do it AGAIN. In a bubble.', 'pay', 'Twenty-five dollars. It was in my cap. It is a bit damp.'],
   // If she got as big as she gets. It pays the same.
   solvedLate: ['I drank a POOL today. And I would like it back IN there, please. Every DROP.', 'pay', 'Twenty-five dollars. I found it while you were WRINGING me.'],

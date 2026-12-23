@@ -89,6 +89,20 @@ export const createMoods = ({ tone, hiss }) => ({
     if ([3, 6, 11].includes(i % 16)) for (const c of [9, 12, 16]) tone({ from: note(c + (i % 32 > 15 ? -2 : 0)), after, length: 0.11, loud: 0.05, type: 'square', vowel: BRASS })
   } },
 
+  // Cotton can dance. So can a sofa.
+  party: { beat: 0.125, play(i, after) {
+    const chord = CHORDS[Math.floor(i / 16) % 4]
+    if (i % 4 === 0) tone({ from: 150, to: 44, after, length: 0.15, loud: 0.3 })
+    if (i % 4 === 2) hiss({ hz: 7600, length: 0.07, loud: 0.05, after, type: 'highpass' })
+    if (i % 8 === 4) hiss({ hz: 1800, length: 0.11, loud: 0.11, after, q: 0.7 })
+    tone({ from: note(chord[0] + (i % 2 ? 12 : 0), 65.4), after, length: 0.1, loud: 0.2, type: 'sawtooth', vowel: FUZZ })
+    if (i % 16 === 3 || i % 16 === 6 || i % 16 === 11) for (const c of chord) tone({ from: note(c, 523.3), after, length: 0.09, loud: 0.035, type: 'sawtooth', vowel: BRASS })
+    const n = i % 2 ? _ : TUNE[(i / 2) % 32]
+    if (n === _) return
+    tone({ from: note(n, 518), to: note(n, 523.3), after, length: 0.21, loud: 0.1, attack: 0.012, type: 'sawtooth', vowel: BRASS })
+    if (i > 63) tone({ from: note(FRIEND[n], 1040), to: note(FRIEND[n], 1046.5), after, length: 0.2, loud: 0.045, attack: 0.015 })
+  } },
+
   // The same tune, with half of it missing.
   sad: { beat: 0.36, play(i, after) {
     const n = TUNE[i % 32]

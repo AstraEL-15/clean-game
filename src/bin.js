@@ -94,6 +94,11 @@ export function createBin({ who, at, turn, paint, trim, extras = [] }) {
       eyes.forEach((eye) => eye.kick(4 - Math.random() * 8, 7))
       world.particles.dust(root.localToWorld(burst.set(0, RIM + 0.06, 0)), new THREE.Vector3(0, 1.2, 0), 7)
     },
+    // On a beat.
+    bop() {
+      squash.speed -= 2.4
+      flap.speed += 4
+    },
     // Opens wide for a while, then chews.
     take(world, seconds) {
       open = seconds

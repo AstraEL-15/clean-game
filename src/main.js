@@ -4,7 +4,7 @@ import { createSession } from './session.js'
 import { DREAMS, MORNINGS, POSTER, RANKS } from './content.js'
 import { createPointer } from './bin.js'
 import { memory } from './memory.js'
-import { JOBS, PROBLEMS } from './jobs.js'
+import { HOUSES, JOBS, PROBLEMS } from './jobs.js'
 import { GOSSIP } from './gossip.js'
 import { createBackRoom } from './backroom.js'
 import { createGermaphobePlace } from './germaphobe.js'
@@ -92,9 +92,11 @@ const world = {
 // Everyone works through their own lines in order, and nobody forgets which ones they told you.
 const told = new Map()
 function nextLine(who, kind) {
-  const key = `${who.name} ${kind}`
+  // Some days there's something better to talk about than usual.
+  const special = home?.mood?.(who, kind)
+  const key = `${who.name} ${special ? 'today' : kind}`
   told.set(key, (told.get(key) ?? -1) + 1)
-  return pick(who[kind] ?? who.poked, told.get(key))
+  return pick(special ?? who[kind] ?? who.poked, told.get(key))
 }
 // What everybody is talking about today, if something got out of hand. Each of them brings it up once.
 const heard = new Set()
@@ -185,6 +187,7 @@ function roomAhead() {
 }
 const haul = createHaul(game, crew, roomAhead)
 // Whatever he has in both his arms: a bin, or something this place gave him. { holding, hug(), press(), release(), leave() }
+// job(ray): what E does with it. drag: how much it slows him down, 0 to 1.
 const armful = () => (haul.holding ? haul : home.armful?.holding ? home.armful : null)
 // Places are built the first time Clean goes there.
 const built = {}
@@ -239,7 +242,7 @@ function warmUp() {
 let mess = 0
 function begin(setup) {
   const { show, ...room } = home.open((mess = setup.mess))
-  session = createSession({ ...room, problems: PROBLEMS, saved: setup.saved, pockets: setup.pockets })
+  session = createSession({ ...room, problems: PROBLEMS, houses: HOUSES, saved: setup.saved, pockets: setup.pockets })
   show()
   energyShown = session.energy()
   promotion = null
@@ -248,6 +251,7 @@ function begin(setup) {
   wiped = null
   toldToWipe = false
   screen.rank(RANKS[session.rank()])
+  screen.golden(session.treasures().includes('golden soap'))
   if (!session.tools().includes(tool)) choose('rag')
   game.showTools()
 }
@@ -380,15 +384,20 @@ let onCall = null // the job somebody is on the phone about
 let ringIn = 0
 function answer() {
   if (onCall) return screen.hurry()
-  const job = JOBS[session.answer()]
+  const id = session.answer()
+  const job = JOBS[id]
   if (!job) return
   onCall = job
   sound.pickup()
-  screen.converse(job.call.map((text) => ({ speaker: job.who, text })), {
+  // Everything was perfect there, and now it isn't.
+  const back = session.trouble(id)
+  const { callsAgain, callEnds } = job.who
+  const call = back ? [pick(callsAgain, back.round - 1), pick(job.problems.find((problem) => problem.id === back.problem).picks, back.round - 1), pick(callEnds, back.round - 1)] : job.call
+  screen.converse(call.map((text) => ({ speaker: job.who, text })), {
     onEnd() {
       onCall = null
       sound.hangup()
-      screen.hint(`Your first job! Go to the purple door and press <kbd>E</kbd>`, 12)
+      screen.hint(`${back ? 'She needs you again' : 'Your first job'}! Go to the purple door and press <kbd>E</kbd>`, 12)
     },
   })
   save()
@@ -407,14 +416,21 @@ function jobList() {
     const problems = session.problems(id)
     const left = problems.filter(({ solved }) => !solved)
     const over = session.doneForToday()
+    const { party, prize, back, all } = job.after
+    if (session.perfect(id) && !left.length) {
+      const todo = !session.celebrated(id) ? party : session.treasure(id) === 'open' ? prize : null
+      if (!todo && !here) return null
+      const solved = [job, ...problems.map(({ id: each }) => job.problems.find((problem) => problem.id === each))].map(({ words }) => ({ words, done: true, kind: 'problem' }))
+      return { title: job.list, day: session.day(), tasks: [...solved, ...(todo ? [{ words: todo, done: false, kind: 'picked' }] : [])], sum: todo ? 'Pays a surprise' : all, paid: !todo }
+    }
     if (left.length) {
       return {
         title: job.list, day: session.day(),
         tasks: [
           { words: job.words, done: true, kind: 'problem' },
-          ...problems.flatMap(({ id: each, solved, chosen }) => {
+          ...problems.flatMap(({ id: each, solved, chosen, again }) => {
             const { words, tasks } = job.problems.find((problem) => problem.id === each)
-            return [{ words, done: solved, kind: chosen ? 'picked' : 'problem' }, ...(chosen ? tasks.map((task) => ({ words: task.words, done: did(task.id), kind: 'task' })) : [])]
+            return [{ words: again ? `${words}. ${back}` : words, done: solved, kind: chosen ? 'picked' : 'problem' }, ...(chosen ? tasks.map((task) => ({ words: task.words, done: did(task.id), kind: 'task' })) : [])]
           }),
         ],
         pays: left[0].pays,
@@ -694,7 +710,7 @@ function thingBefore(ray, things) {
 // What the free hand would do here: { words, run }. grabs: the loose thing it would pick up.
 function handJob(ray) {
   if (haul.holding) return curbJob(ray)
-  if (armful()) return doorJob(ray)
+  if (armful()) return armful().job?.(ray) ?? doorJob(ray)
   const id = session.held()
   const things = session.things()
   if (id) {
@@ -1024,6 +1040,7 @@ function tick(dt) {
     x: free() ? down('KeyD', 'ArrowRight') - down('KeyA', 'ArrowLeft') : 0,
     z: free() ? down('KeyS', 'ArrowDown') - down('KeyW', 'ArrowUp') : 0,
     run: !scrub.on && down('ShiftLeft', 'ShiftRight') > 0,
+    drag: armful()?.drag, // some things don't want to come along
   }
   if (trip) (trip.night ? sleep : travel)(dt)
   if (free() && !locked) {
@@ -1149,6 +1166,10 @@ function tick(dt) {
       continue
     }
     if (event.type === 'new day') continue // his eyes are still closed
+    if (event.type === 'perfect') {
+      unsaved = 9 // she'll want to say something about it herself
+      continue
+    }
     if (event.type === 'turned') {
       home.turned(event.problem)
       continue

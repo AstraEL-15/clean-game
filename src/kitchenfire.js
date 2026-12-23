@@ -194,7 +194,7 @@ const DANCER = {
 }
 
 export const KITCHEN_FIRE = {
-  id: 'her kitchen', room: 'kitchen', pays: 25,
+  id: 'her kitchen', room: 'kitchen', pays: 25, again: 15,
   words: 'Corn-elius is cooking. With HEAT',
   tasks: [
     { id: 'fire', words: 'Put out the fire', next: 'The kitchen is on FIRE! Something red puts out fires. His hook is by the stove. It is empty, but there is a note', legend: '<b style="color:#ff6a3d">Hoseph</b>: he is red, and he is hanging in the laundry room.' },
@@ -214,6 +214,11 @@ export const KITCHEN_FIRE = {
     },
   ],
   pick: 'Corn-elius is COOKING. In my KITCHEN. With HEAT. Go LOOK. I will wait in the MIST.',
+  picks: [
+    'Corn-elius bought a COOKBOOK. It is called FLAMES. It is not about COOKING.',
+    'He is making SOUP. How do you set fire to SOUP?! He is about to SHOW me!',
+    'He says today he will use the BIG burner. He has put on a CAPE.',
+  ],
   solved: ['No smoke. No foam. One corn. That is ONE more than I asked for.', 'pay', 'Twenty-five dollars. It is a little damp. SO AM I.'],
   // If it got as big as it gets. It pays the same.
   solvedLate: ['The fire is out. My lunch is FLUFFY. I do not know how to feel.', 'pay', 'Twenty-five dollars. There is butter on it. Do NOT tell me how.'],

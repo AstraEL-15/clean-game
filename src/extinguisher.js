@@ -39,6 +39,7 @@ export function createFoam({ color = 0xf4fcff, blobs: most = BLOBS, speed = FLIE
     // Whatever is left melts sooner.
     fade: () => blobs.forEach((blob) => (blob.stays = Math.min(blob.stays, blob.age - blob.long + 0.5 + Math.random() * 2.5))),
     update(dt) {
+      heap.count = blobs.length // getting ready shows one that isn't there
       if (!blobs.length) return
       blobs.forEach((blob, i) => {
         blob.age += dt

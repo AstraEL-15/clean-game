@@ -321,7 +321,7 @@ export function createPoolTrouble(game, { scene, her, life, day, basin, flowers,
     },
     // That was all of it.
     turned() {
-      sound.glug()
+      sound.gurgle()
       sound.squelch()
       say(GERMAPHOBE, 'drank')
       screen.hint('She drank the whole POOL! She is fine. She is just very, very ABSORBENT', 9)
@@ -363,7 +363,7 @@ export function createPoolTrouble(game, { scene, her, life, day, basin, flowers,
         basin.level = basin.level < wants ? Math.min(wants, basin.level + rate * dt) : Math.max(wants, basin.level - rate * dt)
         if (outdoors && stage !== 'soaks' && (drip -= dt) <= 0) {
           drip = 0.34
-          wants ? sound.trickle(0.4) : sound.glug()
+          wants ? sound.trickle(0.4) : sound.gurgle()
           basin.wave = Math.max(basin.wave, 0.5)
         }
       }
@@ -424,7 +424,7 @@ export function createPoolTrouble(game, { scene, her, life, day, basin, flowers,
           }
           if (size < 1 && (noise -= dt) <= 0) {
             noise = 1.5 + Math.random()
-            sound.glug()
+            sound.gurgle()
             her.bump(1.2)
             particles.bubbles(spot.set(root.position.x + (Math.random() - 0.5) * her.wide * 2, surface(), root.position.z + (Math.random() - 0.5) * her.wide * 2), 4, 0.5)
           }
