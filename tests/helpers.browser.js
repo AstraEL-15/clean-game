@@ -208,7 +208,8 @@ export function compare(ways, rounds = 24, batch = 6) {
 // Cleans the whole room, one surface at a time, and says how it went.
 export async function cleanRoom(seed) {
   const from = step()
-  const done = [await cleanDesk(seed), await cleanRug(), await cleanCeiling(seed)]
+  const { laundry, bed } = tidy()
+  const done = [laundry, bed, await cleanDesk(seed), await cleanRug(), await cleanCeiling(seed)]
   step(20)
   return { seed, done, seconds: Math.round(step() - from), hint: document.getElementById('hint').textContent }
 }
@@ -240,3 +241,50 @@ export async function click(name) {
   return offered
 }
 export const fullness = () => Object.fromEntries(['rag', 'vacuum', 'duster'].map((tool) => [tool, +T.session().fullness(tool).toFixed(2)]))
+
+// Points the head at any spot in the room.
+export function lookAt(x, y, z) {
+  const eye = T.camera.position
+  T.clean.look.yaw = Math.atan2(eye.x - x, eye.z - z)
+  T.clean.look.pitch = Math.atan2(y - eye.y, Math.hypot(x - eye.x, z - eye.z))
+  mouse('mousemove', innerWidth / 2, innerHeight / 2)
+  step(3)
+}
+export const verb = () => (document.getElementById('verb').hidden ? '' : document.getElementById('verb').textContent)
+export const thing = (id) => T.session().things().find((each) => each.id === id)
+
+// Walks up to a loose thing and grabs it. Says what the game offered.
+export function grab(id) {
+  const { x, y, z } = thing(id)
+  const away = Math.hypot(x, z - 0.3) || 1
+  stand(x - (x / away) * 0.9, z - ((z - 0.3) / away) * 0.9, 0, -0.3)
+  lookAt(x, y, z)
+  const offered = verb()
+  tap('KeyE')
+  step(14)
+  return offered
+}
+export function throwAt(x, y, z, from = [-0.7, -0.4]) {
+  stand(...from, 0, 0)
+  lookAt(x, y, z)
+  const offered = verb()
+  tap('KeyE')
+  return offered
+}
+// Tidies everything loose and makes the bed.
+export function tidy() {
+  const offers = []
+  for (const { id, goes, state } of T.session().things()) {
+    if (state === 'away') continue
+    offers.push(grab(id), goes === 'bed' ? throwAt(-2.1, 0.5, 0.4, [-0.9, 0.9]) : throwAt(-1.75, 0.5, -1.72))
+    step(90)
+  }
+  stand(-1.2, 0.5, 1.2, -0.5)
+  lookAt(-2.1, 0.5, 0.5)
+  for (let i = 0; i < 4; i++) {
+    offers.push(verb())
+    tap('KeyE')
+    step(40)
+  }
+  return { laundry: cleanliness('laundry'), bed: cleanliness('bed'), offers }
+}

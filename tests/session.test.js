@@ -268,3 +268,171 @@ test('every tool fills up by itself, and wiping something clean fills nothing', 
   spray(game, 0.5, 0.5)
   assert.equal(game.fullness('spray'), 0)
 })
+
+// A plain 6 m x 6 m room with a basket in one corner, a bed along one side and a box in the way.
+const den = {
+  bounds: { minX: -3, maxX: 3, minZ: -3, maxZ: 3, height: 3 },
+  solids: [{ minX: 1, maxX: 2, minZ: -1, maxZ: 0, top: 0.8 }],
+  basket: { x: -2, z: -2, radius: 0.35, rim: 0.5 },
+  bed: { minX: -3, maxX: -2, minZ: 0, maxZ: 2, top: 0.5 },
+}
+const sock = { id: 'sock', goes: 'basket', at: [0, 0, 1] }
+const pants = { id: 'pants', goes: 'basket', at: [0, 0, 2] }
+const pillow = { id: 'pillow', goes: 'bed', at: [2, 0, 2] }
+const denGame = (...things) => createSession({ surfaces: [], room: den, things })
+const thing = (game, id) => game.things().find((each) => each.id === id)
+const wait = (game, seconds, fps = 60) => { for (let i = 0; i < seconds * fps; i++) game.pass(1 / fps) }
+const HAND = [0, 1.2, 0]
+const toss = (game, id, to, from = HAND) => {
+  assert.ok(game.grab(id), `could not grab the ${id}`)
+  game.toss({ from, to })
+  wait(game, 5)
+}
+
+test('you can pick one thing up at a time, and throwing it lands it where you aimed', () => {
+  const game = denGame(sock, pants)
+  assert.equal(game.held(), null)
+  assert.ok(game.grab('sock'))
+  assert.equal(game.held(), 'sock')
+  assert.equal(game.grab('pants'), false)
+  game.toss({ from: HAND, to: [0, 0, 2.5] })
+  assert.equal(game.held(), null)
+  wait(game, 5)
+  const { x, y, z } = thing(game, 'sock')
+  assert.ok(Math.abs(x) < 0.2 && y < 0.3 && z > 2, `landed at ${[x, y, z]}`)
+  assert.ok(game.grab('pants'))
+})
+
+test('a thing thrown at a wall bounces back off it', () => {
+  const game = denGame(sock)
+  game.grab('sock')
+  game.toss({ from: HAND, to: [6, 1.2, 0.8] })
+  let furthest = 0
+  for (let i = 0; i < 300; i++) {
+    wait(game, 1 / 60)
+    furthest = Math.max(furthest, thing(game, 'sock').x)
+  }
+  assert.ok(furthest > 2.7 && furthest <= 3, `reached ${furthest}`)
+  assert.ok(thing(game, 'sock').x < furthest - 0.2, `ended at ${thing(game, 'sock').x}`)
+})
+
+test('however wildly you throw, things stay in the room, out of the furniture, and come to rest where you can grab them', () => {
+  for (let i = 0; i < 400; i++) {
+    const game = denGame(sock)
+    const angle = i * 2.4
+    game.grab('sock')
+    game.toss({ from: [Math.sin(i) * 0.8, 0.4 + (i % 5) * 0.5, Math.cos(i * 1.7) * 0.8 + 1], to: [Math.cos(angle) * 14, (i % 9) - 3, Math.sin(angle) * 14] })
+    for (let frame = 0; frame < 420; frame++) {
+      game.pass([1 / 144, 1 / 60, 1 / 20][i % 3])
+      const { x, y, z } = thing(game, 'sock')
+      assert.ok(Math.abs(x) <= 3 && Math.abs(z) <= 3 && y >= 0 && y <= 3, `throw ${i} escaped to ${[x, y, z]}`)
+      assert.ok(!(x > 1 && x < 2 && z > -1 && z < 0 && y < 0.8), `throw ${i} is inside the box at ${[x, y, z]}`)
+    }
+    assert.notEqual(thing(game, 'sock').state, 'flying', `throw ${i} never settled`)
+  }
+})
+
+const around = (count, visit) => { for (let i = 0; i < count; i++) visit(Math.cos((i / count) * 6.283), Math.sin((i / count) * 6.283)) }
+
+test('a throw at the basket lands in it, and so does a near miss from any side', () => {
+  around(8, (cos, sin) => {
+    for (const off of [0, 0.25, 0.5]) {
+      const game = denGame(sock, pants)
+      toss(game, 'sock', [-2 + cos * off, 0.5, -2 + sin * off])
+      assert.equal(thing(game, 'sock').state, 'away', `missed by ${off} m toward ${cos.toFixed(1)}, ${sin.toFixed(1)}`)
+      assert.deepEqual(game.takeEvents().filter((event) => event.type === 'landed'), [{ type: 'landed', thing: 'sock', in: 'basket' }])
+      assert.equal(game.grab('sock'), false)
+    }
+  })
+})
+
+test('a wild miss stays out of the basket and can be picked up again', () => {
+  const game = denGame(sock)
+  toss(game, 'sock', [0.5, 0, -2])
+  assert.equal(thing(game, 'sock').state, 'resting')
+  assert.ok(game.grab('sock'))
+})
+
+test('a pillow is not laundry: it bounces out of the basket and lands on the bed', () => {
+  const game = denGame(pillow, sock)
+  toss(game, 'pillow', [-2, 0.5, -2])
+  assert.equal(thing(game, 'pillow').state, 'resting')
+  toss(game, 'pillow', [-1.8, 0.4, 1.8])
+  assert.equal(thing(game, 'pillow').state, 'away')
+  assert.deepEqual(game.takeEvents().filter((event) => event.type === 'landed'), [{ type: 'landed', thing: 'pillow', in: 'bed' }])
+  toss(game, 'sock', [-2.5, 0.5, 1])
+  assert.equal(thing(game, 'sock').state, 'resting')
+})
+
+test('the laundry is done once every piece is in the basket', () => {
+  const game = denGame(sock, pants)
+  assert.equal(game.cleanliness('laundry'), 0)
+  toss(game, 'sock', [-2, 0.5, -2])
+  assert.equal(game.cleanliness('laundry'), 0.5)
+  assert.deepEqual(finishes(game), [])
+  toss(game, 'pants', [-2, 0.5, -2])
+  assert.equal(game.cleanliness('laundry'), 1)
+  assert.deepEqual(finishes(game), [{ type: 'finished', surface: 'laundry' }])
+})
+
+test('a messy bed gets made in five moves: two tugs on the sheet, two on the blanket, and the pillow', () => {
+  const game = denGame(pillow)
+  assert.deepEqual(game.covers(), { sheet: 0, blanket: 0 })
+  assert.equal(game.cleanliness('bed'), 0)
+  assert.equal(game.tug(), 'sheet')
+  assert.deepEqual(game.covers(), { sheet: 0.5, blanket: 0 })
+  assert.equal(game.tug(), 'sheet')
+  assert.equal(game.tug(), 'blanket')
+  assert.equal(game.tug(), 'blanket')
+  assert.deepEqual(game.covers(), { sheet: 1, blanket: 1 })
+  assert.equal(game.cleanliness('bed'), 0.8)
+  assert.deepEqual(finishes(game), [])
+  toss(game, 'pillow', [-2.5, 0.5, 1])
+  assert.equal(game.cleanliness('bed'), 1)
+  assert.deepEqual(finishes(game), [{ type: 'finished', surface: 'bed' }])
+})
+
+test('the pillow can go first, and tugging a made bed does nothing', () => {
+  const game = denGame(pillow)
+  toss(game, 'pillow', [-2.5, 0.5, 1])
+  for (let i = 0; i < 4; i++) game.tug()
+  assert.equal(finishes(game).length, 1)
+  assert.equal(game.tug(), null)
+  assert.equal(game.cleanliness('bed'), 1)
+  assert.deepEqual(finishes(game), [])
+})
+
+test('every mess scatters its laundry somewhere different, never inside furniture, and all of it can be tidied', async () => {
+  const { PLAN, makeScatter } = await import('../src/content.js')
+  const layouts = new Set()
+  for (let seed = 0; seed < 40; seed++) {
+    const things = makeScatter(seed)
+    layouts.add(JSON.stringify(things))
+    const game = createSession({ surfaces: [], room: PLAN, things })
+    for (const { id, x, y, z } of game.things()) {
+      const inside = [...PLAN.solids, PLAN.bed].some((s) => x > s.minX && x < s.maxX && z > s.minZ && z < s.maxZ && y < s.top)
+      assert.ok(!inside, `mess ${seed}: the ${id} is stuck inside furniture`)
+      assert.ok(x > PLAN.bounds.minX && x < PLAN.bounds.maxX && z > PLAN.bounds.minZ && z < PLAN.bounds.maxZ, `mess ${seed}: the ${id} is in a wall`)
+    }
+    const { basket, bed } = PLAN
+    for (const { id, goes } of things) {
+      toss(game, id, goes === 'bed' ? [(bed.minX + bed.maxX) / 2, bed.top, 0.4] : [basket.x, basket.rim, basket.z], [-0.8, 1.2, -0.3])
+    }
+    for (let i = 0; i < 4; i++) game.tug()
+    assert.deepEqual([game.cleanliness('laundry'), game.cleanliness('bed')], [1, 1], `mess ${seed} can't be tidied`)
+  }
+  assert.ok(layouts.size > 30, `only ${layouts.size} different layouts`)
+})
+
+test('a throw at something in front of the basket goes where you aimed, not off toward the basket', () => {
+  const screened = { ...den, solids: [{ minX: -3, maxX: -1.4, minZ: -1.3, maxZ: -1.2, top: 1.3 }] }
+  const game = createSession({ surfaces: [], room: screened, things: [sock] })
+  game.grab('sock')
+  game.toss({ from: [-2.5, 1.2, 0.2], to: [-2.5, 1, -1.2] })
+  let sideways = 0
+  for (let i = 0; i < 30; i++) {
+    wait(game, 1 / 60)
+    sideways = Math.max(sideways, Math.abs(thing(game, 'sock').x + 2.5))
+  }
+  assert.ok(sideways < 0.02, `drifted ${sideways.toFixed(2)} m sideways`)
+})

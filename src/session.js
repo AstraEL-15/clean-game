@@ -1,5 +1,6 @@
 // The game session: every rule of the game, with no graphics.
 // It takes player actions and reports what a player would notice.
+import { createTossing } from './tossing.js'
 
 const CELLS_PER_METER = 160
 const FINISHES_ITSELF_AT = 0.95
@@ -91,10 +92,12 @@ function cellAt(grid, x, y) {
   return row * grid.cols + col
 }
 
-export function createSession({ surfaces }) {
+export function createSession({ surfaces, things, room }) {
   const grids = new Map(surfaces.map((surface) => [surface.id, createGrid(surface)]))
   const carried = { rag: 0, spray: 0, vacuum: 0, duster: 0 } // square meters of dirt in each tool
   let events = []
+
+  const tossing = createTossing({ ...room, things, announce: (event) => events.push(event) })
 
   const fullness = (tool) => Math.min(1, carried[tool] / (TOOLS[tool].holds ?? Infinity))
 
@@ -152,11 +155,25 @@ export function createSession({ surfaces }) {
       return { cols, rows, cells, foam, lines }
     },
 
-    cleanliness: (surface) => cleanliness(grids.get(surface)),
+    // How far along a surface or a chore is, from 0 to 1.
+    cleanliness(id) {
+      if (id === 'laundry') return tossing.tidied('basket')
+      if (id === 'bed') return tossing.made()
+      return cleanliness(grids.get(id))
+    },
 
     // How full of dirt a tool is, from 0 to 1.
     fullness,
     freshen: (tool) => (carried[tool] = 0),
+
+    // Loose things: laundry and a pillow. Only one fits in your hand.
+    things: tossing.list,
+    held: tossing.held,
+    grab: tossing.grab,
+    toss: tossing.toss,
+    pass: tossing.pass,
+    tug: tossing.tug,
+    covers: tossing.covers,
 
     takeEvents() {
       const taken = events

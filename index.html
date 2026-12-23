@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Clean the desk</title>
-<meta name="claude:search" content="A silly first-person cleaning game set in one small room behind a laundromat. The player walks around with big yellow rubber gloves and cleans a filthy, ticklish talking desk with a rag and spray bottle, vacuums lines into a fluffy talking rug and dusts cobwebs off the ceiling while a spider complains, like a cozy cartoon take on pressure-washing games. Bright chunky 3D with googly eyes, soap bubbles and a hungry washing machine. Played with a keyboard and mouse.">
+<meta name="claude:search" content="A silly first-person cleaning game set in one small room behind a laundromat. The player walks around with big yellow rubber gloves and cleans a filthy, ticklish talking desk with a rag and spray bottle, vacuums lines into a fluffy talking rug dusts cobwebs off the ceiling while a spider complains, throws runaway laundry into a basket and makes a sleepy talking bed, like a cozy cartoon take on pressure-washing games. Bright chunky 3D with googly eyes, soap bubbles and a hungry washing machine. Played with a keyboard and mouse.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -35,6 +35,7 @@ kbd { font: inherit; font-weight: 900; background: var(--foam); color: var(--ink
 
 #verb { position: fixed; left: 50%; top: 50%; transform: translate(-50%, 40px); background: var(--ink); color: #fff; border-radius: 13px; padding: 5px 13px 6px; white-space: nowrap; pointer-events: none; }
 #verb[hidden] { display: none; }
+#verb kbd { margin-right: 5px; padding: 0 8px 1px; box-shadow: none; }
 #says { position: fixed; left: 50%; bottom: 5vh; width: max-content; min-width: 230px; max-width: min(660px, 88vw); transform: translate(-50%, 16px) scale(.94); opacity: 0; transition: transform .22s cubic-bezier(.3, 1.8, .5, 1), opacity .12s; background: var(--foam); border-radius: 26px; padding: 20px 28px 18px; font-size: 22px; line-height: 1.3; font-weight: 900; box-shadow: 0 7px 0 var(--ink); pointer-events: none; }
 #says.on { transform: translate(-50%, 0); opacity: 1; }
 #says b { position: absolute; left: 22px; top: -19px; background: var(--pink); color: #fff; font: 400 21px/1 var(--loud); padding: 7px 15px 8px; border-radius: 14px; rotate: -2.5deg; white-space: nowrap; }
@@ -96,12 +97,13 @@ input[type=range] { width: 130px; height: 28px; accent-color: var(--glove); }
 <div id="says" role="status"><b></b><span></span></div>
 <main id="menu">
   <h1 id="title">This room is filthy</h1>
-  <p id="blurb">The desk is sticky, the rug is full of breakfast, and somebody lives on the ceiling. Clean all three.</p>
+  <p id="blurb">The desk is sticky, the rug is full of breakfast, the laundry has escaped, and somebody lives on the ceiling. Sort it all out.</p>
   <button id="go" type="button" disabled>Loading</button>
   <div class="row">
     <span><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> walk</span>
     <span><kbd>Mouse</kbd> look</span>
     <span><kbd>Hold click</kbd> use tool</span>
+    <span><kbd>E</kbd> grab, throw, make the bed</span>
     <span><kbd>1</kbd> rag</span>
     <span><kbd>2</kbd> spray</span>
     <span><kbd>3</kbd> vacuum</span>

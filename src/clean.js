@@ -204,6 +204,10 @@ export function createClean(scene, camera, room, colliders) {
   let cheer = 0
   let jab = 0
   let away = 0 // seconds until the washing machine gives the rag back
+  // The left hand is free to grab, tug and throw while the right one works.
+  let carrying = 0
+  let flick = 0
+  let stretch = null // { at(), left, length } while it reaches out for something
   let grounded = true
   let time = 0
   const drag = V()
@@ -270,6 +274,13 @@ export function createClean(scene, camera, room, colliders) {
     },
     get lent() { return away > 0 },
     get handAt() { return arms[0].place },
+    get freeHandAt() { return arms[1].place },
+    // Shoots the free hand out to a spot and back. at() is asked every frame, so it can follow something.
+    reachFor: (at, seconds = 0.36) => (stretch = { at, left: seconds, length: seconds }),
+    fling() {
+      flick = 1
+      stretch = null
+    },
     hop() {
       if (!grounded) return false
       velocity.y = 3.5
@@ -281,8 +292,9 @@ export function createClean(scene, camera, room, colliders) {
     // wipe: { at: world point, drag: [dx, dz] } while scrubbing, otherwise null.
     // aimAt: the point the spray bottle should face, if any.
     // reach: { at, grounded } where the end of a long tool should go. running: the trigger is held.
+    // carry: the free hand has something in it.
     // full: how dirty the held tool is, from 0 to 1. offer: where the hand is stretching out to, if anywhere.
-    update(dt, { walk, wipe, aimAt, reach, running, full, offer, scrubbing, calm, onStep, onLand, onReturn }) {
+    update(dt, { walk, wipe, aimAt, reach, running, full, offer, carry, scrubbing, calm, onStep, onLand, onReturn }) {
       time += dt
       if (away > 0 && (away -= dt) <= 0) {
         away = 0
@@ -333,6 +345,10 @@ export function createClean(scene, camera, room, colliders) {
       cheer = Math.max(0, cheer - dt * (wipe || running ? 14 : 1)) // back to work cuts the party short
       jab = Math.max(0, jab - dt * 3.4)
       swap = Math.max(0, swap - dt * 4.5)
+      carrying = ease(carrying, carry ? 1 : 0, 16, dt)
+      flick = Math.max(0, flick - dt * 4)
+      if (stretch && (stretch.left -= dt) <= 0) stretch = null
+      const reaching = stretch ? Math.min(1, 1.7 * Math.sin((1 - stretch.left / stretch.length) * Math.PI)) : 0
       if (swap < 0.5) {
         rag.visible = tool === 'rag' && !away
         bottle.visible = tool === 'spray'
@@ -369,6 +385,11 @@ export function createClean(scene, camera, room, colliders) {
           goal.x += poke * 0.27
           goal.y += poke * 0.2
           goal.z -= poke * 0.42
+          // Carries things up where you can see them, and throws overarm.
+          const swing = Math.sin(flick * Math.PI)
+          goal.x -= 0.03 * carrying - swing * 0.2
+          goal.y += 0.1 * carrying + swing * 0.24
+          goal.z -= 0.04 * carrying + swing * 0.42
         }
         if (main) goal.y -= Math.sin(swap * Math.PI) * 0.55
         if (spraying(main)) {
@@ -396,6 +417,7 @@ export function createClean(scene, camera, room, colliders) {
         }
 
         if (main && offer) goal.lerp(offer, 0.55)
+        if (!main && reaching) goal.lerp(stretch.at(), reaching)
         if (main && !long && contact > 0.001) {
           if (wipe) arm.surface = wipe.at.clone()
           if (arm.surface) {
@@ -406,13 +428,13 @@ export function createClean(scene, camera, room, colliders) {
           }
         }
         // Near-instant on the desk so the rag is always where the cleaning is; loose and bouncy otherwise.
-        const hold = main && !long ? 24 + 60 * contact : 24
+        const hold = main && !long ? 24 + 60 * contact : 24 + 16 * (main ? 0 : reaching)
         place.x = ease(place.x, goal.x, hold, dt)
         place.y = ease(place.y, goal.y, hold, dt)
         place.z = ease(place.z, goal.z, hold, dt)
         hand.position.copy(place)
         hand.quaternion.slerp(turn, 1 - Math.exp(-26 * dt))
-        arm.pose(spraying(main) ? 0.95 + kick - 0.8 * joy : holding(main) ? 1.35 : main ? 0.55 - 0.35 * contact - 0.3 * joy : 0.32 - 0.3 * joy - 0.2 * jab, time, 0.05 + 0.4 * joy)
+        arm.pose(spraying(main) ? 0.95 + kick - 0.8 * joy : holding(main) ? 1.35 : main ? 0.55 - 0.35 * contact - 0.3 * joy : 0.32 - 0.3 * joy - 0.2 * jab + 1.05 * Math.max(carrying, reaching > 0.9 ? 1 : 0) * (1 - flick), time, 0.05 + 0.4 * joy)
 
         const wrist = V(0, 0, 0.115).applyQuaternion(hand.quaternion).add(place)
         const shoulder = camera.position.clone().addScaledVector(right, side * 0.3).addScaledVector(forward, -0.05)

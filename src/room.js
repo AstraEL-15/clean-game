@@ -1,7 +1,8 @@
 // The room behind the laundromat, and everyone who lives in it.
 import * as THREE from 'three'
 import { COLORS, GooglyEye, Spring, box, clamp, group, lumpy, mesh, mix, painting, toon } from './look.js'
-import { DUCK, POSTER, SOCK, WASHINGTON } from './content.js'
+import { DUCK, PLAN, POSTER, SOCK, WASHINGTON } from './content.js'
+import { PANTS, SOCK as SOCK_SHAPE } from './laundry.js'
 
 const ROOM = { left: -2.7, right: 2.7, back: -2.25, front: 2.5, height: 2.75 }
 const WINDOW = new THREE.Vector3(ROOM.left, 1.72, -0.35)
@@ -473,7 +474,7 @@ export function createRoom(scene) {
     })
     weave.wrapS = THREE.RepeatWrapping
     weave.repeat.set(3, 1)
-    const home = new THREE.Vector3(-1.75, 0, -1.72)
+    const home = new THREE.Vector3(PLAN.basket.x, 0, PLAN.basket.z)
     const basket = group(
       mesh(new THREE.CylinderGeometry(0.36, 0.29, 0.5, 28, 1, true), toon(0xffffff, { map: weave, side: THREE.DoubleSide }), [0, 0.26, 0]),
       mesh(new THREE.TorusGeometry(0.36, 0.035, 10, 32), toon(0xf0b862), [0, 0.51, 0], [Math.PI / 2, 0, 0]),
@@ -532,22 +533,6 @@ export function createRoom(scene) {
     const sag = a.clone().lerp(b, 0.5).setY(2.18)
     const line = new THREE.QuadraticBezierCurve3(a, sag, b)
     add(mesh(new THREE.TubeGeometry(line, 40, 0.009, 6), toon(COLORS.cream)))
-    const pants = new THREE.Shape()
-    pants.moveTo(-0.17, 0)
-    pants.lineTo(0.17, 0)
-    pants.quadraticCurveTo(0.19, -0.14, 0.22, -0.27)
-    pants.lineTo(0.03, -0.28)
-    pants.lineTo(0, -0.17)
-    pants.lineTo(-0.03, -0.28)
-    pants.lineTo(-0.22, -0.27)
-    pants.quadraticCurveTo(-0.19, -0.14, -0.17, 0)
-    const sockShape = new THREE.Shape()
-    sockShape.moveTo(-0.05, 0)
-    sockShape.lineTo(0.05, 0)
-    sockShape.lineTo(0.05, -0.17)
-    sockShape.quadraticCurveTo(0.17, -0.19, 0.17, -0.25)
-    sockShape.quadraticCurveTo(0.16, -0.3, 0.02, -0.3)
-    sockShape.quadraticCurveTo(-0.06, -0.29, -0.05, 0)
     const puffy = { depth: 0.012, bevelEnabled: true, bevelSize: 0.012, bevelThickness: 0.01, bevelSegments: 3 }
     const hang = (shape, color, at, extra) => {
       const thing = group(mesh(new THREE.ExtrudeGeometry(shape, puffy), toon(color)), ...(extra ?? []))
@@ -563,11 +548,11 @@ export function createRoom(scene) {
     heart.bezierCurveTo(0.03, 0.045, 0.055, 0.01, 0, -0.03)
     const hearts = [[-0.1, -0.08], [0.09, -0.07], [-0.13, -0.2], [0.13, -0.19]].flatMap(([x, y]) =>
       [-0.0115, 0.0235].map((z) => mesh(new THREE.ShapeGeometry(heart), new THREE.MeshBasicMaterial({ color: COLORS.pink, side: THREE.DoubleSide }), [x, y, z], [0, 0, 0], { cast: false })))
-    hang(sockShape, 0x8c5bd6, 0.14)
-    hang(pants, 0xffffff, 0.31, hearts)
-    hang(sockShape, 0x7ed957, 0.46)
-    hang(pants, COLORS.glove, 0.7)
-    hang(sockShape, 0xff3b5c, 0.86)
+    hang(SOCK_SHAPE, 0x8c5bd6, 0.14)
+    hang(PANTS, 0xffffff, 0.31, hearts)
+    hang(SOCK_SHAPE, 0x7ed957, 0.46)
+    hang(PANTS, COLORS.glove, 0.7)
+    hang(SOCK_SHAPE, 0xff3b5c, 0.86)
   }
 
   // Cleaner's poster. Of course he sent one.
@@ -663,7 +648,7 @@ export function createRoom(scene) {
 
   return {
     pokeables,
-    bounds: { minX: left + 0.05, maxX: right - 0.05, minZ: back + 0.05, maxZ: front - 0.08 },
+    bounds: PLAN.bounds,
     colliders: [
       { minX: 1.42, maxX: 2.3, minZ: -2.25, maxZ: -1.38 },
       { minX: -2.1, maxX: -1.4, minZ: -2.1, maxZ: -1.38 },

@@ -24,6 +24,22 @@ export const DESK = { width: 1.9, height: 0.9 }
 export const RUG = { width: 2.9, height: 1.9 }
 export const CEILING = { width: 5.4, height: 4.75, up: 2.75 }
 
+// Where things stand in the room, as plain boxes in meters. The room's middle is 0, 0.
+export const PLAN = {
+  bounds: { minX: -2.65, maxX: 2.65, minZ: -2.2, maxZ: 2.42, height: CEILING.up },
+  basket: { x: -1.75, z: -1.72, radius: 0.36, rim: 0.51 },
+  bed: { minX: -2.65, maxX: -1.65, minZ: -0.55, maxZ: 1.35, top: 0.5 },
+  solids: [
+    { minX: -0.9, maxX: 1.1, minZ: -2.2, maxZ: -1.12, top: 0.86 }, // Deskmond
+    { minX: -0.8, maxX: 1, minZ: -2.2, maxZ: -1.99, top: 1.46 }, // and the board with his face on
+    { minX: 1.44, maxX: 2.26, minZ: -2.2, maxZ: -1.42, top: 0.92 }, // Washington
+    { minX: 1.92, maxX: 2.65, minZ: -1.04, maxZ: -0.52, top: 0.78 }, // Bin-jamin
+    { minX: 2.07, maxX: 2.65, minZ: 0.66, maxZ: 1.16, top: 0.8 }, // soap boxes
+    { minX: 2.05, maxX: 2.65, minZ: 1.16, maxZ: 1.66, top: 0.4 },
+    { minX: -2.65, maxX: -1.65, minZ: -0.61, maxZ: -0.49, top: 1.24 }, // the head of the bed
+  ],
+}
+
 function randomFrom(seed) {
   let state = (seed * 2654435761) >>> 0 || 1
   return () => {
@@ -200,6 +216,36 @@ export function makeWebs(seed) {
   }
 }
 
+// The laundry escaped. Everything lands somewhere silly, and somewhere else each time.
+const PERCHES = [
+  [1.86, 0.92, -1.98], // on Washington's head
+  [2.34, 0.8, 0.92], // on the soap boxes
+  [2.32, 0.4, 1.42],
+  [-2.05, 0.5, 0.95], // on the bed
+  [0.7, 0, 0.2], // on Matt
+  [-0.75, 0, 1.1],
+  [0.2, 0, 1.95], // about the floor
+  [1.75, 0, 1.95],
+  [1.8, 0, 0.05],
+  [-2.1, 0, 1.95],
+  [-1.2, 0, -0.75],
+  [0.5, 0, -0.75],
+]
+const ESCAPED = ['purple sock', 'red sock', 'heart pants', 'yellow pants', 'shirt', 'towel']
+export function makeScatter(seed) {
+  const random = randomFrom(seed * 11 + 5)
+  const free = [...PERCHES]
+  const perch = (from = 0) => {
+    const [x, y, z] = free.splice(from + Math.floor(random() * (free.length - from)), 1)[0]
+    const loose = y ? 0.05 : 0.22 // no falling off
+    return [x + (random() - 0.5) * loose, y, z + (random() - 0.5) * loose]
+  }
+  return [
+    { id: 'pillow', goes: 'bed', at: perch(6) }, // always on the floor, never on top of someone
+    ...ESCAPED.map((id) => ({ id, goes: 'basket', at: perch() })),
+  ]
+}
+
 export const DESKMOND = {
   name: 'Deskmond',
   pitch: 210,
@@ -224,6 +270,7 @@ export const DESKMOND = {
   sprayed: ['COLD! Cold cold cold!', 'Ooh. Minty.', "It's in my EYE! No it isn't. I just like drama."],
   vacuumed: ["MY EYE! You're eating my EYE!", "I'm a desk, not a SNACK!"],
   dusted: ["HA HA! That's not cleaning, that's TICKLING!", 'Fluffy! FLUFFY! Do my drawers!'],
+  thrown: ['I have DRAWERS, you know. Use them.', 'A hat! For ME?', 'Is this laundry day or an attack?'],
   poked: ['HA! Personal space!', "That's my good side. They're all my good side."],
 }
 
@@ -234,6 +281,7 @@ export const WASHINGTON = {
   dusted: ['Ah. A spa day.'],
   ragCleaned: ['Ooh, vintage filth. BLORP. Good as new!', 'Hints of jam. A slime finish. Exquisite.', 'I ate the dirt. I kept a button. You had no buttons.'],
   sprayed: ['Joke is on you. I drink that.'],
+  thrown: ['Dinner AND a show.', 'You missed my mouth. Rude.', 'Appetizer accepted.'],
   poked: [
     'BLORP. Excuse me.',
     "I've eaten 41 socks. No regrets.",
@@ -248,6 +296,10 @@ export const SOCK = {
   vacuumed: ['NOT THE TUBE! ANYTHING BUT THE TUBE!'],
   dusted: ['Is that a feather? Are we fancy now?'],
   sprayed: ["NO! I've been dirty since 2009! It's who I AM!"],
+  waiting: ['Psst. There are clothes all over this floor. Amateurs. I only hide in ONE place.', 'If you see my twin out there, you did not see me in here.'],
+  laundered: ['OOF. Roommate.', "Swish! Ten points. Now it's crowded.", 'Welcome to the pile. We have rules. Rule one: no toes.', 'Hey! This basket is a studio!'],
+  twin: ['Oh no. Gary. I told everyone I was LOST, Gary.'],
+  finished: ["That's everybody! Group photo! Nobody smell anybody!"],
   poked: ["You can't prove anything!", "I'm not lost. I'm free!", 'Tell the other one I moved on.'],
 }
 
@@ -256,12 +308,13 @@ export const POSTER = {
   pitch: 150,
   vacuumed: ["You'd LIKE a piece of me."],
   dusted: ["Keep going. I'm worth it."],
+  thrown: ['Autographs are FIVE dollars.', 'Your aim is as bad as your scrubbing.'],
   sprayed: ['UNHAND MY COUSIN!', 'Is that spray? On ME? I invented spray.'],
   poked: ['HEY! I CAN DO THIS JOB, CLEANER!', "Don't touch the nozzle. The nozzle is insured."],
 }
 
 export const DUCK = {
-  name: 'Duck', pitch: 620, vacuumed: ['I have a union rep.'], dusted: ['We are not related.'],
+  name: 'Duck', pitch: 620, vacuumed: ['I have a union rep.'], dusted: ['We are not related.'], thrown: ['I ducked. Professionally.', 'My lawyer will hear about this.'],
   poked: ['Quack. Professionally.'], sprayed: ['Finally. Weather.'],
 }
 
@@ -275,7 +328,26 @@ export const BINJAMIN = {
   dusted: ['Careful, I bruise. I mean dent.'],
   wiped: ["Don't polish me. I have a reputation."],
   sprayed: ['Ooh, a sauce!'],
+  thrown: ["Ooh! Room servi- wait, that's a garment.", 'I only eat trash. I have STANDARDS.'],
   poked: ["Got any leftovers? I'm not picky. I'm a BIN.", "I'm full of it. It's my best quality.", 'Can I help you? Yes I CAN.'],
+}
+
+// The bed. He has been asleep for years and has never once been made.
+export const BEDWARD = {
+  name: 'Bedward',
+  pitch: 88,
+  sheet: ['Zzz... huh? Ooh, COLD. Cold sheet.', 'Tuck me in. No, tuck ME in.'],
+  blanket: ["Mmm. That's the good stuff.", 'Up to the chin, please. I am mostly chin.'],
+  pillowed: ['FWUMP. My brain is back!', 'A pillow! I lost my head without you.'],
+  missing: "One pillow short of a bed. Find it and throw it on <b>Bedward</b>",
+  finished: ["I'm MADE! They said I'd never be made!", 'Neat! Now nobody touch me. Ever. Good night.'],
+  waiting: ['Zzz... five more minutes... or years...', "I'm not messy. I'm resting in an abstract way.", "I'd get up, but I'm the bed."],
+  wiped: ['Zzz... mmm... no licking...'],
+  vacuumed: ["Who's snoring? Is that ME?"],
+  dusted: ['Hee... hee... feather... zzz.'],
+  sprayed: ["That was YOU. Everybody saw. I did NOT do that."],
+  thrown: ['Pillow fight? I ALWAYS win.', 'Zzz... laundry goes in the... zzz.'],
+  poked: ['Do NOT jump on me.', "I'm up! I'm up. I'm lying.", 'Shh. I was dreaming I was a couch.'],
 }
 
 // The rug. Everyone walks all over him.

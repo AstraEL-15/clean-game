@@ -247,6 +247,25 @@ export function createSound() {
     },
     chime: () => [7, 12, 16].forEach((n, i) => tone({ from: note(n, 523.3), after: i * 0.06, length: 0.35, loud: 0.09 })),
 
+    // Laundry: a throw, a soft landing, a basket, and a bedsheet snapping flat.
+    whoosh() {
+      hiss({ hz: 700, length: 0.12, loud: 0.12, q: 1.1 })
+      hiss({ hz: 1500, length: 0.2, loud: 0.13, after: 0.05, q: 0.9 })
+    },
+    flop(loud) {
+      hiss({ hz: 380, length: 0.09, loud: 0.5 * loud, q: 0.8 })
+      tone({ from: 140, to: 70, length: 0.09, loud: 0.5 * loud })
+    },
+    swish() {
+      hiss({ hz: 2600, length: 0.22, loud: 0.16, q: 0.8 })
+      ;[0, 4, 7].forEach((n, i) => tone({ from: note(n, 784), after: 0.05 + i * 0.06, length: 0.3, loud: 0.11, type: 'triangle' }))
+    },
+    fwump() {
+      hiss({ hz: 900, length: 0.3, loud: 0.26, q: 0.5 })
+      hiss({ hz: 2400, length: 0.09, loud: 0.2, after: 0.07, q: 0.9 })
+      tone({ from: 120, to: 52, after: 0.1, length: 0.2, loud: 0.3 })
+    },
+
     pop: () => tone({ from: 420, to: 1100, length: 0.07, loud: 0.12 }),
     boing: () => tone({ from: 170, to: 420, length: 0.2, loud: 0.13, type: 'triangle' }),
     thud(loud = 0.2) {
