@@ -26,6 +26,12 @@ export function createScreen({ settings, onStart, onStartOver, onSetting, onLett
   const trip = find('trip')
   let talk = null // { steps, wait, onEnd } a conversation: nobody else gets a word in
   let later = null // what somebody tried to say in the meantime
+  const replies = find('replies')
+  const friend = find('friend')
+  const pocket = find('pocket')
+  let asking = null // { answers, pick, at, since } while somebody waits for an answer. at: the one he's about to pick, or -1.
+  let friendTime = 0
+  let pocketed = ''
   let calling = '' // what the phone and the list show now, so they only change when they have to
   let listed = ''
   let purse = { shown: 0, real: 0 }
@@ -57,7 +63,51 @@ export function createScreen({ settings, onStart, onStartOver, onSetting, onLett
     sure = setTimeout(calmDown, 5000)
   })
 
-  const spoken = (speaker, text) => ({ speaker, text, shown: 0, rest: linger(text) })
+  const spoken = (speaker, text, ask) => ({ speaker, text, ask, shown: 0, rest: linger(text) })
+
+  // The cards with what Clean could say. ask: { replies: [{ say, off, note }], pick(index) }. off: he can't say that now, and note is why.
+  function showReplies(ask) {
+    asking = { answers: ask.replies, pick: ask.pick, at: -1 }
+    replies.replaceChildren(...ask.replies.map(({ say, off, note }, i) => {
+      const card = document.createElement('li')
+      const number = document.createElement('kbd')
+      const said = document.createElement('span')
+      number.textContent = i + 1
+      said.textContent = say
+      card.append(number, said)
+      if (note) card.append(Object.assign(document.createElement('small'), { textContent: note }))
+      card.classList.toggle('off', Boolean(off))
+      card.style.setProperty('--turn', i)
+      card.addEventListener('mouseenter', () => asking && point(i))
+      card.addEventListener('click', () => pickReply(i))
+      return card
+    }))
+    replies.hidden = paused
+    document.body.classList.add('asking')
+    document.body.style.setProperty('--replies', `${replies.offsetHeight}px`)
+  }
+  function hideReplies() {
+    asking = null
+    replies.hidden = true
+    document.body.classList.remove('asking')
+  }
+  function point(at) {
+    asking.at = at
+    ;[...replies.children].forEach((card, i) => card.classList.toggle('at', i === at))
+  }
+  const wiggle = (cards) => cards.forEach((card) => card.animate([{ translate: '0' }, { translate: '-7px' }, { translate: '7px' }, { translate: '0' }], { duration: 170, iterations: 2 }))
+  // Says whether that one could be picked.
+  function pickReply(i) {
+    const answer = asking?.answers[i]
+    if (!answer) return false
+    if (answer.off) return wiggle([replies.children[i]]), false
+    const { pick } = asking
+    hideReplies()
+    line = null
+    says.classList.remove('on')
+    talk?.steps.unshift(...(pick(i) ?? []))
+    return true
+  }
   let aside = null // what was being said when the story came on
 
   return {
@@ -72,6 +122,8 @@ export function createScreen({ settings, onStart, onStartOver, onSetting, onLett
     },
     menu(open) {
       find('menu').hidden = !open
+      replies.hidden = open || !asking
+      friend.hidden = open
       says.hidden = hint.hidden = verb.hidden = promotion.hidden = paused = open // speech waits, so nobody's joke gets lost
       aim.toggleAttribute('hidden', open)
       find('tools').hidden = soap.hidden = open
@@ -83,6 +135,7 @@ export function createScreen({ settings, onStart, onStartOver, onSetting, onLett
       find('story').hidden = !on
       document.body.classList.toggle('watching', on)
       if (on) {
+        if (asking) hideReplies() // she'll ask again afterwards
         aside = { line, talk, later, queue: [...queue] }
         talk = later = line = null
         queue.length = 0
@@ -164,6 +217,7 @@ export function createScreen({ settings, onStart, onStartOver, onSetting, onLett
     },
     get busy() { return Boolean(line || queue.length || talk) },
     // A whole conversation. steps: { speaker, text }, or things to do, which return how many seconds they take.
+    // A step with replies: [{ say, off, note }] waits for one of them, and pick(index) may return more steps to go on with.
     // now: false waits for whoever is speaking to finish first.
     converse(steps, { now = true, onEnd } = {}) {
       if (now) {
@@ -173,9 +227,23 @@ export function createScreen({ settings, onStart, onStartOver, onSetting, onLett
       talk = { steps: [...steps], wait: 0, onEnd }
     },
     get talking() { return Boolean(talk) },
+    // What he could say now, or null if nobody asked.
+    get asking() { return asking?.answers ?? null },
+    // Picks one of them by its place in the list, or moves along the list, or picks the one he moved to.
+    reply: pickReply,
+    replyNext: (step) => asking && point((asking.at + step + asking.answers.length + (asking.at < 0 && step < 0 ? 1 : 0)) % asking.answers.length),
+    replyNow: () => Boolean(asking && asking.at >= 0 && pickReply(asking.at)),
+    // He walked off without a word. Whatever else they had to say, they still say.
+    leaveIt() {
+      if (!asking) return
+      hideReplies()
+      line = null
+      says.classList.remove('on')
+    },
     // Skips ahead: first to the end of the line, then to the next one.
     hurry() {
       if (!talk || !line) return
+      if (asking) return this.replyNow() || wiggle([...replies.children])
       if (line.shown < line.text.length) {
         line.shown = line.text.length
         words.textContent = line.text
@@ -183,9 +251,38 @@ export function createScreen({ settings, onStart, onStartOver, onSetting, onLett
     },
     // Forgets everything anyone was going to say.
     hush() {
+      if (asking) hideReplies()
       talk = later = line = null
       queue.length = 0
       says.classList.remove('on')
+    },
+
+    // How somebody feels about Clean: { name, points, most, upset }. It shows for a moment, or for as long as they're asking him something.
+    friend({ name, points, most, upset }, better = 0) {
+      friend.querySelector('b').textContent = upset ? `${name} is boiling` : better > 0 ? `${name} likes that` : name
+      friend.classList.toggle('upset', Boolean(upset))
+      friend.querySelector('p').replaceChildren(...Array.from({ length: most / 2 }, (_, i) => {
+        const bubble = document.createElement('i')
+        bubble.style.setProperty('--fill', Math.max(0, Math.min(1, points / 2 - i)))
+        if (better && Math.ceil(points / 2) - 1 === i) bubble.className = 'new'
+        return bubble
+      }))
+      friend.setAttribute('aria-label', `${name}: friendship ${points} of ${most}`)
+      friend.classList.add('on')
+      friendTime = 3.8
+    },
+    // The little things in his pocket: { mint: 2 }. ready: the one that would help right now.
+    pocket(inside, ready) {
+      const now = JSON.stringify([inside, ready])
+      if (now === pocketed) return
+      pocketed = now
+      pocket.hidden = !Object.keys(inside).length
+      for (const slot of pocket.querySelectorAll('[data-treat]')) {
+        const amount = inside[slot.dataset.treat] ?? 0
+        slot.hidden = !amount
+        slot.dataset.amount = amount > 1 ? amount : ''
+        slot.classList.toggle('ready', slot.dataset.treat === ready)
+      }
     },
 
     // The phone. call: { name, ringing, talking }, or null to put it away.
@@ -277,6 +374,7 @@ export function createScreen({ settings, onStart, onStartOver, onSetting, onLett
     update(dt) {
       if (paused) return { speaker: null, open: 0 }
       if (!aside && promotionTime > 0 && (promotionTime -= dt) <= 0) promotion.classList.remove('on')
+      if (friendTime > 0 && !asking && (friendTime -= dt) <= 0) friend.classList.remove('on')
       if (!aside && hintTime > 0 && (hintTime -= dt) <= 0) hint.classList.remove('on')
       if (purse.shown !== purse.real) {
         const step = Math.max(1, Math.round(Math.abs(purse.real - purse.shown) * dt * 9))
@@ -288,7 +386,7 @@ export function createScreen({ settings, onStart, onStartOver, onSetting, onLett
         else if (talk.steps.length) {
           const step = talk.steps.shift()
           if (typeof step === 'function') talk.wait = step() ?? 0
-          else queue.push(spoken(step.speaker, step.text))
+          else queue.push(spoken(step.speaker, step.text, step.replies && step))
         } else {
           const { onEnd } = talk
           talk = null
@@ -307,13 +405,17 @@ export function createScreen({ settings, onStart, onStartOver, onSetting, onLett
       const { text, speaker } = line
       if (line.shown < text.length) {
         const before = Math.floor(line.shown)
-        line.shown = Math.min(text.length, line.shown + dt * LETTERS)
+        line.shown = Math.min(text.length, line.shown + dt * LETTERS * (speaker.pace ?? 1)) // some take their time
         const now = Math.floor(line.shown)
         if (now !== before) {
           words.textContent = text.slice(0, now)
           if (now % 3 === 0 && /\w/.test(text[now - 1])) onLetter(speaker)
         }
         return { speaker, open: 0.35 + 0.65 * Math.abs(Math.sin(line.shown * 0.95)) }
+      }
+      if (line.ask) {
+        if (!asking) showReplies(line.ask)
+        return { speaker, open: 0 }
       }
       if ((line.rest -= dt) < 0) {
         line = null

@@ -4,7 +4,7 @@ import { createSession } from './session.js'
 import { DREAMS, MORNINGS, POSTER, RANKS } from './content.js'
 import { createPointer } from './bin.js'
 import { memory } from './memory.js'
-import { HOUSES, JOBS, PROBLEMS } from './jobs.js'
+import { FOLKS, HOUSES, JOBS, PROBLEMS } from './jobs.js'
 import { GOSSIP } from './gossip.js'
 import { createBackRoom } from './backroom.js'
 import { createFamilyPlace } from './family.js'
@@ -18,6 +18,7 @@ import { createSound } from './sound.js'
 import { createScreen } from './screen.js'
 import { createCinema } from './cinema.js'
 import { THE_END } from './story.js'
+import { createTreats } from './treats.js'
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
 const sound = createSound()
@@ -61,7 +62,7 @@ const screen = createScreen({
     if (name === 'volume') sound.setVolume(value)
     if (changed) memory.write('settings', settings)
   },
-  onLetter: (speaker) => sound.babble(speaker.pitch),
+  onLetter: (speaker) => speaker.pitch && sound.babble(speaker.pitch), // no babbling while he sings
 })
 
 // Painted signs need the lettering first, but never wait long for it.
@@ -197,6 +198,8 @@ function roomAhead() {
   return 1
 }
 const haul = createHaul(game, crew, roomAhead)
+// What people gave him for later.
+const treats = (game.treats = createTreats(game, { crew, holding: () => tool, take: () => choose('rag') }))
 // Whatever he has in both his arms: a bin, or something this place gave him. { holding, hug(), press(), release(), leave() }
 // job(ray): what E does with it. drag: how much it slows him down, 0 to 1.
 const armful = () => (haul.holding ? haul : home.armful?.holding ? home.armful : null)
@@ -241,6 +244,7 @@ function enter(name, { through = false, pockets } = {}) {
 // Draws everything there is in a place, in one tiny dot, so nothing stutters when it's first seen.
 function warmUp() {
   home.showAll?.()
+  treats.showAll()
   const cautious = []
   home.scene.traverse((thing) => {
     if (thing.frustumCulled) cautious.push(thing)
@@ -250,11 +254,12 @@ function warmUp() {
   renderer.render(home.scene, camera)
   renderer.setViewport(0, 0, innerWidth, innerHeight)
   for (const thing of cautious) thing.frustumCulled = true
+  treats.reset()
 }
 let mess = 0
 function begin(setup) {
   const { show, ...room } = home.open((mess = setup.mess))
-  session = createSession({ ...room, problems: PROBLEMS, houses: HOUSES, saved: setup.saved, pockets: setup.pockets })
+  session = createSession({ ...room, problems: PROBLEMS, houses: HOUSES, folks: FOLKS, saved: setup.saved, pockets: setup.pockets })
   show()
   energyShown = session.energy()
   promotion = null
@@ -414,6 +419,7 @@ function answer() {
 }
 
 // What the sticky note says: the job he's on, until he's paid and gone.
+let settling = false // whether they're still talking about the job he just did
 function jobList() {
   const [id, state] = Object.entries(session.jobs()).at(-1) ?? []
   const job = JOBS[id]
@@ -421,7 +427,8 @@ function jobList() {
   const here = at === id
   const did = here ? (task) => session.cleanliness(task) === 1 : (task) => Boolean(records[id].done?.includes?.(task))
   const paid = state === 'done'
-  if (paid && !wages && !owed && !(here && screen.talking)) {
+  if (!screen.talking) settling = false
+  if (paid && !wages && !owed && !(here && settling)) {
     // Everything wrong in that house, with today's problem opened up.
     const problems = session.problems(id)
     const left = problems.filter(({ solved }) => !solved)
@@ -632,7 +639,7 @@ function someoneBefore(hit, ray) {
 const helps = (someone) => Boolean(someone?.thing.cleans?.includes(tool)) && session.fullness(tool) > 0.03 && (tool === 'rag' || session.binFullness() < 1)
 
 // What to do about a full tool. If the bin is full too, that comes first.
-const whenFull = (name) => (name !== 'rag' && session.binFullness() === 1 ? home.words.binFull : home.words.full[name])
+const whenFull = (name) => (name === 'rag' && session.pocket()['fresh rag'] ? 'Your rag is FILTHY. Press <kbd>F</kbd> for the sealed clean one in your pocket' : name !== 'rag' && session.binFullness() === 1 ? home.words.binFull : home.words.full[name])
 
 let emptying = null // { into, left } while the vacuum or duster is being emptied
 function cleanTool({ thing }) {
@@ -760,6 +767,7 @@ const roomBounds = () => {
 }
 
 function useHand() {
+  if (free() && screen.asking) return screen.hurry()
   if (free()) handJob(gazeRay())?.run()
 }
 function toss(id, { at: where, on }) {
@@ -870,6 +878,7 @@ addEventListener('mousemove', (event) => {
 renderer.domElement.addEventListener('mousedown', (event) => {
   if (show) return show.on === 'playing' && show.film.next()
   if (event.button === 2) return useHand()
+  if (event.button === 0 && screen.replyNow()) return
   if (!free() || event.button !== 0 || emptying || clean.visiting) return
   if (haul.holding) return haul.squeeze()
   if (session.carryingBin()) return // he's just going over the edge
@@ -906,8 +915,11 @@ addEventListener('mouseup', () => {
   else stopScrubbing()
 })
 addEventListener('wheel', (event) => {
-  if (!free() || armful() || performance.now() - lastWheel < 260) return
+  if (!free() || performance.now() - lastWheel < (screen.asking ? 130 : 260)) return
+  if (screen.asking) screen.replyNext(Math.sign(event.deltaY))
+  else if (armful()) return
   lastWheel = performance.now()
+  if (screen.asking) return
   const there = session.tools()
   const step = event.deltaY < 0 ? there.length - 1 : 1
   choose(there[(there.indexOf(tool) + step) % there.length])
@@ -922,11 +934,13 @@ addEventListener('keydown', (event) => {
   if (event.repeat || trip) return
   keys.add(event.code)
   if (event.code === 'Space' && clean.hop()) sound.boing()
+  if (screen.asking && /^Digit[1-9]$/.test(event.code)) return screen.reply(event.code.at(-1) - 1)
   if (/^Digit[1-4]$/.test(event.code)) {
     if (home.armful?.holding) home.armful.leave()
     choose(TOOLS[event.code.at(-1) - 1])
   }
   if (event.code === 'KeyE') useHand()
+  if (event.code === 'KeyF') treats.use()
   if (event.code === 'Tab') nextProblem()
   if (event.code === 'KeyP') screen.talking && !onCall ? screen.hurry() : answer()
   if (event.code === 'KeyQ' && !home.ready()) screen.hint(home.words.meet, 6)
@@ -1172,12 +1186,18 @@ function tick(dt) {
     if (event.type === 'paid') {
       unsaved = 9
       wages = event.amount
+      settling = true
       home.paid()
+      continue
+    }
+    if (event.type === 'calmed') {
+      home.calmed()
       continue
     }
     if (event.type === 'solved') {
       unsaved = 9
       wages = event.amount
+      settling = true
       home.solved(event.problem)
       continue
     }
@@ -1205,7 +1225,8 @@ function tick(dt) {
     if (event.type === 'tired') {
       lastTired = time
       sound.yawn()
-      if (!home.tired()) screen.hint('Clean is pooped. Stop for a breather and he perks right up', 9)
+      if (session.pocket().mint) screen.hint('Clean is pooped. Press <kbd>F</kbd> to eat the mint in your pocket', 9)
+      else if (!home.tired()) screen.hint('Clean is pooped. Stop for a breather and he perks right up', 9)
       continue
     }
     if (event.type === 'splash') {
@@ -1285,8 +1306,9 @@ function tick(dt) {
   const energy = session.energy()
   const recovering = energy > energyBefore
   energyBefore = energy
-  if (!home.eating) energyShown += (energy - energyShown) * (1 - Math.exp(-9 * dt))
-  screen.energy(energyShown, home.eating ? 'eating' : recovering && energy < 1 ? 'resting' : weary > 0 ? 'tired' : 'fine')
+  const eating = home.eating || treats.eating
+  if (!eating) energyShown += (energy - energyShown) * (1 - Math.exp(-9 * dt))
+  screen.energy(energyShown, eating ? 'eating' : recovering && energy < 1 ? 'resting' : weary > 0 ? 'tired' : 'fine')
   if (weary > 0.2 && wipe && Math.random() < dt * 2.5) particles.bubbles(camera.localToWorld(new THREE.Vector3((Math.random() - 0.5) * 0.7, 0.24, -0.6)), 1, 0.3) // sweat, but soapy
 
   // Whoever is still dirty gets chatty if you just stand there.
@@ -1319,6 +1341,7 @@ function tick(dt) {
     },
   })
   haul.update(dt)
+  treats.update(dt, { calm, lookAt: camera.position })
   camera.getWorldDirection(world.gaze)
   world.lookAt.copy(wipe ? wipe.at : running ? clean.tip : camera.position)
   const mouth = screen.update(dt)
@@ -1391,7 +1414,7 @@ if (['localhost', '127.0.0.1'].includes(location.hostname)) {
         else if (curtain) reveal(1 / fps)
       }
     },
-    records, answer, cash, haul,
+    records, answer, cash, haul, treats,
     // What the crosshair is on right now.
     aimed() {
       const ray = gazeRay()

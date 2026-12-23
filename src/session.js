@@ -1,8 +1,10 @@
 // The game session: every rule of the game, with no graphics.
 // It takes player actions and reports what a player would notice.
 import { createEmergency } from './emergency.js'
+import { createFriendship } from './friendship.js'
 import { packDirt, packLines, unpackDirt, unpackLines } from './packing.js'
 import { createPerfection } from './perfection.js'
+import { TREATS, createPocket } from './pocket.js'
 import { createTossing } from './tossing.js'
 import { createTrash } from './trash.js'
 
@@ -152,11 +154,12 @@ function cellAt(grid, x, y) {
 // cash: money hidden around here: [{ id, amount }].
 // problems: what else is wrong at the houses in town, once the first job there is done: [{ id, house, pays, again, tasks, emergency }]. again: what it pays when it happens another time.
 // houses: what's in it for him once everything in a house is solved: { house: { bonus, treasure } }.
+// folks: who might become a friend, by the name of their house: see friendship.js.
 // emergency: { task, starts, grows } if it gets bigger by itself. Surfaces that come after it say so: after: the task. turned: what's different about them if it got as big as it gets.
 // practice: how many chores Clean has ever finished.
 // saved: what save() gave last time, if there was a last time.
 // pockets: what pockets() gave in the place he just came from. It wins over anything saved here.
-export function createSession({ surfaces, things, room, snacks = [], calls = [], tools = Object.keys(TOOLS), job, cash = [], problems = [], houses = {}, practice = 0, saved, pockets }) {
+export function createSession({ surfaces, things, room, snacks = [], calls = [], tools = Object.keys(TOOLS), job, cash = [], problems = [], houses = {}, folks = {}, practice = 0, saved, pockets }) {
   // A remembered number, or what it would be in a new game if the save makes no sense.
   const recall = (was, otherwise, most = Infinity) => (Number.isFinite(was) ? Math.min(most, Math.max(0, was)) : otherwise)
   const own = { ...plain(saved), ...plain(pockets) }
@@ -189,6 +192,8 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
   // One problem a day. today: the one Clean picked, and whether it's solved already. Then the rest wait until he has slept.
   const solved = new Set(problems.map(({ id }) => id).filter((id) => Array.isArray(own.solved) && own.solved.includes(id)))
   const perfection = createPerfection({ houses, problems, jobs, solved }, own)
+  const friendship = createFriendship(folks, own.friends)
+  const pocket = createPocket(own.pocket)
   const isOver = (id) => solved.has(id) && !perfection.isBack(id)
   const isOpen = ({ id, house }) => jobs[house] === 'done' && !isOver(id)
   const today = { problem: problems.find(({ id }) => id === plain(own.today).problem && !isOver(id))?.id ?? null, over: plain(own.today).over === true, fed: plain(own.today).fed === true }
@@ -248,6 +253,7 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
     } else jobs[job.id] = 'done'
     Object.assign(today, { problem: null, over: true })
     money += pays
+    if (friendship.worked(job.id)) events.push({ type: 'calmed', who: job.id })
     events.push(problem ? { type: 'solved', problem: problem.id, amount: pays } : { type: 'paid', job: job.id, amount: pays })
     if (!before && perfection.perfect(job.id)) events.push({ type: 'perfect', house: job.id })
   }
@@ -292,7 +298,7 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
     }
   }
 
-  const inPockets = () => ({ practice, energy, carried: { ...carried }, money, kept: [...kept], found: [...found], jobs: { ...jobs }, story: knowsStory, day, solved: [...solved], today: { ...today }, trouble: Object.fromEntries([...emergencies].map(([id, each]) => [id, each.save()])), ...perfection.save() })
+  const inPockets = () => ({ practice, energy, carried: { ...carried }, money, kept: [...kept], found: [...found], jobs: { ...jobs }, story: knowsStory, day, solved: [...solved], today: { ...today }, trouble: Object.fromEntries([...emergencies].map(([id, each]) => [id, each.save()])), friends: friendship.save(), pocket: pocket.save(), ...perfection.save() })
   const remembered = (some) => Object.fromEntries(some.map(([id, grid]) => [id, remember(grid)]))
 
   return {
@@ -458,6 +464,37 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
     jobs: () => ({ ...jobs }),
     money: () => money,
 
+    // How somebody feels about Clean: { points, most, upset: { over } }, or null for a stranger. upset: null if they're fine.
+    friend: friendship.look,
+    // What they'd like to hear from him: { id, ask, replies }, or null. kind: 'small' talk once a day, or 'paid' once after a job.
+    chat: (id, kind) => (jobs[id] ? friendship.chat(id, kind, day) : null),
+    // He says one of those things. Says what came of it: { back, feels, tip, gives, upset }. Whatever it is, he keeps his pay.
+    reply(id, kind, index) {
+      const came = jobs[id] ? friendship.reply(id, kind, index, day) : null
+      if (!came) return null
+      money += came.tip
+      if (came.gives) pocket.put(came.gives)
+      return came
+    },
+    // What would calm somebody down: a 'song', a 'snack' if he has one ready, or the right one of a few 'words'.
+    comforts: (id) => friendship.comforts(id).map((each) => (each.way === 'snack' ? { ...each, ready: pocket.has('mint') } : each)),
+    comfort: (id, way, index) => (way === 'snack' && !(friendship.look(id)?.upset && pocket.take('mint')) ? null : friendship.comfort(id, way, index)),
+
+    // The little things in his pocket: { mint: 2 }.
+    pocket: pocket.save,
+    // Uses one up, if he needs it now: a mint for energy, or a fresh rag instead of the one he has.
+    use(thing) {
+      const { energy: gives } = TREATS[thing]
+      const needed = gives ? energy <= NOT_HUNGRY : !trash.carried() && (bare || carried.rag > 0)
+      if (!needed || !pocket.take(thing)) return false
+      if (gives) perkUp(gives)
+      else {
+        carried.rag = 0
+        bare = false
+      }
+      return true
+    },
+
     // The tools Clean can use here.
     tools: () => Object.keys(TOOLS).filter(has),
     // Takes the tools this customer lends, to keep. Says which ones he didn't have yet.
@@ -491,6 +528,7 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
       day++
       Object.assign(today, { problem: null, over: false, fed: false })
       for (const each of emergencies.values()) each.rest()
+      friendship.wake(day, (id) => jobs[id] === 'done')
       perkUp(1)
       larder = [...snacks]
       events.push({ type: 'new day', day })

@@ -1,4 +1,6 @@
 // Pretend hands for checking the game in a browser: import this from the console on localhost.
+import { HER_FRIENDSHIP } from '/src/herchats.js'
+
 const T = window.testing
 const send = (target, event) => target.dispatchEvent(event)
 export const mouse = (type, x, y) => send(type === 'mousedown' ? T.renderer.domElement : window, new MouseEvent(type, { clientX: x, clientY: y, button: 0, bubbles: true }))
@@ -408,10 +410,25 @@ export const everything = () => ({
   energy: energy(), snacks: T.session().snacks().length, practice: T.session().practice(), badge: document.getElementById('rank').textContent, ...fullness(),
 })
 
-// Listens to a whole conversation. Says how long it took.
+// What he says when somebody asks him something. kind: false says the worst thing. way: 1 sings, 2 gives a mint and 3 looks for words.
+export const manners = { kind: true, way: 1, said: [] }
+const answers = [...Object.values(HER_FRIENDSHIP.chats).flat(), ...HER_FRIENDSHIP.words].flatMap(({ replies }) => replies)
+export function answer() {
+  const cards = T.screen.asking
+  if (!cards) return
+  const worth = ({ say }) => {
+    const { feels, right } = answers.find((each) => each.say === say) ?? {}
+    return (feels ?? (right ? 1 : 0)) * (manners.kind ? 1 : -1)
+  }
+  const chat = cards.some(({ say }) => answers.some((each) => each.say === say))
+  const best = chat ? cards.map(worth).reduce((at, value, i, all) => (value > all[at] ? i : at), 0) : manners.way - 1
+  manners.said.push(cards[best].say)
+  tap(`Digit${best + 1}`)
+}
+// Listens to a whole conversation, and answers. Says how long it took.
 export function listen(most = 90) {
   const from = step(2)
-  while (T.screen.talking && step() - from < most);
+  while (T.screen.talking && step() - from < most) answer()
   return +(step() - from).toFixed(1)
 }
 // Presses E and waits until Clean is through the door.

@@ -2,6 +2,7 @@
 // A new customer means a new entry here and a place to clean.
 import { AFTER } from './bigday.js'
 import { HER_HOUSE, NOSY } from './herhouse.js'
+import { HER_FRIENDSHIP, HER_TEMPER } from './herchats.js'
 import { HER_DAY } from './herlines.js'
 import { HER_PROBLEMS } from './herproblems.js'
 import { HER_SWIM } from './pooltrouble.js'
@@ -51,6 +52,7 @@ export const GERMAPHOBE = {
   ...HER_DAY,
   ...HER_SWIM,
   ...AFTER,
+  ...HER_TEMPER,
   taskDone: {
     table: ['Tabletha! You are GLOWING! I could eat off you! I WON\'T! But I COULD!'],
     rug: ['The party is OVER. Nobody invited me anyway.'],
@@ -373,6 +375,7 @@ export const JOBS = {
     ],
     words: 'Germs in the living room', // what the first job is called, once it's one of many
     problems: HER_PROBLEMS,
+    friendship: HER_FRIENDSHIP,
     house: { bonus: 50, treasure: 'golden soap' }, // for the day all of it is solved
     perfect: { party: 'Go to the living room. NOW', prize: 'See what Vaultaire is hiding', back: 'AGAIN', all: 'PERFECT' }, // what the list says from then on
     cash: [
@@ -412,7 +415,9 @@ export const JOBS = {
 
 // Every other problem in town, for the rules.
 export const PROBLEMS = Object.values(JOBS).flatMap(({ id: house, problems }) => problems.map(({ id, pays, again, tasks, emergency }) => ({ id, house, pays, again, tasks: tasks.map((task) => task.id), emergency })))
-// What everything in a house being solved is good for.
 // Who might phone, and after how many chores ever.
 export const CALLS = Object.values(JOBS).map(({ id, after }) => ({ id, after }))
+// What everything in a house being solved is good for.
 export const HOUSES = Object.fromEntries(Object.values(JOBS).map(({ id, house }) => [id, house]))
+// Who might become a friend, what they like to talk about, and what sets them off.
+export const FOLKS = Object.fromEntries(Object.values(JOBS).map(({ id, friendship }) => [id, friendship]))

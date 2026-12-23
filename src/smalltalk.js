@@ -1,0 +1,208 @@
+// Talking with somebody who listens: what they ask, what Clean says back, and calming them down when they boil over.
+import * as THREE from 'three'
+import { mesh, painting } from './look.js'
+import { CLEAN_SINGING, SONGS } from './herchats.js'
+
+const EARSHOT = 3.6 // walk further than this from where you were asked, and you've left it unanswered
+
+// A little speech bubble over somebody's head: there's something to talk about.
+function createMark() {
+  const draw = (paint, ink, words) => painting(256, 220, (g) => {
+    g.clearRect(0, 0, 256, 220)
+    g.lineWidth = 14
+    g.lineJoin = 'round'
+    g.strokeStyle = '#2b1745'
+    g.fillStyle = paint
+    g.beginPath()
+    g.roundRect(18, 16, 220, 140, 62)
+    g.stroke()
+    g.fill()
+    g.beginPath()
+    g.moveTo(92, 150)
+    g.lineTo(106, 206)
+    g.lineTo(150, 150)
+    g.stroke()
+    g.fill()
+    g.fillRect(84, 130, 76, 24)
+    g.fillStyle = ink
+    words(g)
+  })
+  const dots = draw('#ffffff', '#ff5f93', (g) => [72, 128, 184].forEach((x) => {
+    g.beginPath()
+    g.arc(x, 87, 17, 0, 7)
+    g.fill()
+  }))
+  const angry = draw('#ff4b2e', '#ffffff', (g) => {
+    g.font = '400 128px "Darumadrop One", "Comic Sans MS", sans-serif'
+    g.textAlign = 'center'
+    g.fillText('!!', 128, 132)
+  })
+  const looks = [dots, angry].map((map) => new THREE.MeshBasicMaterial({ map, transparent: true, toneMapped: false, depthWrite: false }))
+  const sign = mesh(new THREE.PlaneGeometry(0.44, 0.378), looks[0], [0, 0, 0], [0, 0, 0], { cast: false, receive: false })
+  sign.renderOrder = 4
+  sign.visible = false
+  return { sign, looks }
+}
+
+// id: whose house. who: how they talk, with lines for all of this. body: { center, radius, lid(out), heat, bump(hard), boiling, sing }.
+// out: where things they give him come from.
+export function createSmallTalk(game, { id, who, body, scene, out = () => body.center }) {
+  const { camera, clean, particles, screen, sound, treats } = game
+  const session = () => game.session()
+  const { sign, looks } = createMark()
+  scene.add(sign)
+  const turns = {}
+  // Everything they can say about something, one after the other.
+  const next = (kind) => who[kind][(turns[kind] = (turns[kind] ?? -1) + 1) % who[kind].length]
+  const line = (text, speaker = who) => ({ speaker, text })
+  const asked = new THREE.Vector3() // where he stood when they asked
+  let mine = false // whether it's them he hasn't answered yet
+  let singing = 0
+  let time = 0
+  const steamAt = new THREE.Vector3()
+  const show = (change) => screen.friend({ name: who.name, ...session().friend(id) }, change)
+  const boils = () => Boolean(session().friend(id)?.upset)
+
+  // A question that waits for an answer.
+  const question = (text, replies, pick) => ({
+    speaker: who, text, replies,
+    pick(i) {
+      mine = false
+      return pick(i)
+    },
+  })
+  const wait = (step) => [() => {
+    asked.copy(clean.body)
+    mine = true
+    show()
+    if (game.firstTime('somebody asked him something')) screen.hint('Press <kbd>1</kbd>, <kbd>2</kbd> or <kbd>3</kbd> to say something back. What you say matters!', 12)
+    return 0
+  }, step]
+
+  function asking(kind) {
+    const chat = session().chat(id, kind)
+    if (!chat) return []
+    return wait(question(chat.ask, chat.replies.map(({ say }) => ({ say })), (i) => {
+      const { back, feels } = chat.replies[i]
+      const react = () => {
+        const came = session().reply(id, kind, i)
+        show(came.feels)
+        game.save()
+        if (came.upset) {
+          boilOver()
+          return 0.9
+        }
+        body.bump(1.6)
+        sound.fond()
+        particles.hearts(body.center, came.feels > 0 ? 12 : 0)
+        return Math.max(0.7, came.tip && game.pocket(out(), came.tip), came.gives ? treats.give(came.gives, out()) : 0)
+      }
+      const { gives } = chat.replies[i]
+      return feels < 0 ? [react, line(back)] : [line(back), react, ...(gives ? [treats.line(gives)] : [])]
+    }))
+  }
+
+  function boilOver() {
+    body.bump(3)
+    sound.kettle()
+    particles.steam(body.lid(steamAt), 16, 1.2)
+  }
+  function cool() {
+    const { points } = session().friend(id)
+    return (calm) => {
+      if (!calm) return 0
+      show(session().friend(id).points - points)
+      game.save()
+      sound.cooling()
+      body.bump(-3)
+      particles.steam(body.lid(steamAt), 40, 1.6)
+      particles.hearts(body.center, 14)
+      return 1.3
+    }
+  }
+  // They boil, and there's more than one way to do something about it.
+  function soothing(dare = next('dares')) {
+    const ways = session().comforts(id)
+    if (!ways.length) return []
+    const snack = ways.find(({ way }) => way === 'snack')
+    const { replies } = ways.find(({ way }) => way === 'words')
+    const done = cool()
+    return wait(question(dare, [
+      { say: 'Sing a little song' },
+      { say: 'Offer a wrapped mint', off: !snack.ready, note: snack.ready ? '' : 'none in your pocket' },
+      { say: 'Find the right words' },
+    ], (i) => [sing, share, speak][i]()))
+
+    function sing() {
+      const which = Math.max(0, (turns.songs = (turns.songs ?? -1) + 1)) % SONGS.length
+      return [
+        () => {
+          sound.song(which)
+          singing = 2.9
+          return 0
+        },
+        line(SONGS[which], CLEAN_SINGING),
+        () => done(session().comfort(id, 'song')?.calm),
+        line(next('sungTo')),
+      ]
+    }
+    function share() {
+      return [
+        () => {
+          sound.crinkle()
+          return treats.share('mint', () => body.center)
+        },
+        () => (sound.munch(), done(session().comfort(id, 'snack')?.calm)),
+        line(next('minted')),
+      ]
+    }
+    function speak() {
+      return wait(question(next('well'), replies.map(({ say }) => ({ say })), (i) => {
+        const { calm, back } = session().comfort(id, 'words', i)
+        if (calm) return [() => done(true), line(back)]
+        return [() => (boilOver(), 0.5), line(back), ...soothing(next('dareAgain'))]
+      }))
+    }
+  }
+
+  return {
+    get boils() { return boils() },
+    asking,
+    // Starts whatever there is to talk about. Says whether there was anything.
+    start(onEnd) {
+      const { upset } = session().friend(id)
+      const steps = upset ? [line(upset.over === 'words' ? next('wasRude') : upset.over), ...soothing()] : session().chat(id, 'paid') ? asking('paid') : asking('small')
+      if (!steps.length) return false
+      screen.dismissHint()
+      screen.converse(steps, { onEnd: () => onEnd(boils()) })
+      return true
+    },
+    // Lines for whoever is boiling, whatever they were going to say.
+    mood: (someone, kind) => (someone === who && boils() && ['waiting', 'chat', 'perfect', 'floating', 'rolling', 'running', 'poked'].includes(kind) ? who.boiling : null),
+    get singing() { return singing > 0 },
+    // cold: true while there are bigger things going on. free: whether there's time for a chat. seen: whether they're in sight.
+    update(dt, { cold, free, seen, calm }) {
+      time += dt
+      const boiling = boils() && !cold
+      body.boiling = boiling
+      if (mine && !screen.asking && !screen.talking) mine = false
+      if (mine && screen.asking && asked.distanceTo(clean.body) > EARSHOT) {
+        mine = false
+        screen.leaveIt()
+      }
+      if (singing > 0 && (singing -= dt) > 0 && Math.random() < dt * 6) {
+        const away = body.center.sub(camera.position).setY(0).normalize()
+        particles.notes(camera.position.clone().addScaledVector(away, 0.7).add(steamAt.set(0, -0.2, 0)), away.multiplyScalar(1.3), 1)
+      }
+      if (seen && body.heat > 0.3 && Math.random() < dt * 26 * body.heat) particles.steam(body.lid(steamAt), 1, 0.7)
+      sign.visible = seen && free && !cold && !screen.talking && (boiling || Boolean(session().chat(id, 'paid') ?? session().chat(id, 'small')))
+      if (!sign.visible) return
+      sign.material = looks[boiling ? 1 : 0]
+      sign.position.copy(body.center)
+      sign.position.y += body.radius + 0.34 + (calm ? 0 : 0.035 * Math.sin(time * 3.2))
+      sign.quaternion.copy(camera.quaternion)
+      if (!calm) sign.rotateZ(boiling ? Math.sin(time * 21) * 0.07 : Math.sin(time * 1.9) * 0.05)
+    },
+    showAll: () => (sign.visible = true),
+  }
+}

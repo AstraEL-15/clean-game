@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Clean the desk</title>
-<meta name="claude:search" content="A silly first-person cleaning game about odd jobs in a town of talking things. The player walks around with big yellow rubber gloves. In the room behind a laundromat they scrub a ticklish desk, vacuum lines into a fluffy rug, dust cobwebs, throw runaway laundry and make a sleepy bed. Then the phone rings: Ms. Germaphobe, a cotton swab living in a soap bubble, pays for getting the germs out of her living room, lends a spray bottle and a vampire vacuum, and hides a little cash around the house. A new game opens with a two-minute cartoon: a lemon meets a box of baking soda, their fizzy son Clean loses his best friend to a gold sponge trophy, and a rival called Cleaner splashes him with a sports car. A cozy cartoon take on pressure-washing games. Bright chunky 3D with googly eyes, soap bubbles and a hungry washing machine. Played with a keyboard and mouse.">
+<meta name="claude:search" content="A silly first-person cleaning game about odd jobs in a town of talking things. The player walks around with big yellow rubber gloves. In the room behind a laundromat they scrub a ticklish desk, vacuum lines into a fluffy rug, dust cobwebs, throw runaway laundry and make a sleepy bed. Then the phone rings: Ms. Germaphobe, a cotton swab living in a soap bubble, pays for getting the germs out of her living room, lends a spray bottle and a vampire vacuum, and hides a little cash around the house. She asks silly questions, and the reply the player picks changes tips, snacks and friendship, or makes her boil like a kettle until somebody sings to her. A new game opens with a two-minute cartoon: a lemon meets a box of baking soda, their fizzy son Clean loses his best friend to a gold sponge trophy, and a rival called Cleaner splashes him with a sports car. A cozy cartoon take on pressure-washing games. Bright chunky 3D with googly eyes, soap bubbles and a hungry washing machine. Played with a keyboard and mouse.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -39,6 +39,28 @@ kbd { font: inherit; font-weight: 900; background: var(--foam); color: var(--ink
 #says { position: fixed; left: 50%; bottom: 5vh; width: max-content; min-width: 230px; max-width: min(660px, 88vw); transform: translate(-50%, 16px) scale(.94); opacity: 0; transition: transform .22s cubic-bezier(.3, 1.8, .5, 1), opacity .12s; background: var(--foam); border-radius: 26px; padding: 20px 28px 18px; font-size: 22px; line-height: 1.3; font-weight: 900; box-shadow: 0 7px 0 var(--ink); pointer-events: none; }
 #says.on { transform: translate(-50%, 0); opacity: 1; }
 #says b { position: absolute; left: 22px; top: -19px; background: var(--pink); color: #fff; font: 400 21px/1 var(--loud); padding: 7px 15px 8px; border-radius: 14px; rotate: -2.5deg; white-space: nowrap; }
+
+/* What Clean could say back. The bubble of whoever asked moves up to make room. */
+#replies { position: fixed; left: 50%; bottom: 4vh; width: max-content; max-width: min(620px, 88vw); margin: 0; padding: 0; list-style: none; display: grid; gap: 11px; transform: translateX(-50%); }
+#replies[hidden], #friend[hidden], #pocket[hidden], #pocket [hidden] { display: none; }
+#replies li { display: flex; align-items: center; gap: 13px; padding: 10px 22px 11px 12px; background: var(--glove); border-radius: 19px; box-shadow: 0 6px 0 var(--ink); font-size: 19px; line-height: 1.25; font-weight: 900; cursor: pointer; transform: rotate(calc((var(--turn) - 1) * .55deg)); transition: transform .14s cubic-bezier(.3, 1.8, .5, 1), background .1s; animation: speak-up .34s calc(var(--turn) * .07s) cubic-bezier(.3, 1.7, .5, 1) backwards; }
+#replies li.at { background: #fff; transform: translateX(10px) scale(1.035); }
+#replies li.off { background: #cfc3dd; color: #6d5a85; cursor: default; }
+#replies kbd { flex: none; background: var(--ink); color: #fff; box-shadow: none; }
+#replies small { margin-left: auto; padding-left: 8px; font-size: 14px; }
+.asking #says { bottom: calc(4vh + var(--replies) + 20px); }
+.asking #verb { visibility: hidden; }
+@keyframes speak-up { from { opacity: 0; transform: translateY(46px) scale(.8); } }
+
+/* How much somebody likes him: five bubbles that fill up with a heart. */
+#friend { position: fixed; right: 26px; top: 92px; display: grid; justify-items: end; gap: 7px; pointer-events: none; transform: translateX(340px); visibility: hidden; transition: transform .4s cubic-bezier(.3, 1.4, .5, 1), visibility 0s .4s; }
+#friend.on { transform: none; visibility: visible; transition-delay: 0s; }
+#friend b { background: var(--pink); color: #fff; font: 400 19px/1 var(--loud); padding: 7px 14px 9px; border-radius: 13px; rotate: 1.5deg; white-space: nowrap; }
+#friend p { display: flex; gap: 6px; margin: 0; padding: 8px 11px; background: rgba(43, 23, 69, .72); border-radius: 21px; }
+#friend i { position: relative; width: 30px; height: 30px; border-radius: 50%; background: rgba(255, 255, 255, .16); box-shadow: inset 0 0 0 2.5px rgba(255, 255, 255, .75), inset 5px 6px 0 -2px rgba(255, 255, 255, .5); }
+#friend i::before { content: ""; position: absolute; inset: 5px 4px 3px; background: linear-gradient(to top, #ff5f93 calc(var(--fill) * 100%), transparent calc(var(--fill) * 100%)); clip-path: path("M11 21C3 15 0 11 0 6.500A5.600 5.600 0 0 1 11 4A5.600 5.600 0 0 1 22 6.500C22 11 19 15 11 21Z"); }
+#friend i.new { animation: tick .5s cubic-bezier(.3, 2.2, .5, 1); }
+#friend.upset b { background: #e02d1b; animation: ring .09s infinite alternate linear; }
 
 #hint { position: fixed; left: 50%; top: 26px; transform: translateX(-50%); width: max-content; max-width: 92vw; background: var(--ink); color: #fff; border-radius: 16px; padding: 10px 20px 11px; opacity: 0; transition: opacity .25s; pointer-events: none; text-align: center; }
 #hint.on { opacity: 1; }
@@ -77,6 +99,13 @@ kbd { font: inherit; font-weight: 900; background: var(--foam); color: var(--ink
 .badge small { background: var(--pink); color: #fff; font: 900 13px/1 Nunito, system-ui, sans-serif; padding: 5px 12px 6px; }
 .badge b { font: 400 21px/1 var(--loud); padding: 7px 14px 10px; white-space: nowrap; }
 #energy .badge { position: absolute; left: 4px; bottom: calc(100% + 11px); rotate: -3deg; }
+/* His pocket: what people gave him for later. */
+#pocket { position: absolute; right: 0; bottom: calc(100% + 11px); display: flex; gap: 6px; padding: 5px 9px 5px 15px; background: rgba(43, 23, 69, .72); border-radius: 17px; }
+#pocket kbd { position: absolute; left: -9px; top: -10px; }
+#pocket > div { position: relative; display: block; width: 38px; height: 38px; opacity: .75; }
+#pocket > div svg { width: 100%; height: 100%; overflow: visible; }
+#pocket > div.ready { opacity: 1; animation: foam .5s infinite alternate ease-in-out; }
+#pocket > div::after { content: attr(data-amount); position: absolute; right: -5px; bottom: -7px; color: #fff; font: 400 19px/1 var(--loud); -webkit-text-stroke: 4px var(--ink); paint-order: stroke fill; }
 #promotion { position: fixed; left: 50%; top: 20vh; border-radius: 30px; box-shadow: 0 9px 0 var(--ink); transform: translate(-50%, -70vh) rotate(-14deg); opacity: 0; transition: transform .45s cubic-bezier(.3, 1.5, .5, 1), opacity .2s; }
 #promotion.on { transform: translate(-50%, 0) rotate(-3deg); opacity: 1; }
 #promotion small { font-size: 23px; padding: 11px 34px 12px; }
@@ -139,7 +168,7 @@ kbd { font: inherit; font-weight: 900; background: var(--foam); color: var(--ink
 #story kbd { box-shadow: none; padding: 0 8px 1px; margin-right: 3px; }
 #skip { pointer-events: auto; cursor: pointer; border: 0; background: none; color: inherit; padding: 5px 8px; border-radius: 11px; }
 #skip:hover { background: rgba(255, 255, 255, .18); }
-.watching :is(#aim, #tools, #energy, #verb, #hint, #promotion, #phone, #list, #money) { display: none; }
+.watching :is(#aim, #tools, #energy, #verb, #hint, #promotion, #phone, #list, #money, #replies, #friend) { display: none; }
 .watching #says { bottom: 5.5vh; }
 /* On the way somewhere: a wall of suds with a hole that closes. */
 #trip { position: fixed; inset: 0; display: grid; place-content: center; gap: 12px; padding: 24px; text-align: center; color: var(--ink); pointer-events: none; }
@@ -155,7 +184,7 @@ kbd { font: inherit; font-weight: 900; background: var(--foam); color: var(--ink
 #trip span { font-size: 21px; font-weight: 900; }
 
 /* Lifted above the speech bubble when there's no room beside it. */
-@media (max-width: 1290px) { #energy { bottom: 172px; } }
+@media (max-width: 1290px) { #energy { bottom: 172px; } #pocket { right: auto; left: calc(100% + 17px); bottom: 9px; } .asking #energy { visibility: hidden; } }
 @media (max-width: 1000px) { #energy { width: 190px; height: 58px; } #energy .face { top: 8px; } #energy span { font-size: 18px; right: 14px; } }
 
 @media (max-height: 760px) { #phone { width: 150px; gap: 6px; } #phone b { font-size: 18px; } #list { padding: 12px 15px 11px; width: 236px; } #list h2 { font-size: 20px; margin-bottom: 7px; } #list ul { gap: 5px; } #list li { font-size: 14.5px; } #list strong { margin-top: 8px; font-size: 18px; } }
@@ -210,6 +239,10 @@ input[type=range] { width: 130px; height: 28px; accent-color: var(--glove); }
 </ul>
 <div id="energy" role="meter" aria-label="Clean's energy" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" data-mood="fine" hidden>
   <div class="badge"><small>Hello, I'm</small><b id="rank">new here</b></div>
+  <div id="pocket" aria-label="In Clean's pocket" hidden><kbd>F</kbd>
+    <div data-treat="mint" title="A wrapped mint" hidden><svg viewBox="0 0 40 40" aria-hidden="true"><g fill="#fff" stroke="#2b1745" stroke-width="2.500" stroke-linejoin="round"><path d="M12 20 1 12l3 8-3 8zM28 20l11-8-3 8 3 8z" fill="#ff9dc2"/><circle cx="20" cy="20" r="11"/></g><path d="M20 9a11 11 0 0 1 9 4.700L20 20zM31 20a11 11 0 0 1-5.500 9.500L20 20zM20 31a11 11 0 0 1-9-4.700L20 20zM9 20a11 11 0 0 1 5.500-9.500L20 20z" fill="#7fe3c4"/></svg></div>
+    <div data-treat="fresh rag" title="A sealed clean rag" hidden><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="4" y="4" width="32" height="33" rx="5" fill="#dff6ff" stroke="#2b1745" stroke-width="2.500"/><rect x="4" y="4" width="32" height="8" rx="4" fill="#ff5f93" stroke="#2b1745" stroke-width="2.500"/><path d="M10 18q10-4 20 0v13q-10 4-20 0z" fill="#ffd21f"/><circle cx="16.500" cy="24" r="1.900" fill="#2b1745"/><circle cx="23.500" cy="24" r="1.900" fill="#2b1745"/></svg></div>
+  </div>
   <span>snack time?</span>
   <div class="soap"><svg class="face" viewBox="0 0 42 30" aria-hidden="true">
     <g class="is-fine"><circle cx="10" cy="9" r="3.6"/><circle cx="32" cy="9" r="3.6"/><path d="M13 18q8 9 16 0"/></g>
@@ -235,6 +268,8 @@ input[type=range] { width: 130px; height: 28px; accent-color: var(--glove); }
 <div id="promotion" class="badge" role="status"><small>Promoted! Hello, I'm</small><b></b></div>
 <div id="story" hidden><p><button id="skip" type="button"><kbd>Esc</kbd> skip the story</button><span><kbd>E</kbd> next</span></p></div>
 <div id="says" role="status"><b></b><span></span></div>
+<ol id="replies" aria-label="What Clean could say" hidden></ol>
+<div id="friend" role="status"><b></b><p></p></div>
 <div id="trip" role="status" hidden><b></b><span></span></div>
 <main id="menu">
   <h1 id="title">This room is filthy</h1>
@@ -246,6 +281,7 @@ input[type=range] { width: 130px; height: 28px; accent-color: var(--glove); }
     <span><kbd>Hold click</kbd> use tool</span>
     <span><kbd>E</kbd> talk, grab, throw, eat, doors</span>
     <span><kbd>P</kbd> phone</span>
+    <span><kbd>F</kbd> use what is in your pocket</span>
     <span><kbd>Tab</kbd> pick a problem</span>
     <span><kbd>1</kbd> rag</span>
     <span><kbd>2</kbd> spray</span>

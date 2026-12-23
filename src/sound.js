@@ -484,6 +484,40 @@ export function createSound() {
     hum() {
       ;[[4, 0, 0.3], [7, 0.32, 0.3], [11, 0.64, 0.8]].forEach(([n, after, length]) => tone({ from: note(n, 508), to: note(n, 523.3), after, length, loud: 0.13, attack: 0.05, type: 'sawtooth', vowel: [[330, 1.8], [900, 0.6]] }))
     },
+    // Somebody has had ENOUGH, and she's also a kettle.
+    kettle() {
+      ;[[700, 1950, 0], [716, 1990, 0.02]].forEach(([from, to, after]) => tone({ from, to, after, length: 1.35, loud: 0.05, attack: 0.55, type: 'triangle' }))
+      hiss({ hz: 3400, length: 1.3, loud: 0.07, q: 0.8, after: 0.25 })
+      for (let i = 0; i < 9; i++) hiss({ hz: 1500, length: 0.03, loud: 0.1, after: 0.35 + i * 0.095, q: 3 }) // the lid
+    },
+    // And off the stove.
+    cooling() {
+      hiss({ hz: 2600, length: 1.5, loud: 0.2, q: 0.4 })
+      tone({ from: 1500, to: 260, length: 0.9, loud: 0.07, type: 'triangle' })
+      ;[0, 4, 7, 12].forEach((n, i) => tone({ from: note(n), after: 0.75 + i * 0.09, length: 0.6, loud: 0.09 }))
+    },
+    // Somebody likes him a bit more.
+    fond() {
+      ;[7, 12, 16].forEach((n, i) => tone({ from: note(n), after: i * 0.085, length: 0.5, loud: 0.1 }))
+    },
+    // Clean sings. which: the first, second or third thing he knows.
+    song(which) {
+      const [tune, beat] = [
+        [[[7, 1], [9, 1], [7, 1], [4, 1], [0, 0.5], [2, 0.5], [4, 1], [2, 1], [0, 2]], 0.26],
+        [[[0, 1], [4, 1], [7, 1.5], [9, 0.5], [7, 1], [4, 1], [2, 1], [4, 0.5], [2, 0.5], [0, 2]], 0.25],
+        [[[12, 0.5], [9, 0.5], [7, 1], [9, 0.5], [7, 0.5], [4, 1], [2, 0.5], [4, 0.5], [7, 1], [0, 2]], 0.27],
+      ][which % 3]
+      let after = 0
+      tune.forEach(([n, long], i) => {
+        const hz = note(n, 261.6)
+        tone({ from: hz * 0.94, to: hz, after, length: long * beat * 1.12, loud: 0.24, attack: 0.03, type: 'sawtooth', vowel: VOWELS[i % 4] })
+        if (i % 2 === 0) tone({ from: note(n < 7 ? 0 : 7, 130.8), after, length: 0.4, loud: 0.07, type: 'triangle' })
+        after += long * beat
+      })
+    },
+    crinkle() {
+      for (let i = 0; i < 9; i++) hiss({ hz: 3800 + Math.random() * 2600, length: 0.03, loud: 0.13, after: i * 0.032 + Math.random() * 0.02, q: 2 })
+    },
     // Lemon meets baking soda.
     fizz(seconds = 1) {
       hiss({ hz: 5200, length: seconds, loud: 0.13, q: 0.5, type: 'highpass' })

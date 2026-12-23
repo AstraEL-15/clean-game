@@ -9,11 +9,11 @@ const size = new THREE.Vector3()
 const FORWARD = new THREE.Vector3(0, 0, 1)
 
 class Pool {
-  constructor(geometry, material, count, { gravity = 0, drag = 0, faceCamera = false, wobble = 0, shape }) {
+  constructor(geometry, material, count, { gravity = 0, drag = 0, faceCamera = false, upright = false, wobble = 0, shape }) {
     this.mesh = new THREE.InstancedMesh(geometry, material, count)
     this.mesh.frustumCulled = false
     this.mesh.count = 0
-    Object.assign(this, { count, gravity, drag, faceCamera, wobble, shape, live: [] })
+    Object.assign(this, { count, gravity, drag, faceCamera, upright, wobble, shape, live: [] })
   }
   add(position, velocity, life, scale) {
     if (this.live.length >= this.count) this.live.shift()
@@ -36,7 +36,7 @@ class Pool {
       bit.angle += bit.turn * dt
       turn.identity()
       if (this.faceCamera) turn.copy(camera.quaternion)
-      turn.multiply(spin.setFromAxisAngle(FORWARD, bit.angle))
+      turn.multiply(spin.setFromAxisAngle(FORWARD, this.upright ? Math.sin(bit.angle) * 0.3 : bit.angle))
       size.setScalar(bit.scale * this.shape(bit.age / bit.life))
       this.mesh.setMatrixAt(i, matrix.compose(bit.position, turn, size))
     })
@@ -77,6 +77,12 @@ function starGeometry() {
   return new THREE.ShapeGeometry(star)
 }
 
+const heartShape = () => new THREE.Shape().moveTo(0, -1).bezierCurveTo(-1.5, 0.1, -1.05, 1.05, -0.5, 1.05).bezierCurveTo(-0.2, 1.05, 0, 0.8, 0, 0.55).bezierCurveTo(0, 0.8, 0.2, 1.05, 0.5, 1.05).bezierCurveTo(1.05, 1.05, 1.5, 0.1, 0, -1)
+const noteShapes = () => [
+  new THREE.Shape().absellipse(-0.45, -0.75, 0.42, 0.3, 0, Math.PI * 2, false, 0.35),
+  new THREE.Shape().moveTo(-0.17, -0.7).lineTo(0, -0.7).lineTo(0, 0.55).bezierCurveTo(0.5, 0.45, 0.65, 0.1, 0.45, -0.3).bezierCurveTo(0.95, 0.2, 0.75, 0.9, 0, 1.1).lineTo(-0.17, 1.1),
+]
+
 export function createParticles(scene) {
   const popIn = (t) => Math.min(1, t * 8)
   const bubbles = new Pool(new THREE.SphereGeometry(1, 18, 14), bubbleMaterial, 160, {
@@ -95,7 +101,16 @@ export function createParticles(scene) {
   const fluff = new Pool(new THREE.IcosahedronGeometry(1, 1), toon(0xe9dcf2, { grain: 0.5, rim: 0.6 }), 110, {
     gravity: -0.9, drag: 1.5, wobble: 0.5, shape: (t) => popIn(t) * (1 - t ** 4),
   })
-  const pools = [bubbles, dust, stars, mist, fluff]
+  // Out of kettles, and out of anyone who is as angry as one.
+  const steam = new Pool(new THREE.SphereGeometry(1, 12, 9), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.72, depthWrite: false }), 90, {
+    gravity: 0.9, drag: 1.7, wobble: 0.3, shape: (t) => popIn(t * 1.5) * (0.45 + t) * (1 - t ** 3),
+  })
+  const flat = (shape, color) => new Pool(new THREE.ShapeGeometry(shape, 8), new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, toneMapped: false }), 40, {
+    gravity: 0.25, drag: 1.4, wobble: 0.35, faceCamera: true, upright: true, shape: (t) => popIn(t) * (1 - t ** 5),
+  })
+  const hearts = flat(heartShape(), 0xff4f8b)
+  const notes = flat(noteShapes(), 0x2b1745)
+  const pools = [bubbles, dust, stars, mist, fluff, steam, hearts, notes]
   for (const pool of pools) scene.add(pool.mesh)
   bubbles.mesh.renderOrder = 3
 
@@ -112,6 +127,16 @@ export function createParticles(scene) {
     },
     fluff(at, push, count) {
       for (let i = 0; i < count; i++) fluff.add(at.clone().add(scatter(0.24, -0.06, 0.24)), scatter(0.5, -0.3, 0.5).add(push), 1 + Math.random() * 1.2, 0.006 + Math.random() ** 2 * 0.02)
+    },
+    steam(at, count, strength = 1) {
+      for (let i = 0; i < count; i++) steam.add(at.clone().add(scatter(0.24, 0.03, 0.24)), scatter(0.9, 1.4, 0.9).multiplyScalar(strength), 0.7 + Math.random() * 0.8, 0.045 + Math.random() * 0.06)
+    },
+    hearts(at, count) {
+      for (let i = 0; i < count; i++) hearts.add(at.clone().add(scatter(0.9, 0.3, 0.9)), scatter(0.7, 1.1, 0.7), 1.1 + Math.random() * 0.9, 0.035 + Math.random() * 0.04)
+    },
+    // push: which way the music goes.
+    notes(at, push, count) {
+      for (let i = 0; i < count; i++) notes.add(at.clone().add(scatter(0.3, 0.1, 0.3)), scatter(0.5, 0.7, 0.5).add(push), 1.2 + Math.random() * 0.6, 0.04 + Math.random() * 0.03)
     },
     // A cone of droplets that lands on the target.
     mist(from, to, count = 26) {

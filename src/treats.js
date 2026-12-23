@@ -1,0 +1,208 @@
+// The little things people give Clean: what they look like, and what happens when he uses one.
+import * as THREE from 'three'
+import { GooglyEye, box, clamp, group, mesh, painting, smooth, toon } from './look.js'
+import { SEALED_RAG, WRAP_STAR } from './herchats.js'
+
+const LAST = { mint: 1.15, 'fresh rag': 0.95 } // seconds it takes to use one
+const OPENS = 0.42 // when the wrapper comes off
+const CRUNCH = [0.62, 0.8, 0.98]
+
+// A mint with a cap, a chain and a record deal.
+function mint() {
+  const swirl = painting(256, 128, (g) => {
+    g.fillStyle = '#ffffff'
+    g.fillRect(0, 0, 256, 128)
+    g.fillStyle = '#7fe3c4'
+    for (let i = 0; i < 6; i++) {
+      g.beginPath()
+      g.moveTo(i * 42.7, 0)
+      g.bezierCurveTo(i * 42.7 + 40, 40, i * 42.7 - 10, 90, i * 42.7 + 24, 128)
+      g.lineTo(i * 42.7 + 45, 128)
+      g.bezierCurveTo(i * 42.7 + 12, 90, i * 42.7 + 62, 40, i * 42.7 + 21, 0)
+      g.fill()
+    }
+  })
+  const foil = toon(0xff9dc2, { rim: 0.9, side: THREE.DoubleSide })
+  const gold = toon(0xffc21a, { rim: 0.9 })
+  const ink = toon(0x2b1745, { rim: 0.6 })
+  const paper = [-1, 1].map((side) => {
+    const twist = new THREE.ConeGeometry(0.036, 0.055, 9, 1, true)
+    const p = twist.attributes.position
+    for (let i = 0; i < p.count; i++) if (p.getY(i) < 0) p.setY(i, p.getY(i) + (i % 2) * 0.012)
+    return mesh(twist, foil, [side * 0.076, 0, 0], [0, 0, side * (Math.PI / 2)])
+  })
+  const ball = mesh(new THREE.SphereGeometry(0.055, 26, 18), toon(0xffffff, { map: swirl, rim: 0.7 }))
+  const eyes = [-0.02, 0.02].map((x) => {
+    const eye = new GooglyEye(0.017, 0xb8f2df)
+    eye.position.set(x, 0.008, 0.047)
+    return eye
+  })
+  const cap = group(
+    mesh(new THREE.SphereGeometry(0.057, 22, 10, 0, 6.3, 0, 1.25), ink),
+    mesh(new THREE.CylinderGeometry(0.034, 0.034, 0.006, 20).scale(1, 1, 1.25), ink, [0.03, 0.022, 0.04], [0.15, 0, -0.1]),
+  )
+  cap.rotation.set(-0.18, 0, 0.16)
+  const chain = Array.from({ length: 9 }, (_, i) => mesh(new THREE.SphereGeometry(0.0062, 8, 6), gold, [Math.sin((i - 4) * 0.3) * 0.047, -0.03 - Math.cos((i - 4) * 0.3) * 0.013, 0.037]))
+  const smile = mesh(new THREE.TorusGeometry(0.014, 0.0036, 6, 14, Math.PI), ink, [0.004, -0.014, 0.053], [0, 0, Math.PI])
+  return { root: group(ball, ...paper, ...eyes, cap, ...chain, smile), paper, eyes }
+}
+
+// A clean rag that hasn't breathed since the factory.
+function sealed() {
+  const label = painting(200, 60, (g) => {
+    g.fillStyle = '#ff5f93'
+    g.fillRect(0, 0, 200, 60)
+    g.fillStyle = '#ffffff'
+    g.font = '400 38px "Darumadrop One", "Comic Sans MS", sans-serif'
+    g.textAlign = 'center'
+    g.fillText('SEALED!', 100, 43)
+  })
+  const cloth = toon(0xffd21f, { rim: 0.4 })
+  const rag = group(...[0, 1, 2].map((i) => mesh(box(0.13, 0.036, 0.05, 0.015, 0.004), cloth, [0, -0.045 + i * 0.036, 0], [0, 0, (i - 1) * 0.04])))
+  const plastic = new THREE.MeshBasicMaterial({ color: 0xd6f4ff, transparent: true, opacity: 0.34, depthWrite: false })
+  const bag = mesh(box(0.18, 0.19, 0.075, 0.03), plastic, [0, 0, 0], [0, 0, 0], { cast: false, receive: false })
+  bag.renderOrder = 2
+  const top = mesh(box(0.185, 0.05, 0.05, 0.014), toon(0xffffff, { map: label }), [0, 0.098, 0])
+  const eyes = [-0.026, 0.026].map((x) => {
+    const eye = new GooglyEye(0.021, 0xffd21f)
+    eye.position.set(x, 0.004, 0.034)
+    return eye
+  })
+  return { root: group(rag, bag, top, ...eyes), paper: [bag, top], eyes }
+}
+
+const MADE = { mint, 'fresh rag': sealed }
+const WHO = { mint: WRAP_STAR, 'fresh rag': SEALED_RAG }
+
+// crew: what comes along from place to place. holding: which tool is in his hand. take: puts one there.
+export function createTreats(game, { crew, holding, take }) {
+  const { camera, cash, clean, particles, screen, sound } = game
+  const own = Object.fromEntries(Object.entries(MADE).map(([kind, make]) => [kind, make()])) // the ones he uses up himself
+  for (const { root } of Object.values(own)) {
+    root.visible = false
+    crew.add(root)
+  }
+  let using = null // { kind, t } while he is at it
+  let eaten = 0
+  let coming = [] // what's still floating over to him
+  let sharing = null // { t, to } while a mint is on its way to somebody else
+  const spot = new THREE.Vector3()
+  const from = new THREE.Vector3()
+
+  // The one that would help most right now.
+  function best(session) {
+    const inside = session.pocket()
+    if (inside['fresh rag'] && (session.bare() || (holding() === 'rag' && session.fullness('rag') > 0.65))) return 'fresh rag'
+    return inside.mint && session.weariness() > 0 ? 'mint' : null
+  }
+
+  return {
+    get busy() { return Boolean(using) },
+    // Whether he's chewing.
+    get eating() { return using?.kind === 'mint' },
+    // Somebody gives him one. Says how long that takes, and then what it has to say for itself.
+    give(kind, at) {
+      const { root } = MADE[kind]()
+      root.scale.setScalar(2)
+      coming.push(kind)
+      sound.bloop()
+      return cash.gift(root, at, (where) => {
+        coming.splice(coming.indexOf(kind), 1)
+        particles.bubbles(where, 22, 0.9)
+        particles.stars(where, 12, 0.5)
+        sound.pop()
+        sound.fond()
+      })
+    },
+    // Hands one of his own over. to(): where to. Says how long that takes.
+    share(kind, to) {
+      sharing = { kind, to, t: 0 }
+      own[kind].paper.forEach((part) => (part.visible = true))
+      own[kind].root.visible = true
+      clean.fling()
+      return 0.75
+    },
+    line: (kind) => ({ speaker: WHO[kind], text: WHO[kind].given[0] }),
+    // Reaches into his pocket for whatever helps.
+    use() {
+      const session = game.session()
+      const inside = session.pocket()
+      if (using || sharing) return
+      if (!Object.keys(inside).length) return screen.hint('Nothing in your pocket yet. People give you things if they like what you say', 6)
+      const kind = best(session) ?? (inside.mint && session.energy() <= 0.9 ? 'mint' : inside['fresh rag'] && session.fullness('rag') > 0.2 ? 'fresh rag' : null)
+      if (!kind || !session.use(kind)) return screen.hint(inside.mint ? 'You are wide awake. Save the mint for when Clean gets tired' : 'Your rag is still clean. Save the sealed one for later', 5)
+      using = { kind, t: 0 }
+      eaten = 0
+      screen.dismissHint()
+      sound.pop()
+      own[kind].paper.forEach((part) => (part.visible = true))
+      clean.reachFor(() => spot, LAST[kind])
+      if (kind === 'fresh rag') take()
+    },
+    update(dt, { calm, lookAt }) {
+      const session = game.session()
+      const inside = session.pocket()
+      for (const kind of coming) if (!--inside[kind]) delete inside[kind]
+      screen.pocket(inside, best(session))
+      if (sharing) {
+        const { kind, to } = sharing
+        const { root } = own[kind]
+        const t = (sharing.t += dt / 0.75)
+        root.position.lerpVectors(camera.localToWorld(from.set(-0.2, -0.24, -0.45)), to(), smooth(0, 1, t))
+        root.position.y += Math.sin(clamp(t) * Math.PI) * 0.3
+        root.quaternion.copy(camera.quaternion)
+        if (!calm) root.rotateZ(t * 6.28)
+        root.scale.setScalar(1.5)
+        if (t < 1) return
+        particles.stars(root.position, 9, 0.2)
+        root.visible = false
+        sharing = null
+      }
+      if (!using) return
+      const { kind } = using
+      const before = using.t
+      const t = (using.t += dt)
+      const { root, paper, eyes } = own[kind]
+      const passed = (moment) => before < moment && t >= moment
+      // Out of his pocket and up to where he can see it. A mint goes on to his mouth.
+      camera.localToWorld(from.set(-0.34, -0.46, -0.5))
+      camera.localToWorld(spot.set(-0.07, -0.06, -0.42))
+      spot.lerpVectors(from, spot, smooth(0, 0.3, t))
+      if (kind === 'mint') spot.lerp(game.mouthSpot(), smooth(OPENS + 0.08, CRUNCH[0], t))
+      // It sits on his fingers, a bit closer than his hand.
+      root.position.copy(clean.freeHandAt).add(from.set(0, 0.085, 0.085).applyQuaternion(camera.quaternion))
+      root.quaternion.copy(camera.quaternion)
+      if (!calm) root.rotateZ(Math.sin(t * 9) * 0.14)
+      root.scale.setScalar(clamp(t / 0.12) * 1.35 * (kind === 'mint' ? 1 - 0.3 * CRUNCH.filter((moment) => t > moment).length : 1 - 0.75 * smooth(OPENS + 0.15, LAST[kind], t)))
+      root.visible = true
+      eyes.forEach((eye) => eye.update(dt, lookAt))
+      if (passed(0.12)) sound.crinkle()
+      if (passed(OPENS)) {
+        paper.forEach((part) => (part.visible = false))
+        sound.pop()
+        particles.stars(spot, 7, 0.12)
+        if (!screen.busy) screen.say(WHO[kind], (kind === 'mint' ? WRAP_STAR.eaten : SEALED_RAG.opened)[Math.floor(Math.random() * 3)], false)
+      }
+      if (kind === 'mint') CRUNCH.forEach((moment, i) => {
+        if (!passed(moment)) return
+        sound.bite(i)
+        game.fillUp(i)
+        eaten = i + 1
+      })
+      if (t < LAST[kind] && eaten < 3) return
+      root.visible = false
+      using = null
+      particles.stars(spot, 10, 0.3)
+      if (kind === 'fresh rag') sound.finished()
+    },
+    // For when he goes somewhere else in the middle of it.
+    reset() {
+      using = sharing = null
+      coming = []
+      for (const { root } of Object.values(own)) root.visible = false
+    },
+    showAll() {
+      for (const { root, paper } of Object.values(own)) [root, ...paper].forEach((part) => (part.visible = true))
+    },
+  }
+}

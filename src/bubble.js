@@ -170,10 +170,12 @@ export function createGermaphobe({ x, y, z, yaw }) {
   let act = null // what she's busy with
   let thin = 1
   let lean = 0
+  let boiling = 0 // whether she is
+  let heat = 0 // and how red that makes her by now
   // What water does to cotton. puff: how much bigger than usual, 0 to 1 is a whole pool. wet: 0 to 1. twist: how hard she's being wrung.
   // film: how much of her bubble there is around her.
   const soaked = { puff: 0, wet: 0, twist: 0, film: 1 }
-  const [dry, damp] = [new THREE.Color(0xffffff), new THREE.Color(0x9adcf7)]
+  const [dry, damp, hot] = [new THREE.Color(0xffffff), new THREE.Color(0x9adcf7), new THREE.Color(0xff5b3d)]
   const local = new THREE.Ray()
   const inverse = new THREE.Matrix4()
   const point = new THREE.Vector3()
@@ -262,6 +264,11 @@ export function createGermaphobe({ x, y, z, yaw }) {
       proud = 1
     },
     set delighted(on) { delighted = on ? 1 : 0 },
+    // Furious, until somebody does something about it.
+    set boiling(on) { boiling = on ? 1 : 0 },
+    get heat() { return heat },
+    // The gap under her shower cap, where the steam gets out.
+    lid: (out) => cap.localToWorld(out.set(0, 0, 0)),
     set talking(amount) { talking = amount },
 
     update(dt, { lookAt, camera, calm }) {
@@ -276,7 +283,7 @@ export function createGermaphobe({ x, y, z, yaw }) {
       ball.rotation.x = lean
       bobbing = ease(bobbing, delighted ? 2.4 : 1, 3, dt)
       ball.position.y = calm ? 0 : Math.sin(time * 1.5) * 0.022 + delighted * Math.abs(Math.sin(time * 5.2)) * 0.09
-      const nerves = calm ? 0 : 0.35 + fright
+      const nerves = calm ? 0 : 0.35 + fright + heat * 2.6
       lady.rotation.y = clamp(spin.update(dt), -0.6, 0.6) + (delighted && !calm ? Math.sin(time * 2.6) * 0.45 : 0)
       lady.rotation.z = Math.sin(time * 2.1) * 0.035 * bobbing + Math.sin(time * 31) * 0.004 * nerves
       lady.position.y = Math.sin(time * 3.1) * 0.008 * bobbing + talking * 0.02
@@ -290,11 +297,14 @@ export function createGermaphobe({ x, y, z, yaw }) {
       face.scale.setScalar(small)
       face.position.z = 0.262 * (1 - small)
       cap.scale.setScalar(small)
-      cap.position.y = 0.17 + 0.12 * (1 - small)
+      // Her cap rattles like the lid on a pan.
+      heat = ease(heat, boiling, boiling ? 1.6 : 2.6, dt)
+      cap.position.y = 0.17 + 0.12 * (1 - small) + heat * (calm ? 0.05 : 0.045 + 0.04 * Math.abs(Math.sin(time * 17)))
+      cap.rotation.z = calm ? 0 : heat * Math.sin(time * 23) * 0.13
       skirt.scale.setScalar(1 + 1.5 * soaked.puff)
       skirt.position.y = 0.52 * 1.5 * soaked.puff
       skirt.rotation.y = -turned
-      cotton.color.lerpColors(dry, damp, soaked.wet)
+      cotton.color.lerpColors(dry, damp, soaked.wet).lerp(hot, heat * 0.85)
       shell.visible = filth.layer.visible = soaked.film > 0
       shell.scale.setScalar(Math.max(0.001, soaked.film))
       mask.scale.set(1 + talking * 0.1, 1 + talking * 0.18, 1 + talking * 0.75)
@@ -303,6 +313,7 @@ export function createGermaphobe({ x, y, z, yaw }) {
         const busy = act && fright < 0.5 && !(delighted && !act.sleepy) && act[side < 0 ? 'left' : 'right']
         // Hands pressed on the glass while she can't see, wringing when she's worried, waving when she's happy.
         if (busy) goal.copy(busy)
+        else if (heat > 0.5) goal.set(side * 0.24, -0.1 + (calm ? 0 : 0.03 * Math.sin(time * 14 + side * 1.6)), 0.12) // fists on her hips
         else if (delighted) goal.set(side * 0.36, 0.24 + 0.1 * Math.sin(time * 9 + side), 0.18)
         else if (fright > 0.35 || talking > 0.05) goal.set(side * 0.27, 0.1 + 0.05 * Math.sin(time * 11 + side * 2) * (0.4 + talking), 0.3)
         else if (!proud) goal.set(side * 0.24, -0.16 + 0.02 * Math.sin(time * 1.9 + side), 0.5)
@@ -318,7 +329,7 @@ export function createGermaphobe({ x, y, z, yaw }) {
       }
       for (const eye of eyes) {
         eye.happy = delighted > 0 && !talking && !act?.sleepy
-        eye.squint = act?.sleepy || (!proud && !talking ? 0.14 : 0)
+        eye.squint = Math.max(act?.sleepy || (!proud && !talking ? 0.14 : 0), heat * 0.34)
         eye.update(dt, act?.look ?? lookAt)
       }
       eyes[1].scale.setScalar(ease(eyes[1].scale.x, act?.bigEye ?? 1, 8, dt))

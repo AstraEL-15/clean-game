@@ -1,5 +1,5 @@
 // Solving somebody's problems the way a person would: with the mouse, from where you'd stand. Import from the console on localhost, once he's inside.
-import { click, cleanliness, face, log, lookAt, middle, mouse, release, stand, step, tap, verb } from './helpers.browser.js'
+import { answer, click, cleanliness, face, log, lookAt, middle, mouse, release, stand, step, tap, verb } from './helpers.browser.js'
 const T = window.testing
 import { BEDROOM, UPSTAIRS } from '../src/familyhouse.js'
 const s = () => T.session()
@@ -346,7 +346,8 @@ export function listen(most = 60) {
   const said = log.length
   for (let i = 0; i < most * 60 && (T.screen.busy || i < 90); i++) {
     step(1)
-    if (T.screen.talking && i % 100 === 99) T.screen.hurry()
+    if (T.screen.asking) answer()
+    else if (T.screen.talking && i % 100 === 99) T.screen.hurry()
   }
   return log.slice(said).filter((line) => line.includes(' says: ')).map((line) => line.replace(/^[\d.]+ /, ''))
 }

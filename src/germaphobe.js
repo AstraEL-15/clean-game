@@ -33,6 +33,7 @@ import { confetti, createRug } from './rug.js'
 import { createStairwell } from './stairwell.js'
 import { createSprayBottle, createVacuum } from './tools.js'
 import { createBathroom, createBedroom, createLanding } from './upstairs.js'
+import { createSmallTalk } from './smalltalk.js'
 
 const JOB = JOBS.germaphobe
 
@@ -151,6 +152,12 @@ export function createGermaphobePlace(game) {
   ]
   // Thrown things can also hit her. You can't poke her, because everything you do there is wiping.
   const someone = (who) => pokeables.find((each) => each.who === who)
+  // Whatever she hands over comes out of the front door or around the corner, if he isn't in the same room.
+  const handsOver = () => {
+    const from = her.center.add(new THREE.Vector3(-0.35, 0.3, 0.6))
+    return here() === 'outside' && !life.outdoors ? frontDoor.clone() : here() === 'outside' ? from : inside.wayTo(from)
+  }
+  const talk = createSmallTalk(game, { id: JOB.id, who: GERMAPHOBE, body: her, scene, out: handsOver })
   const life = createLife(HER_HOUSE, { habits: HER_HABITS, random: Math.random, paths: createPaths(HER_HOUSE, HER_SIZE) })
   const day = createHerDay(her, life, {
     house: HER_HOUSE, habits: HER_HABITS, world,
@@ -194,10 +201,12 @@ export function createGermaphobePlace(game) {
   // She only lets him start once he has her tools.
   const ready = () => JOB.lends.every((tool) => session().pockets().kept.includes(tool))
   let repeats = 0 // how often he has solved something twice
+  let cooled = false // whether his good work just calmed her down
   let greeted = false
   let leaving = false // paid, and maybe wondering where the way out was
   let scold = 0 // seconds until she'll mention the running again
   let seeking = 0 // seconds left of pointing at what's still dirty
+  let fuming = 0 // and of pointing at her, because she's boiling
   let aimedAtHer = false
   const stood = new THREE.Vector3() // where he was, a moment ago
   let chatted = 0 // seconds she still stands still for him
@@ -300,6 +309,7 @@ export function createGermaphobePlace(game) {
     else if (fire.urgent) say(GERMAPHOBE, 'fire')
     else if (pool.chat() && Math.random() < 0.6) say(GERMAPHOBE, pool.chat())
     else if (bigDay.invited()) (screen.say(GERMAPHOBE, BIG_DAY.still), bigDay.invite())
+    else if (!raging() && talk.start(whatNow)) return
     else if (!done() || !stillOpen().length) say(GERMAPHOBE, !done() ? 'waiting' : session().celebrated(JOB.id) ? 'perfect' : 'chat')
     else if (session().doneForToday()) say(GERMAPHOBE, 'tomorrow')
     else {
@@ -308,6 +318,14 @@ export function createGermaphobePlace(game) {
       screen.hint(chosen ? words.next[chosen.tasks.find(({ id }) => session().cleanliness(id) < 1)?.id] ?? words.pick : words.pick, 9)
       if (chosen) seeking = 8
     }
+  }
+
+  // After a chat, back to business.
+  function whatNow(boiling) {
+    if (boiling) return screen.hint('Uh-oh. She is BOILING. Your pay is safe, but there are no extras until she cools down. Talk to her again', 11)
+    if (done() && !session().chosen()) return screen.hint(session().doneForToday() ? words.allDone : stillOpen().length ? words.pick : words.allDone, 9)
+    const next = [...(problem(session().chosen())?.tasks ?? JOB.tasks)].find(({ id }) => session().cleanliness(id) < 1)
+    if (next) screen.hint(words.next[next.id], 9)
   }
 
   const each = (say) => Object.fromEntries(JOB.problems.flatMap(({ patches: messes }) => messes.map((mess) => [mess.id, say(mess)])))
@@ -401,6 +419,7 @@ export function createGermaphobePlace(game) {
       flood.showAll()
       bigDay.showAll()
       day.showAll()
+      talk.showAll()
     },
     wayTo: inside.wayTo,
     // Whatever fills both his arms, if it isn't Dustin.
@@ -410,7 +429,7 @@ export function createGermaphobePlace(game) {
       bigDay.reset()
     },
     turned: (id) => dramas[id].turned(),
-    mood: flood.mood,
+    mood: (who, kind) => (raging() ? null : talk.mood(who, kind)) ?? flood.mood(who, kind),
     // With something on fire, nobody makes small talk.
     mutter: (who) => Object.values(dramas).some((drama) => drama.mutter(who)),
     // Whoever is close enough to be heard. She's always close enough.
@@ -469,7 +488,11 @@ export function createGermaphobePlace(game) {
     // The first look around.
     arrived() {
       if (screen.talking) return
-      if (done() && stillOpen().length) {
+      if (talk.boils && !raging() && !bigDay.invited()) {
+        screen.say(GERMAPHOBE, session().friend(JOB.id).upset.over === 'words' ? GERMAPHOBE.boiling[0] : session().friend(JOB.id).upset.over)
+        screen.hint('She is BOILING, and it is not even your fault. Find her and press <kbd>E</kbd> to calm her down, or just get to work', 14)
+        fuming = 14
+      } else if (done() && stillOpen().length) {
         if (session().doneForToday()) return this.tomorrow()
         say(GERMAPHOBE, again() ? 'morningAgain' : 'morning')
         screen.hint(session().chosen() ? words.next[this.toDo().find((id) => session().cleanliness(id) < 1)] : words.pick, 14)
@@ -538,21 +561,27 @@ export function createGermaphobePlace(game) {
       if (session().celebrated(JOB.id)) return this.thank(GERMAPHOBE.solvedAgain[repeats++ % GERMAPHOBE.solvedAgain.length])
       this.thank([...lines, ...(stillOpen().length ? [GERMAPHOBE.enough] : BIG_DAY.news)])
     },
-    // Whatever she says when something's done, with his pay somewhere in the middle.
+    // His good work did what no song could.
+    calmed: () => (cooled = true),
+    // Whatever she says when something's done, with his pay somewhere in the middle, and then she wants to know everything.
     thank(steps) {
       const pay = () => {
         sound.bloop()
         sound.register()
         her.bloop()
         // Out in the garden, it comes flying out of the front door. If she's in another room, it comes around the corner.
-        const from = her.center.add(new THREE.Vector3(-0.35, 0.3, 0.6))
-        return game.payUp(life.outdoors && here() === 'outside' ? from : here() === 'outside' ? frontDoor : this.wayTo(from))
+        return game.payUp(handsOver())
       }
-      screen.converse([() => 0.8, ...steps.map((step) => (step === 'pay' ? pay : line(step)))], {
+      const all = steps.map((step) => (step === 'pay' ? pay : line(step)))
+      all.splice(steps.indexOf('pay') + 2, 0, ...talk.asking('paid'))
+      if (cooled) all.unshift(line(GERMAPHOBE.cooled[0]))
+      cooled = false
+      screen.converse([() => 0.8, ...all], {
         now: false,
         onEnd() {
           if (bigDay.invited()) return bigDay.invite()
           leaving = true
+          if (talk.boils) return whatNow(true)
           screen.hint(words.allDone, 14)
         },
       })
@@ -566,6 +595,7 @@ export function createGermaphobePlace(game) {
       if (Math.hypot(clean.body.x - OUTSIDE.gate.x, clean.body.z - OUTSIDE.gate.z) < 2.5) leaving = false
       if (screen.talking) return null
       if (!ready()) return her.center.setY(1.56)
+      if (fuming > 0 && talk.boils) return her.center.setY(her.center.y + 0.5)
       const hot = fire.guide() ?? pool.guide() ?? flood.guide() ?? bigDay.guide()
       if (hot || raging()) return hot
       if (seeking > 0 && session().chosen()) {
@@ -585,6 +615,7 @@ export function createGermaphobePlace(game) {
     update(dt, { calm, helper, job, lookAt, mouth, stuffed, things, time }) {
       const room = here()
       seeking = Math.max(0, seeking - dt)
+      fuming = Math.max(0, fuming - dt)
       live(dt)
       const drawn = inside.look(dt, { flying: [...things.filter(({ state }) => state === 'flying'), ...flood.trail], residents: life.speed ? [{ ...life.at, outdoors: life.outbound }] : [], mouth, time })
       fire.update(dt, time, { mouth, drawn })
@@ -608,7 +639,8 @@ export function createGermaphobePlace(game) {
       tissues.update(dt, { things, hand: clean.freeHandAt, yaw: clean.look.yaw, aimed: job?.grabs, bedTop: 99, pileAt: () => 0, calm })
       const spotless = !untidy() && session().cleanliness('laundry') === 1
       glee = spotless ? Math.max(0, glee - dt) : 9
-      her.delighted = spotless && !bigDay.busy && (glee > 0 || screen.talking || life.chatting)
+      talk.update(dt, { calm, seen: her.root.visible, cold: Boolean(raging()) || pool.busy || bigDay.busy, free: ready() && !bigDay.invited() })
+      her.delighted = talk.singing || (spotless && !talk.boils && !bigDay.busy && (glee > 0 || screen.talking || life.chatting))
     },
     parts: { fire: fire.parts, pool: pool.parts, flood: flood.parts, bigDay: bigDay.parts, table, rug, her, life, day, bin, tissues, doors, roots, inside },
   }
