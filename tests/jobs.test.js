@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createSession } from '../src/session.js'
 import { JOBS } from '../src/jobs.js'
+import { freshen, takeOut } from './hands.js'
 
 const wait = (game, seconds) => { for (let i = 0; i < seconds * 60; i++) game.pass(1 / 60) }
 const open = (job, seed) => createSession({ practice: 3, ...job.open(seed) })
@@ -10,7 +11,7 @@ const open = (job, seed) => createSession({ practice: 3, ...job.open(seed) })
 function goOver(game, { id, width, height }, tool) {
   for (let y = 0.05; y < height + 0.05; y += 0.09) {
     game.stroke({ surface: id, tool, from: [0, y], to: [width, y], dt: 1 })
-    game.freshen(tool)
+    freshen(game, tool)
   }
 }
 function binEverything(game, { basket }) {
@@ -38,6 +39,7 @@ for (const [name, job] of Object.entries(JOBS)) {
           }
         }
       }
+      takeOut(game)
       for (const { id } of job.tasks) assert.equal(game.cleanliness(id), 1, `${id}, mess ${seed}`)
       wait(game, 0.1)
       assert.equal(game.money(), job.pays)
@@ -69,6 +71,14 @@ for (const [name, job] of Object.entries(JOBS)) {
     assert.ok(hidden > 0 && hidden < job.pays / 2, `$${hidden} hidden`)
   })
 }
+
+test('her tissues fill Dustin up, and she wants him taken to the curb right after', () => {
+  const ids = JOBS.germaphobe.tasks.map(({ id }) => id)
+  assert.equal(ids.indexOf('curb'), ids.indexOf('laundry') + 1)
+  const game = open(JOBS.germaphobe, 0)
+  binEverything(game, JOBS.germaphobe.open(0).room)
+  assert.equal(game.binFullness(), 1)
+})
 
 test('Ms. Germaphobe pays $45 and lends a spray bottle and a vacuum', () => {
   assert.equal(JOBS.germaphobe.pays, 45)

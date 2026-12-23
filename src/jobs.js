@@ -47,7 +47,8 @@ export const GERMAPHOBE = {
   taskDone: {
     table: ['Tabletha! You are GLOWING! I could eat off you! I WON\'T! But I COULD!'],
     rug: ['The party is OVER. Nobody invited me anyway.'],
-    laundry: ['Every tissue! In the bin! That is my whole love language!'],
+    laundry: ['Every tissue! In the bin! That is my whole love language! Now get that bin OUT of here!'],
+    curb: ['He went OUT there? And he came BACK? Somebody hose him down! TWICE!'],
     bubble: ["I can SEE! Is that you? You're much shorter than your voice!"],
   },
   // After the last thing on the list. Then she pays.
@@ -110,6 +111,19 @@ export const DUSTIN = {
   name: 'Dustin Bin',
   pitch: 165,
   swallowed: ['Swish! Nothing but bin!', 'Used once. By NOBODY. Delicious.', 'This tissue is cleaner than my kitchen. And I AM the kitchen.', 'Thank you! Finally! Some RUBBISH in here!', "And that's the last one! I'm stuffed. With stuffing."],
+  full: ["I'm FULL! ME! Nine years, and I'm finally FULL! Take a PICTURE! ...And then take me OUT!", 'So THIS is what full feels like! It feels like tiny PANTS!'],
+  lifted: ['Am I FLYING? Is this the CURB? Are we THERE?', 'My first trip! I packed NOTHING! I am ALREADY full!'],
+  carried: [
+    "What if there's a RACCOON? I have never MET a raccoon! Do they SHAKE HANDS?",
+    'Careful with me! These tissues are VINTAGE!',
+    'Are we there yet? ...Are we there yet? I have always wanted to say that.',
+    'She TOLD me about outside! She said it has a SKY! With NO LID on it!',
+    "Don't tilt me! I'm a FIRST-TIME full!",
+    'The sun is LOOKING at me. Why is it LOOKING at me?',
+  ],
+  rushed: ['Too fast! TOO FAST! I am a BIN, not a RACE CAR!', 'My hats! Hold on to my HATS!'],
+  dropped: ['But the CURB! I was going to see the CURB! ...I will hop home. Sadly.', 'Is it over? That was the longest walk of my LIFE!'],
+  emptied: ['I went to the CURB! I am a bin of the WORLD! Race you home!', 'Wait until the TOASTER hears about this!'],
   vacuumCleaned: ['PARTY in my TUMMY! Literally! There is a tiny hat in here!', 'Confetti! It tastes like regret and birthdays!'],
   waiting: ["Five tissues on the loose. She calls it 'the incident'.", 'I have never been full. I have barely been introduced.'],
   poked: ['She washes me DAILY. I squeak when I burp.', 'My cousin Bin-jamin works at the laundromat. Big appetite. Small talk.'],
@@ -119,11 +133,11 @@ export const DUSTIN = {
   dusted: ['Ooh, a spa! A spa for GARBAGE!'],
 }
 
-// A giant bottle of hand gel, who washes the rag.
+// A giant bottle of hand gel. He only does hands.
 export const PUMP = {
   name: 'Pump-ernickel',
   pitch: 205,
-  ragCleaned: ['SPLOORT! Ninety-nine percent clean. We do not discuss the one percent.', "One pump for the rag. One pump for me. It's been a day."],
+  dirtyRag: ['EW! I only do HANDS! Rags go to Lord Rinseworth, down the hall! He does the DIRTY work!', 'Not on my NOZZLE! The laundry room! Blue door! GO!'],
   poked: ['SPLOORT. That was for free.', "I'm under a LOT of pressure.", "Go on, press my head. Everybody does. I've stopped asking why."],
   sprayed: ['Oh, an amateur.'],
   vacuumed: ['Careful, I am mostly gel and nerves.'],
@@ -304,6 +318,7 @@ export const JOBS = {
       { id: 'table', words: 'Disinfect the coffee table' },
       { id: 'rug', words: 'Vacuum the rug' },
       { id: 'laundry', words: 'Bin the suspicious tissues' },
+      { id: 'curb', words: 'Take Dustin Bin to the curb' },
       { id: 'bubble', words: "Wipe my bubble. I can't see OUT" },
     ],
     cash: [

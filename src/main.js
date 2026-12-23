@@ -8,6 +8,7 @@ import { JOBS } from './jobs.js'
 import { createBackRoom } from './backroom.js'
 import { createGermaphobePlace } from './germaphobe.js'
 import { createCash } from './cash.js'
+import { createHaul } from './haul.js'
 import { LENS, createClean } from './clean.js'
 import { createParticles } from './particles.js'
 import { createSound } from './sound.js'
@@ -26,7 +27,7 @@ const FULL_WORD = { rag: 'dirty', vacuum: 'full', duster: 'full' }
 // Every place there is, by the name it's saved under. The first one is home.
 const PLACES = { room: createBackRoom, germaphobe: createGermaphobePlace }
 const PUFFS = { dust: 260, crumbs: 90, cobwebs: 420, fog: 0 } // how much flies up as each kind of mess comes off
-const CLEAN_IT = { rag: 'wash the rag', vacuum: 'empty the vacuum', duster: 'shake out the duster' }
+const CLEAN_IT = { rag: 'toss the rag in the wash', vacuum: 'empty the vacuum', duster: 'shake out the duster' }
 
 let playing = false
 let started = false
@@ -98,11 +99,15 @@ function say(who, kind, urgent = true) {
   if (!screen.talking) screen.say(who, nextLine(who, kind), urgent) // nobody wastes a good line on a conversation
 }
 
+// The same, but only after whoever is talking now.
+const add = (who, kind) => screen.add(who, nextLine(who, kind))
+
 // What every place needs from the game.
 const mouthAt = new THREE.Vector3()
 const game = {
-  camera, cash, clean, particles, screen, sound, say, world,
+  add, camera, cash, clean, particles, screen, sound, say, world,
   session: () => session,
+  home: () => home,
   time: () => time,
   // Just under Clean's nose, where snacks go.
   mouthSpot: () => camera.localToWorld(mouthAt.set(-0.09, -0.17, -0.42)),
@@ -138,6 +143,8 @@ const game = {
     screen.tools(some, kept)
     clean.owns(kept)
   },
+  // Clean can hold something else again.
+  handsFree: () => clean.hold(tool),
   save: () => save(),
   visited: (name) => Boolean(records[name].room),
   // For things people only say one time, ever.
@@ -148,6 +155,18 @@ const game = {
     return [id, { who: place.who, find: place.find, middle: () => place.toWorld(middle, 0.1), celebrate: (spot) => place.celebrate(spot ?? middle) }]
   })),
 }
+// How far it is to whatever is straight ahead of Clean, up to a bit more than an arm's length.
+function roomAhead() {
+  const [dx, dz] = [-Math.sin(clean.look.yaw), -Math.cos(clean.look.yaw)]
+  const inTheWay = home.blocks?.(clean.body.y) ?? home.colliders
+  const { minX, maxX, minZ, maxZ } = home.plan.bounds
+  for (let far = 0.2; far < 1; far += 0.05) {
+    const [x, z] = [clean.body.x + dx * far, clean.body.z + dz * far]
+    if (x < minX || x > maxX || z < minZ || z > maxZ || inTheWay.some((c) => x > c.minX && x < c.maxX && z > c.minZ && z < c.maxZ)) return far
+  }
+  return 1
+}
+const haul = createHaul(game, crew, roomAhead)
 // Places are built the first time Clean goes there.
 const built = {}
 let at = '' // the name of the place he's in
@@ -174,6 +193,7 @@ const messOf = ({ mess }) => (Number.isInteger(mess) && mess >= 0 && mess < 1e6 
 
 // Walks Clean into a place, the way he last left it. through: he came in by the door.
 function enter(name, { through = false, pockets } = {}) {
+  haul.reset()
   home?.scene.remove(crew)
   at = name
   home = built[name] ??= PLACES[name](game)
@@ -204,6 +224,7 @@ function begin(setup) {
   energyShown = session.energy()
   promotion = null
   thrown = null
+  binNews = 0
   wiped = null
   toldToWipe = false
   screen.rank(RANKS[session.rank()])
@@ -211,8 +232,13 @@ function begin(setup) {
   game.showTools()
 }
 // Messes this place up again. Clean gets his breath back and clean tools, and keeps everything he earned.
-const messUp = () => begin({ mess: mess + 1, pockets: { ...session.pockets(), energy: 1, carried: {} } })
+function messUp() {
+  haul.reset()
+  begin({ mess: mess + 1, pockets: { ...session.pockets(), energy: 1, carried: {} } })
+}
 const unfinished = () => Object.keys(home.chores).filter((id) => session.cleanliness(id) < 1)
+// What to suggest next. A full bin is hard to work around, so he goes first.
+const nextUp = (left) => home.words.next[left.includes('curb') && session.binFullness() === 1 ? 'curb' : left[0]]
 
 function pickUpWhereWeLeftOff() {
   const { pockets, room } = records
@@ -418,7 +444,7 @@ function play() {
   const left = unfinished()
   if (!home.ready()) screen.hint(home.words.meet, 8)
   else if (untouched()) screen.hint('Walk up to the desk, <kbd>hold click</kbd> and rub', 8)
-  else if (left.length) screen.hint(home.words.next[left[0]], 8)
+  else if (left.length) screen.hint(nextUp(left), 8)
   else screen.hint(home.words.allDone, 8)
   if (untouched()) home.hello()
 }
@@ -441,7 +467,7 @@ function stopScrubbing() {
 }
 
 function choose(next) {
-  if (next === tool) return
+  if (next === tool || clean.visiting || session.carryingBin()) return
   if (!session.tools().includes(next)) return
   tool = next
   stopScrubbing()
@@ -477,22 +503,50 @@ function someoneBefore(hit, ray) {
 }
 
 // Whether this someone would clean the held tool, and it needs it.
-const helps = (someone) => Boolean(someone?.thing.cleans?.includes(tool)) && session.fullness(tool) > 0.03
+const helps = (someone) => Boolean(someone?.thing.cleans?.includes(tool)) && session.fullness(tool) > 0.03 && (tool === 'rag' || session.binFullness() < 1)
+
+// What to do about a full tool. If the bin is full too, that comes first.
+const whenFull = (name) => (name !== 'rag' && session.binFullness() === 1 ? home.words.binFull : home.words.full[name])
 
 let emptying = null // { into, left } while the vacuum or duster is being emptied
 function cleanTool({ thing }) {
-  session.freshen(tool)
-  say(thing.who, `${tool}Cleaned`)
   screen.dismissHint()
   if (tool === 'rag') {
-    clean.lend(1.3)
-    thing.take(world, 1.3)
-    sound.wash()
+    session.washRag()
+    sound.whoosh()
+    clean.visit(thing.mouth, true, () => {
+      thing.take(world, 2.2)
+      sound.wash()
+      say(thing.who, 'ragCleaned')
+      screen.hint(home.words.takeRag, 12)
+    })
   } else {
+    say(thing.who, `${tool}Cleaned`)
+    session.empty(tool)
     emptying = { into: thing, left: 0.85 }
     thing.take(world, 0.95)
     sound.ptooey()
   }
+}
+// A clean rag off the pile.
+function takeRag() {
+  session.takeRag()
+  choose('rag')
+  screen.dismissHint()
+  sound.pop()
+  clean.visit(home.pile.hand, false, () => {
+    home.pile.give(world)
+    say(home.pile.who, 'given')
+  }, 0.4)
+}
+// How close he has to be to tip somebody out, and how far away he gets a hint about it.
+const TIPS_FROM = 2.3
+function curbJob(ray) {
+  const { curb, bin } = home
+  const away = Math.hypot(clean.body.x - curb.center.x, clean.body.z - curb.center.z)
+  const along = curb.center.clone().sub(ray.origin).dot(ray.direction)
+  if (away < TIPS_FROM && along > 0 && ray.distanceToPoint(curb.center) < curb.radius + 0.35) return { words: `tip out ${bin.who.name}`, run: haul.tip }
+  return { words: `put ${bin.who.name} down`, run: haul.drop }
 }
 
 // --- The free hand: grab, throw, and make the bed ---
@@ -545,6 +599,7 @@ function thingBefore(ray, things) {
 
 // What the free hand would do here: { words, run }. grabs: the loose thing it would pick up.
 function handJob(ray) {
+  if (haul.holding) return curbJob(ray)
   const id = session.held()
   const things = session.things()
   if (id) {
@@ -554,8 +609,18 @@ function handJob(ray) {
   }
   const thing = home.ready() ? thingBefore(ray, things) : null
   if (thing) return { words: `grab the ${plainly(thing.id)}`, grabs: thing.id, run: () => grab(thing) }
+  const someone = pokeTarget(ray)?.thing
+  if (someone && someone === home.pile && session.bare() && !clean.visiting) return { words: 'grab a clean rag', run: takeRag }
+  if (someone && someone === home.bin && session.binFullness() === 1 && home.ready()) return { words: `pick up ${home.bin.who.name}`, run: pickUpBin }
   return home.hand(ray, sight(ray)) ?? doorJob(ray)
 }
+function pickUpBin() {
+  stopScrubbing()
+  emptying = null
+  binNews = 0
+  haul.lift()
+}
+let binNews = 0 // seconds the arrow keeps pointing at a bin that just filled up
 const plainly = (id) => id.replace(/ \d+$/, '') // nobody grabs "the tissue 3"
 
 // The walls around him right now. In a house, that's the room he's in.
@@ -612,6 +677,7 @@ function refusal(id) {
 
 function complain(id) {
   if (!home.ready()) return home.notYet()
+  if (tool === 'rag' && session.bare()) return screen.hint(home.words.takeRag, 7)
   const place = home.places[id]
   place.poke()
   say(place.who, REACTION[tool])
@@ -675,7 +741,9 @@ addEventListener('mousemove', (event) => {
 renderer.domElement.addEventListener('mousedown', (event) => {
   if (show) return show.on === 'playing' && show.film.next()
   if (event.button === 2) return useHand()
-  if (!free() || event.button !== 0 || emptying || clean.lent) return
+  if (!free() || event.button !== 0 || emptying || clean.visiting) return
+  if (haul.holding) return haul.squeeze()
+  if (session.carryingBin()) return // he's just going over the edge
   if (tool === 'spray') {
     squirts.on = squirts.owed = true
     squirts.wait = 0
@@ -687,6 +755,7 @@ renderer.domElement.addEventListener('mousedown', (event) => {
   const someone = someoneBefore(hit, ray)
   const long = tool === 'vacuum' || tool === 'duster'
   if (helps(someone)) return cleanTool(someone)
+  if (someone?.thing === home.pile && session.bare()) return takeRag()
   if (someone) bother(someone, ray)
   else if (hit && refusal(hit.id)) {
     complain(hit.id)
@@ -784,7 +853,13 @@ function bother({ thing, along }, ray) {
   }
   thing.react(world)
   particles.stars(ray.origin.clone().addScaledVector(ray.direction, along * 0.85), 5, 0.2)
-  say(thing.who, tool === 'rag' ? 'poked' : REACTION[tool])
+  if (thing === home.bin && session.binFullness() === 1) {
+    say(thing.who, 'full')
+    screen.hint(home.words.binFull, 8)
+  } else if (thing.who.dirtyRag && tool === 'rag' && !session.bare() && session.fullness('rag') > 0.3) {
+    say(thing.who, 'dirtyRag')
+    screen.hint(home.words.full.rag, 8)
+  } else say(thing.who, tool === 'rag' ? 'poked' : REACTION[tool])
 }
 
 // Where the end of a long tool goes when it isn't cleaning.
@@ -857,7 +932,7 @@ function tick(dt) {
 
   const ray = gazeRay()
   const hit = free() ? lookedAt(ray) : null
-  const fits = Boolean(hit) && tool !== 'spray' && !refusal(hit.id)
+  const fits = Boolean(hit) && tool !== 'spray' && !haul.holding && !refusal(hit.id)
 
   const weary = session.weariness()
   let wipe = null
@@ -964,9 +1039,15 @@ function tick(dt) {
       continue
     }
     if (event.type === 'full') {
-      screen.hint(home.words.full[event.tool], 12)
+      screen.hint(whenFull(event.tool), 12)
       sound.stuffed()
       lastNag = time
+      continue
+    }
+    if (event.type === 'bin full') {
+      say(home.bin.who, 'full')
+      screen.hint(home.words.binFull, 12)
+      binNews = 14
       continue
     }
     if (event.type === 'tired') {
@@ -1004,7 +1085,7 @@ function tick(dt) {
         particles.stars(at, left.length ? 46 : 30, 1.8)
         particles.bubbles(at, left.length ? 60 : 50, 1.7)
       }
-      if (left.length) screen.hint(home.words.next[left[0]], 14)
+      if (left.length) screen.hint(nextUp(left), 14)
       else if (session.jobs()[at] === 'accepted') screen.dismissHint() // the customer has something to say first
       else screen.hint(home.words.allDone, 14)
     }
@@ -1022,13 +1103,13 @@ function tick(dt) {
   const fullness = session.fullness(tool)
   const stuffed = fullness === 1
   if (stuffed && wipe && time - lastNag > 14) {
-    screen.hint(home.words.full[tool], 7)
+    screen.hint(whenFull(tool), 7)
     lastNag = time
   }
-  for (const name of ['rag', 'vacuum', 'duster']) screen.full(name, session.fullness(name), FULL_WORD[name])
+  for (const name of ['rag', 'vacuum', 'duster']) screen.full(name, session.fullness(name), name === 'rag' && session.bare() ? 'in the wash' : FULL_WORD[name], name === 'rag' && session.bare())
   const helper = home.pokeables.find((thing) => thing.cleans?.includes(tool))
   const someone = free() ? someoneBefore(hit, ray) : null
-  screen.offer(scrub.on ? '' : helps(someone) && !session.held() ? `Click to ${CLEAN_IT[tool]}` : job?.words ? `<kbd>E</kbd> ${job.words}` : '')
+  screen.offer(scrub.on ? '' : helps(someone) && !session.held() && !haul.holding && !clean.visiting ? `Click to ${CLEAN_IT[tool]}` : job?.words ? `<kbd>E</kbd> ${job.words}` : '')
   if (emptying) {
     const { into } = emptying
     const amount = 1 + Math.floor(Math.random() * 3)
@@ -1077,19 +1158,15 @@ function tick(dt) {
     carry: Boolean(session.held()),
     weary,
     wobble: settings.wobble,
-    offer: clean.lent ? helper.mouth : null,
-    onReturn() {
-      if (home.washed) home.washed()
-      else sound.burp()
-      particles.stars(clean.handAt, 9, 0.35)
-      particles.bubbles(clean.handAt, 8, 0.7)
-    },
+    bare: session.bare(),
+    hug: haul.hug,
     onStep: () => sound.footstep(),
     onLand: () => {
       sound.thud(0.22)
       if (!calm) home.jolt()
     },
   })
+  haul.update(dt)
   camera.getWorldDirection(world.gaze)
   world.lookAt.copy(wipe ? wipe.at : running ? clean.tip : camera.position)
   const mouth = screen.update(dt)
@@ -1099,9 +1176,14 @@ function tick(dt) {
     place.update(dt, { lookAt: world.lookAt, camera, calm, nozzle })
   }
   home.update(dt, { calm, helper, job, lookAt: world.lookAt, mouth, stuffed, things, time, weary })
+  binNews = Math.max(0, binNews - dt)
+  const over = (someone) => pointAt.copy(someone.center).setY(someone.top)
   const pointing = !free() ? null
-    : stuffed && !clean.lent && !emptying && helper ? pointAt.copy(helper.center).setY(helper.top)
-      : (weary > 0 && home.snackSpot()) || home.guide()
+    : haul.holding ? over(home.curb)
+      : session.bare() && tool === 'rag' && !clean.visiting ? over(home.pile)
+        : (stuffed && !emptying && helper && !helper.gone) ? over(helper)
+          : binNews > 0 && !home.bin.gone ? over(home.bin)
+            : (weary > 0 && home.snackSpot()) || home.guide()
   pointer3d.update(dt, pointing && (home.wayTo?.(pointing) ?? pointing), calm)
   particles.update(dt, camera)
   cash.update(dt, camera, calm)
@@ -1157,7 +1239,7 @@ if (['localhost', '127.0.0.1'].includes(location.hostname)) {
         else if (curtain) reveal(1 / fps)
       }
     },
-    records, answer, cash,
+    records, answer, cash, haul,
     // What the crosshair is on right now.
     aimed() {
       const ray = gazeRay()

@@ -296,20 +296,11 @@ export function createLivingRoom(root) {
     add(pump)
     const press = new Spring(0, 190, 8)
     const squash = new Spring(1, 200, 8)
-    let washing = 0
     let talking = 0
     talkers.push([PUMP, (open) => (talking = open)])
     const nozzle = home.clone().add(new THREE.Vector3(0.36, 0.86, -0.04))
     pokeables.push({
       who: PUMP, center: home.clone().setY(0.6), radius: 0.44, top: 1.32,
-      cleans: ['rag'],
-      mouth: nozzle,
-      // Two good pumps of gel, right on the rag.
-      take(world, seconds) {
-        washing = seconds
-        press.speed = 14
-        eyes.forEach((eye) => eye.kick(0, 9))
-      },
       react(world) {
         press.speed = 12
         squash.speed = -3
@@ -319,15 +310,6 @@ export function createLivingRoom(root) {
       },
     })
     updates.push((dt, t, world) => {
-      if (washing > 0) {
-        const before = washing
-        washing -= dt
-        if (before > 0.65 && washing <= 0.65) {
-          press.speed = 14
-          world.sound.sploort()
-        }
-        if (Math.random() < dt * 34) world.particles.bubbles(nozzle, 1, 0.6)
-      }
       const down = clamp(press.update(dt), 0, 1)
       head.position.y = 0.9 - down * 0.09
       blob.scale.setScalar(Math.max(0.001, down * 1.1))

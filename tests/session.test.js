@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createSession as openSession } from '../src/session.js'
+import { freshen } from './hands.js'
 
 // Most rules are about a Clean who knows what he's doing, so he starts these with plenty of practice.
 const createSession = (options) => openSession({ practice: 99, ...options })
@@ -218,7 +219,7 @@ test('the rag gets dirtier as it wipes, and washing it makes it fresh again', ()
   assert.ok(little > 0 && little < 0.2, `was ${little}`)
   scrub(game, 1.5, 0.5)
   assert.ok(game.fullness('rag') > little)
-  game.freshen('rag')
+  freshen(game, 'rag')
   assert.equal(game.fullness('rag'), 0)
 })
 
@@ -243,7 +244,7 @@ test('a full rag still cleans, just much more slowly, until it is washed', () =>
   assert.equal(game.fullness('rag'), 1)
   const full = oneSwipe(game, 5)
   assert.ok(full > 0 && full < fresh / 3, `fresh ${fresh}, full ${full}`)
-  game.freshen('rag')
+  freshen(game, 'rag')
   wait(game, 15) // all that scrubbing was tiring too
   assert.equal(oneSwipe(game, 4.5), fresh)
 })
@@ -256,7 +257,7 @@ test('the game says so once when a tool fills up, and again only after it was cl
   const x = dirtyTheRag(game, 1)
   scrub(game, x + 0.3, 0.5)
   assert.deepEqual(news(), [{ type: 'full', tool: 'rag' }])
-  game.freshen('rag')
+  freshen(game, 'rag')
   dirtyTheRag(game, 1)
   assert.deepEqual(news(), [{ type: 'full', tool: 'rag' }])
 })
@@ -499,7 +500,7 @@ const hallGame = (snacks) => {
       const before = game.cleanliness('hall')
       for (let i = 0; i < seconds * 60; i++, walked += 0.02) {
         const spot = [0.2 + (walked % 11.6), 0.15 + Math.floor(walked / 11.6) * 0.21]
-        game.freshen('rag')
+        freshen(game, 'rag')
         game.stroke({ surface: 'hall', tool: 'rag', from: spot, to: spot, dt: 1 / 60 })
         game.pass(1 / 60)
       }
@@ -894,7 +895,7 @@ const visit = (extra) => openSession({
 })
 const vacuumAll = (game) => {
   for (let y = 0.05; y < 1; y += 0.1) game.stroke({ surface: 'rug', tool: 'vacuum', from: [0, y], to: [2, y], dt: 1 })
-  game.freshen('vacuum')
+  freshen(game, 'vacuum')
 }
 
 test('Clean brings only his rag to a customer, until she lends him her tools', () => {

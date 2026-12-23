@@ -1,8 +1,8 @@
 // Ms. Germaphobe's place: what there is to do, how she reacts, and where the money is.
 import * as THREE from 'three'
 import { DORIAN, DORIS, GARAGE, HALLWAY, HER_HOUSE, ISADORA, KNOX, LIVING_ROOM, MISTY, OUTSIDE, UPSTAIRS } from './herhouse.js'
-import { LUCINDA, ROLANDA, SNOREEN } from './herlines.js'
-import { DUSTIN, GERMAPHOBE, JOBS, PARTY_RUG, PUMP, RUGBERT, SPRITZ, TABLETHA, VLAD } from './jobs.js'
+import { DUMPLING, LUCINDA, ROLANDA, SNOREEN } from './herlines.js'
+import { DUSTIN, GERMAPHOBE, JOBS, PARTY_RUG, RUGBERT, SPRITZ, TABLETHA, VLAD } from './jobs.js'
 import { createBin } from './bin.js'
 import { createGermaphobe } from './bubble.js'
 import { createCoffeeTable } from './coffeetable.js'
@@ -144,6 +144,9 @@ export function createGermaphobePlace(game) {
   ]
   // Thrown things can also hit her. You can't poke her, because everything you do there is wiping.
   const target = { who: GERMAPHOBE, get center() { return her.center }, radius: her.radius + 0.14, react() { her.poke(); sound.bloop() } }
+  const { curb } = rooms.outside
+  const curbTop = curb.center.clone().setY(1.3)
+  const frontDoor = new THREE.Vector3(HALLWAY.maxX + 0.35, 1.5, OUTSIDE.path.z)
   const done = () => session().jobs()[JOB.id] === 'done'
   // She only lets him start once he has her tools.
   const ready = () => JOB.lends.every((tool) => session().pockets().kept.includes(tool))
@@ -253,19 +256,24 @@ export function createGermaphobePlace(game) {
       table: 'The coffee table is crawling! Press <kbd>2</kbd> to spray the slime, then <kbd>1</kbd> to wipe',
       rug: 'The germs had a party on the rug. Press <kbd>3</kbd> and vacuum it up',
       laundry: 'Suspicious tissues everywhere! Press <kbd>E</kbd> to grab one, then <kbd>E</kbd> to throw it in Dustin Bin',
+      curb: 'Dustin Bin is FULL! Press <kbd>E</kbd> to pick him up. He goes out to the curb, by the garden gate',
       bubble: 'Now her bubble. Press <kbd>1</kbd> and wipe off the fog',
     },
     legend: {
       table: '<b style="color:#4df2ff">Blue</b>: rag. <b style="color:#ff7db0">Pink</b>: spray, then rag.',
       rug: '<b style="color:#ffd21f">Yellow</b>: vacuum.',
       laundry: '<b style="color:#ff9d52">Orange</b>: press E.',
+      curb: '<b style="color:#ffffff">Dustin Bin</b>: out to the curb.',
       bubble: '<b style="color:#4df2ff">Blue</b>: rag. <b style="color:#ff7db0">Pink</b>: spray, then rag.',
     },
     allDone: 'Not one germ left! Follow the arrow to the garden gate and press <kbd>E</kbd> to go home, or <kbd>R</kbd> to let the germs back in for fun',
     full: {
-      rag: 'Your rag is FILTHY. Click on <b>Pump-ernickel</b>, the giant bottle of hand gel, to wash it',
+      rag: 'Your rag is FILTHY. Follow the arrow to <b>Lord Rinseworth</b>, in the laundry room, and click to toss it in',
       vacuum: 'Vlad is STUFFED. Click on <b>Dustin Bin</b>, the white bin, to empty him',
     },
+    takeRag: 'Now a clean one! Press <kbd>E</kbd> on <b>Julius Creaser</b>, folded on top of the dryer',
+    binFull: 'Dustin Bin is FULL. Press <kbd>E</kbd> to pick him up. He goes out to the curb, by the garden gate',
+    carry: 'Got him! Follow the arrow out to <b>Dumpling</b>, at the curb, and press <kbd>E</kbd> to tip him out',
     goes: { basket: 'toss it in Dustin Bin' },
     basket: 'Dustin Bin',
     get meet() { return here() === 'living' ? 'Talk to Ms. Germaphobe. She is in the bubble. Press <kbd>E</kbd>' : words.follow },
@@ -274,6 +282,7 @@ export function createGermaphobePlace(game) {
 
   return {
     scene, places, pokeables, words, ready,
+    bin, binRoom: roots.living, curb, pile: rooms.laundry.pile,
     targets: [...pokeables, target],
     plan: HER_HOUSE,
     start: { x: 0.95, z: 1.75, yaw: 0.02, pitch: -0.16 },
@@ -287,6 +296,7 @@ export function createGermaphobePlace(game) {
     chores: {
       ...game.choresFrom(places),
       laundry: { who: DUSTIN, find: tissues.find, middle: () => binTop.clone(), celebrate: () => bin.swallow() },
+      curb: { who: DUMPLING, find: () => (bin.react(world), particles.stars(binTop, 16, 0.6)), middle: () => curbTop.clone(), celebrate() {} },
     },
     voices: { her: GERMAPHOBE },
     hello() {},
@@ -369,6 +379,7 @@ export function createGermaphobePlace(game) {
     },
     // One thing off her list.
     crossedOff(id) {
+      if (id === 'curb') game.add(DUSTIN, 'emptied')
       if (GERMAPHOBE.taskDone[id]) screen.add(GERMAPHOBE, GERMAPHOBE.taskDone[id][0])
     },
     paid() {
@@ -376,7 +387,8 @@ export function createGermaphobePlace(game) {
         sound.bloop()
         sound.register()
         her.bloop()
-        return game.payUp(her.center.add(new THREE.Vector3(-0.35, 0.3, 0.6)))
+        // Out in the garden, it comes flying out of the front door.
+        return game.payUp(here() === 'outside' ? frontDoor : her.center.add(new THREE.Vector3(-0.35, 0.3, 0.6)))
       }
       screen.converse([() => 0.8, ...GERMAPHOBE.paying.map((step) => (step === 'pay' ? pay : line(step)))], {
         now: false,
@@ -390,7 +402,6 @@ export function createGermaphobePlace(game) {
     eating: false,
     snackSpot: () => null,
     jolt: () => table.poke(),
-    washed: () => sound.sploort(),
     // Who to walk up to first.
     guide() {
       if (Math.hypot(clean.body.x - OUTSIDE.gate.x, clean.body.z - OUTSIDE.gate.z) < 2.5) leaving = false
@@ -399,7 +410,7 @@ export function createGermaphobePlace(game) {
       if (seeking > 0) {
         // Only when it's in another room. In here, it glows.
         const tissue = session().things().find(({ state }) => state !== 'away')
-        const spot = Object.keys(places).some((id) => session().cleanliness(id) < 1) ? her.center : tissue && new THREE.Vector3(tissue.x, tissue.y + 0.3, tissue.z)
+        const spot = Object.keys(places).some((id) => session().cleanliness(id) < 1) ? her.center : tissue ? new THREE.Vector3(tissue.x, tissue.y + 0.3, tissue.z) : session().cleanliness('curb') < 1 && !bin.gone && bin.center.clone().setY(bin.top)
         if (spot && HER_HOUSE.roomAt(spot.x, spot.z, spot.y) !== here()) return spot
       }
       return leaving && this.door.top

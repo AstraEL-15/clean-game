@@ -158,6 +158,8 @@ export function createClean(scene, camera) {
   const reachGoal = V()
   const recoil = new Spring(0, 320, 15)
   const toTarget = new THREE.Matrix4()
+  // Left and right palm, flat against the sides of whatever he's hugging.
+  const palmIn = [1, -1].map((way) => new THREE.Quaternion().setFromEuler(new THREE.Euler(0.12, way * -0.12, way * 1.25)))
 
   const dip = new Spring(0, 210, 13)
   let stride = 0
@@ -165,7 +167,8 @@ export function createClean(scene, camera) {
   let contact = 0
   let cheer = 0
   let jab = 0
-  let away = 0 // seconds until the washing machine gives the rag back
+  let errand = null // { at, left, length, had, done } while the right hand puts something down or picks it up
+  let hugging = 0 // from 0 to 1: how much both arms are round something big
   // The left hand is free to grab, tug and throw while the right one works.
   let carrying = 0
   let droop = 0
@@ -224,6 +227,8 @@ export function createClean(scene, camera) {
       velocity.set(0, 0, 0)
       Object.assign(look, { yaw, pitch })
       fresh = true
+      errand = null
+      hugging = 0
     },
     get contact() { return contact },
     get running() { return rushing },
@@ -254,13 +259,12 @@ export function createClean(scene, camera) {
     },
     cheer: () => (cheer = 2.4),
     jab: () => (jab = 1),
-    // Hands the rag over for a while.
-    lend(seconds) {
-      away = seconds
+    // Sends the right hand to a spot and back. had: whether it left with the rag. done(): it's there.
+    visit(at, had, done, seconds = 0.5) {
+      errand = { at, had, done, left: seconds, length: seconds }
       jab = 0
     },
-    get lent() { return away > 0 },
-    get handAt() { return arms[0].place },
+    get visiting() { return Boolean(errand) },
     get freeHandAt() { return arms[1].place },
     // Shoots the free hand out to a spot and back. at() is asked every frame, so it can follow something.
     reachFor: (at, seconds = 0.36) => (stretch = { at, left: seconds, length: seconds }),
@@ -281,14 +285,21 @@ export function createClean(scene, camera) {
     // reach: { at, grounded } where the end of a long tool should go. running: the trigger is held.
     // carry: the free hand has something in it. weary: how tired Clean is, from 0 to 1.
     // wobble: how much the camera bobs and shakes, from 0 to 1.
-    // full: how dirty the held tool is, from 0 to 1. offer: where the hand is stretching out to, if anywhere.
-    update(dt, { walk, wipe, aimAt, reach, running, full, offer, carry, weary, scrubbing, calm, wobble, onStep, onLand, onReturn }) {
+    // full: how dirty the held tool is, from 0 to 1. bare: his rag is in the wash.
+    // hug(): asked every frame while he has something big in his arms. Says where on it each hand goes, and which way it faces.
+    update(dt, { walk, wipe, aimAt, reach, running, full, bare, hug, carry, weary, scrubbing, calm, wobble, onStep, onLand }) {
       time += dt
-      if (away > 0 && (away -= dt) <= 0) {
-        away = 0
-        onReturn()
+      if (errand) {
+        errand.left -= dt
+        if (errand.done && errand.left < errand.length / 2) {
+          const { done } = errand
+          errand.done = null
+          done()
+        }
+        if (errand?.left <= 0) errand = null
       }
-      if (tool === 'rag') rag.grime.value = ease(rag.grime.value, full, 9, dt)
+      const outbound = errand?.done
+      if (tool === 'rag' && !outbound) rag.grime.value = bare ? full : ease(rag.grime.value, full, 9, dt)
       const steps = Math.max(1, Math.ceil(dt / 0.012))
       const length = Math.hypot(walk.x, walk.z) || 1
       const sin = Math.sin(look.yaw)
@@ -351,7 +362,7 @@ export function createClean(scene, camera) {
       if (stretch && (stretch.left -= dt) <= 0) stretch = null
       const reaching = stretch ? Math.min(1, 1.7 * Math.sin((1 - stretch.left / stretch.length) * Math.PI)) : 0
       if (swap < 0.5) {
-        rag.visible = tool === 'rag' && !away
+        rag.visible = tool === 'rag' && (outbound ? errand.had : !bare)
         bottle.visible = tool === 'spray'
         for (const [name, { root }] of Object.entries(longTools)) {
           if (name === tool && !root.visible) tip.copy(arms[0].place).addScaledVector(forward, 0.3)
@@ -359,11 +370,14 @@ export function createClean(scene, camera) {
         }
         hose.visible = tool === 'vacuum'
       }
+      const held = hug?.()
+      hugging = held ? ease(hugging, 1, 12, dt) : 0
       const kick = recoil.update(dt)
       trigger.rotation.x = clamp(kick * 4, 0, 0.6)
       const spraying = main => main && bottle.visible
       const holding = main => main && Boolean(long) && swap < 0.5 // the far end of a long tool
-      const joy = smooth(0, 0.35, cheer) * smooth(2.4, 2.15, cheer)
+      const joy = held ? 0 : smooth(0, 0.35, cheer) * smooth(2.4, 2.15, cheer)
+      const handing = errand ? Math.min(1, 1.5 * Math.sin((1 - errand.left / errand.length) * Math.PI)) : 0
       drag.x = ease(drag.x, wipe ? clamp(wipe.drag[0], -0.09, 0.09) : 0, 20, dt)
       drag.z = ease(drag.z, wipe ? clamp(wipe.drag[1], -0.09, 0.09) : 0, 20, dt)
 
@@ -417,7 +431,7 @@ export function createClean(scene, camera) {
           turn.setFromRotationMatrix(toTarget)
         }
 
-        if (main && offer) goal.lerp(offer, 0.55)
+        if (main && handing) goal.lerp(errand.at, handing)
         if (!main && reaching) goal.lerp(stretch.at(), reaching)
         if (main && !long && contact > 0.001) {
           if (wipe) arm.surface = wipe.at.clone()
@@ -430,14 +444,18 @@ export function createClean(scene, camera) {
             if (arm.normal) turn.slerp(palmOn(arm.normal, drag), contact)
           }
         }
+        if (held) {
+          goal.lerp(held.hands[main ? 1 : 0], hugging)
+          turn.slerp(tiltTurn.copy(held.turn).multiply(palmIn[main ? 1 : 0]), hugging)
+        }
         // Near-instant on the desk so the rag is always where the cleaning is; loose and bouncy otherwise.
-        const hold = fresh ? 1e4 : main && !long ? 24 + 60 * contact : 24 + 16 * (main ? 0 : reaching)
+        const hold = fresh ? 1e4 : hugging > 0.9 ? 90 : main && !long ? 24 + 60 * contact + 16 * handing : 24 + 16 * (main ? 0 : reaching)
         place.x = ease(place.x, goal.x, hold, dt)
         place.y = ease(place.y, goal.y, hold, dt)
         place.z = ease(place.z, goal.z, hold, dt)
         hand.position.copy(place)
         hand.quaternion.slerp(turn, 1 - Math.exp(-26 * dt))
-        arm.pose(spraying(main) ? 0.95 + kick - 0.8 * joy : holding(main) ? 1.35 : main ? 0.55 - 0.35 * contact - 0.3 * joy : 0.32 - 0.3 * joy - 0.2 * jab + 1.05 * Math.max(carrying, reaching > 0.9 ? 1 : 0) * (1 - flick), time, 0.05 + 0.4 * joy)
+        arm.pose(held ? 0.3 + 0.35 * hugging : spraying(main) ? 0.95 + kick - 0.8 * joy : holding(main) ? 1.35 : main ? 0.55 - 0.35 * contact - 0.3 * joy : 0.32 - 0.3 * joy - 0.2 * jab + 1.05 * Math.max(carrying, reaching > 0.9 ? 1 : 0) * (1 - flick), time, 0.05 + 0.4 * joy)
 
         const wrist = V(0, 0, 0.115).applyQuaternion(hand.quaternion).add(place)
         const shoulder = camera.position.clone().addScaledVector(right, side * 0.3).addScaledVector(forward, -0.05)

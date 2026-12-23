@@ -119,14 +119,48 @@ async function cleanUp(id, tool, path) {
   await release()
   const { x, z } = T.clean.body
   const { yaw, pitch } = T.clean.look
-  if (T.at === 'room') stand(0.9, -0.2, -0.8, -0.3)
-  else stand(...(tool === 'rag' ? [-1.4, 0] : [1.5, 0.35]), 0, 0)
-  await click(T.at === 'room' ? (tool === 'rag' ? 'Washington' : 'Bin-jamin') : tool === 'rag' ? 'Pump-ernickel' : 'Dustin Bin')
-  step(100)
+  if (tool === 'rag') await washRag()
+  else {
+    if (T.session().binFullness() === 1) takeOut()
+    tap(tool === 'vacuum' ? 'Digit3' : 'Digit4')
+    step(30)
+    stand(...(T.at === 'room' ? [0.9, -0.2] : [1.5, 0.35]), 0, 0)
+    await click(T.home.bin.who.name)
+    step(70)
+  }
   stand(x, z, yaw, pitch)
   face(id, path[0])
   step(15)
   mouse('mousedown', ...middle())
+}
+// The dirty one in the machine, a clean one off the pile. Says what was offered.
+export async function washRag() {
+  tap('Digit1')
+  step(20)
+  const [washer, pile] = [T.pokeables.find((thing) => thing.cleans?.includes('rag')), T.home.pile]
+  stand(...(T.at === 'room' ? [1.1, -0.6] : [-3.4, 6.9]), 0, 0)
+  const from = seconds
+  const offers = [await click(washer.who.name)]
+  step(35)
+  lookAt(...pile.center.toArray())
+  offers.push(verb())
+  tap('KeyE')
+  step(30)
+  return { offers, seconds: +(seconds - from).toFixed(1) }
+}
+// Picks the full bin up, and tips him out at the curb. Skips the walk.
+export function takeOut() {
+  stand(...(T.at === 'room' ? [1.1, -0.2] : [1.5, 0.35]), 0, 0)
+  lookAt(...T.home.bin.center.toArray())
+  const offers = [verb()]
+  tap('KeyE')
+  step(40)
+  stand(...(T.at === 'room' ? [0.72, 1.2] : [11.1, 2.6]), 0, 0)
+  lookAt(...T.home.curb.center.toArray())
+  offers.push(verb())
+  tap('KeyE')
+  step(130)
+  return offers
 }
 export async function cleanDesk(seed) {
   const { makeMess } = await import('/src/content.js')
@@ -347,7 +381,7 @@ export function tidy() {
 }
 
 export const energy = () => +T.session().energy().toFixed(2)
-// Scrubs any dirty bit of the rug until Clean has this little energy left. Skips the bin by emptying the vacuum in place.
+// Scrubs any dirty bit of the rug until Clean has this little energy left.
 export async function tireOut(left = 0.1) {
   stand(0, 1.6, 0, -0.5)
   tap('Digit3')
@@ -355,10 +389,7 @@ export async function tireOut(left = 0.1) {
   const path = rows(0.05, 2.85, 0.05, 1.88, 0.2)
   face('rug', path[0])
   mouse('mousedown', ...middle())
-  sweep('rug', path, 0.5, () => {
-    T.session().freshen('vacuum')
-    return T.session().energy() <= left || T.session().cleanliness('rug') >= 1
-  })
+  sweep('rug', path, 0.5, () => T.session().energy() <= left || T.session().cleanliness('rug') >= 1)
   await release()
   return energy()
 }

@@ -129,6 +129,30 @@ export const MAILISSA = {
   vacuumed: ['Hey! That is a FEDERAL eyelash!'],
   thrown: ['Return to sender!'],
 }
+// Always at the curb, and always hungry.
+export const DUMPLING = {
+  name: 'Dumpling',
+  pitch: 98,
+  fed: ['OM. Tissues. Never sneezed in. This is FINE DINING.', 'BUUURP. My compliments to the nose.', "Is that all? I've got a whole STREET in here!"],
+  waiting: ['HEY! Somebody promised me a FULL BIN! My lid is getting COLD!', "I'm at the curb! I'm ALWAYS at the curb! Bring SNACKS!"],
+  finished: ['OM NOM NOM! Trash day! It is TRASH DAY! It is every day!'],
+  poked: ['I am filled with love. And garbage. Mostly garbage.', 'She sends me a card every year. It says PLEASE STAY OUT THERE.', "Steamed? No. Fried? No. I'm the OTHER kind of dumpling."],
+  wiped: ['Do not clean me. This is SEASONING.'],
+  sprayed: ['A little more soy sauce next time!'],
+  vacuumed: ['That is STEALING! I threw that away MYSELF!'],
+  thrown: ['Airmail! DELICIOUS!'],
+}
+// The clean rags on top of the dryer. He came, he saw, he folded.
+export const CREASER = {
+  name: 'Julius Creaser',
+  pitch: 150,
+  given: ['Friends! Rags! Countrymen! Lend him a CLEAN one!', 'I came. I saw. I FOLDED.', 'Go forth! Conquer the coffee table!'],
+  poked: ['Et tu, FINGER?', 'All rags lead to ME.', 'I was flattened by a great rival. Irony. She lives over THERE. On the BOARD.'],
+  wiped: ['A rag with a rag! Civil WAR!'],
+  sprayed: ['The empire is DAMP!'],
+  vacuumed: ['REBELLION! He is after the throne! I am ON the throne!'],
+  thrown: ['Tissues at the gates! TISSUES AT THE GATES!'],
+}
 export const GNORBERT = {
   name: 'Gnorbert',
   pitch: 145,

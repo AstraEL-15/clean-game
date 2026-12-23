@@ -2,6 +2,7 @@
 // It takes player actions and reports what a player would notice.
 import { packDirt, packLines, unpackDirt, unpackLines } from './packing.js'
 import { createTossing } from './tossing.js'
+import { createTrash } from './trash.js'
 
 const CELLS_PER_METER = 160
 const FINISHES_ITSELF_AT = 0.95
@@ -156,6 +157,7 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
   practice = Math.floor(recall(own.practice, practice))
   // Square meters of dirt in each tool.
   const carried = Object.fromEntries(Object.entries(TOOLS).map(([tool, { holds }]) => [tool, recall(own.carried?.[tool], 0, holds)]))
+  let bare = false // his rag is in the wash. Never written down, so nobody ends up without one.
   let events = []
   let energy = recall(own.energy, 1, 1) // Clean's own, from 0 to 1
   let tired = energy < LOW
@@ -165,6 +167,7 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
   // Every finished chore is practice, and enough practice means a promotion.
   function announce(event) {
     events.push(event)
+    if (event.type === 'landed' && event.in === 'basket' && swallows) trash.add(1 / tissues)
     if (event.type !== 'finished') return
     const before = rank()
     practice++
@@ -195,7 +198,7 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
     events.push({ type: 'ringing', call: next.id })
   }
 
-  const howDone = (id) => (id === 'laundry' ? tossing.tidied('basket') : id === 'bed' ? tossing.made() : howClean(grids.get(id)))
+  const howDone = (id) => (id === 'laundry' ? tossing.tidied('basket') : id === 'bed' ? tossing.made() : id === 'curb' ? Number(tookOut) : howClean(grids.get(id)))
 
   function settleUp() {
     if (!job || jobs[job.id] === 'done' || job.tasks.some((id) => howDone(id) < 1)) return
@@ -206,6 +209,12 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
 
   const tossing = createTossing({ ...room, things, announce, saved: saved?.loose })
 
+  // Some baskets are the bin, and then what lands in it fills him up. All of it together makes him full.
+  const swallows = Boolean(room?.basket?.swallows)
+  const tissues = (things ?? []).filter(({ goes }) => goes === 'basket').length
+  let tookOut = plain(saved?.bin).out === true // whether he has been to the curb since the last mess
+  // Until he goes out, everything that ever landed in him is still in there. Older saves never said how full he was.
+  const trash = createTrash({ announce, full: Math.max(recall(plain(saved?.bin).full, 0, 1), swallows && tissues && !tookOut ? tossing.tidied('basket') : 0) })
   const fullness = (tool) => Math.min(1, carried[tool] / (TOOLS[tool].holds ?? Infinity))
 
   function perkUp(amount) {
@@ -241,11 +250,13 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
   const inPockets = () => ({ practice, energy, carried: { ...carried }, money, kept: [...kept], found: [...found], jobs: { ...jobs }, story: knowsStory })
 
   return {
-    // Uses a tool from one spot to another. Says what went wrong, if anything: 'no tool', 'too high', 'wrong tool' or 'sticky'.
+    // Uses a tool from one spot to another. Says what went wrong, if anything: 'hands full', 'no tool', 'no rag', 'too high', 'wrong tool' or 'sticky'.
     stroke({ surface, tool, from, to, dt }) {
       const { suits, reachesUp, radius, perSecond, perMeter, combs } = TOOLS[tool]
       const grid = grids.get(surface)
+      if (trash.carried()) return { problem: 'hands full' }
       if (!has(tool)) return { problem: 'no tool' }
+      if (tool === 'rag' && bare) return { problem: 'no rag' }
       if (grid.up > reachesUp) return { problem: 'too high' }
       if (suits !== grid.mess) return { problem: 'wrong tool' }
       let held = 0
@@ -291,7 +302,42 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
 
     // How full of dirt a tool is, from 0 to 1.
     fullness,
-    freshen: (tool) => (carried[tool] = 0),
+
+    // The rag goes in the wash, and he takes a clean one off the pile. In between, his hand is empty.
+    bare: () => bare,
+    washRag() {
+      if (bare || trash.carried()) return false
+      carried.rag = 0
+      return (bare = true)
+    },
+    takeRag() {
+      if (!bare) return false
+      bare = false
+      return true
+    },
+
+    // The vacuum and the duster go in the bin, unless he's full or in somebody's arms.
+    empty(tool) {
+      if (trash.carried() || trash.fullness() === 1) return false
+      trash.add(fullness(tool))
+      carried[tool] = 0
+      return true
+    },
+    // How full the bin is, from 0 to 1. A full one can be carried to the curb and emptied there.
+    binFullness: trash.fullness,
+    carryingBin: trash.carried,
+    liftBin() {
+      const coming = swallows && tossing.list().some(({ goes, state }) => goes === 'basket' && state === 'flying')
+      return !coming && !tossing.held() && trash.lift()
+    },
+    putBinBack: trash.putBack,
+    emptyBin() {
+      if (!trash.empty()) return false
+      const first = !tookOut
+      tookOut = true
+      if (first && job?.tasks.includes('curb')) announce({ type: 'finished', surface: 'curb' })
+      return true
+    },
 
     // How good Clean is: 0 on his first day, up to 4. practice counts the chores he has ever finished.
     rank,
@@ -365,7 +411,7 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
     // Loose things: laundry and a pillow. Only one fits in your hand.
     things: tossing.list,
     held: tossing.held,
-    grab: tossing.grab,
+    grab: (id) => !trash.carried() && tossing.grab(id),
     toss: tossing.toss,
     tug: tossing.tug,
     covers: tossing.covers,
@@ -375,6 +421,7 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
       ...inPockets(),
       snacks: larder.map((snack) => snack.id),
       loose: tossing.save(),
+      bin: { full: trash.fullness(), out: tookOut },
       surfaces: Object.fromEntries([...grids].map(([id, grid]) => [id, remember(grid)])),
     }),
 

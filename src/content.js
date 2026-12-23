@@ -208,7 +208,7 @@ export const WASHINGTON = {
   pitch: 96,
   vacuumed: ['Careful. I bite back.', 'Two machines. One room. Awkward.'],
   dusted: ['Ah. A spa day.'],
-  ragCleaned: ['Ooh, vintage filth. BLORP. Good as new!', 'Hints of jam. A slime finish. Exquisite.', 'I ate the dirt. I kept a button. You had no buttons.'],
+  ragCleaned: ['Ooh, vintage filth. Give it here. BLORP.', 'Hints of jam. A slime finish. Exquisite.', 'I ate the dirt. I kept a button. You had no buttons.'],
   sprayed: ['Joke is on you. I drink that.'],
   thrown: ['Dinner AND a show.', 'You missed my mouth. Rude.', 'Appetizer accepted.'],
   poked: [
@@ -217,6 +217,30 @@ export const WASHINGTON = {
     'I cannot tell a lie. That was your favorite shirt.',
     "Don't push my buttons. They fall off.",
   ],
+}
+
+// The clean rags, neatly folded and very particular.
+export const FOLDILOCKS = {
+  name: 'Foldilocks',
+  pitch: 540,
+  given: ['This rag is too soggy. This rag is too crusty. THIS rag is JUST right!', 'Fresh and folded! It is like a hug with corners!', 'Take it! There were three bears in line, but they can WAIT!'],
+  poked: ["Careful! It took me a YEAR to get this flat!", 'Dirty one in Washington, clean one from me. We do NOT mix. Long story.', 'I have been ironed. EMOTIONALLY.'],
+  sprayed: ['Now I have to dry! Do you know how long I take to DRY?'],
+  vacuumed: ['UNFOLDED! I have been UNFOLDED!'],
+  dusted: ['Ooh. Now THIS is luxury.'],
+  thrown: ['Wrong pile! Wrong PILE! That thing has been on the FLOOR!'],
+}
+
+// A hatch in the wall that leads straight to the curb.
+export const CHUTNEY = {
+  name: 'Chutney',
+  pitch: 84,
+  fed: ['AAAAH. Straight down the pipe. Next stop: the CURB.', 'Mmm! Crumbs, cobwebs and a hint of FLOOR!', 'Down the hatch! I AM the hatch!'],
+  poked: ['I lead to the curb. It is a dead-end job. LITERALLY.', 'Bring me a FULL bin. I do not do snacks.', 'Echo! ...echo. ...Sandwich! ...Nothing. Worth a try.'],
+  sprayed: ['My PIPES! My beautiful PIPES!'],
+  vacuumed: ['A tube on a tube! What IS this, a PARTY?'],
+  dusted: ['Hoo hoo! Right in the HINGE!'],
+  thrown: ['I am a HATCH, not a HAMPER!'],
 }
 
 export const SOCK = {
@@ -260,6 +284,12 @@ export const BINJAMIN = {
   pitch: 175,
   leftovers: ['Leftovers! The best course.', 'You eat the inside, I eat the outside. Teamwork.', 'My compliments to the chef. I am the chef. I am also the bin.'],
   vacuumCleaned: ['OM NOM. Crumbs from the CARPET? You spoil me.', 'Is that cereal? With floor on it? FANCY.', 'My compliments to the rug.'],
+  full: ["I couldn't eat another BITE. Take me OUT. To the chute, not to dinner.", 'I am FULL. I had to loosen my belt. I do not HAVE a belt.', 'Nine courses! I counted! Somebody carry me!'],
+  lifted: ['WHOA! My feet! Where are my FEET?', 'Lift with your KNEES! You have knees, right?', 'Up we go! Tell the duck I LOVED him!'],
+  carried: ["Don't tilt me. Do NOT tilt me. I said don't TILT me!", "If I burp, don't take it personally.", "Is it far? It's far. We should have packed a LUNCH. I AM lunch.", 'Careful! This is a NINE COURSE meal!', 'You have very warm hands. This is getting weird.'],
+  rushed: ['SLOW DOWN! I am SLOSHING!', 'NOT SO FAST! Everything is coming back UP!'],
+  dropped: ['Down already? With my own LEGS? I do not HAVE legs!', 'FINE. I will HOP. Like an ANIMAL.'],
+  emptied: ['I feel so LIGHT! I could FLY! ...No. I can hop.', 'Room for DESSERT! Race you back!', 'I have forgotten what I ate. It is all NEW again!'],
   dusterCleaned: ['Candyfloss! At HOME!', 'Cobweb: light, airy, a little bit spider.'],
   vacuumed: ['Hey! I put things IN here!', "You can't rob me. I'm garbage."],
   dusted: ['Careful, I bruise. I mean dent.'],

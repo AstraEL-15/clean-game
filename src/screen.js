@@ -112,12 +112,12 @@ export function createScreen({ settings, onStart, onStartOver, onSetting, onLett
     tool(name) {
       for (const slot of document.querySelectorAll('#tools li')) slot.toggleAttribute('data-held', slot.dataset.tool === name)
     },
-    // Fills a tool's button up with dirt. words: what to call it once it's full.
-    full(name, amount, words) {
+    // Fills a tool's button up with dirt. words: what to call it once it's full. now: says it whatever the amount.
+    full(name, amount, words, now = false) {
       const slot = document.querySelector(`#tools li[data-tool=${name}]`)
       slot.style.setProperty('--full', `${Math.round(amount * 100)}%`)
-      if (amount === 1) slot.dataset.full = words
-      else delete slot.dataset.full
+      if (amount < 1 && !now) delete slot.dataset.full
+      else if (slot.dataset.full !== words) slot.dataset.full = words
     },
     // The bar of soap that shows how much energy Clean has. mood: 'fine', 'tired', 'resting' or 'eating'.
     energy(amount, mood) {

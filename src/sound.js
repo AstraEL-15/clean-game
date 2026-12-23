@@ -383,6 +383,11 @@ export function createSound() {
     steam: () => hiss({ hz: 3300, length: 0.7, loud: 0.12, q: 0.4, type: 'highpass' }),
 
     pop: () => tone({ from: 420, to: 1100, length: 0.07, loud: 0.12 }),
+    // A big empty metal box, thumped.
+    clang() {
+      for (const [hz, loud] of [[196, 0.16], [311, 0.11], [523, 0.07], [809, 0.04]]) tone({ from: hz, to: hz * 0.985, length: 0.5, loud, type: 'triangle' })
+      hiss({ hz: 700, length: 0.08, loud: 0.2, q: 0.8 })
+    },
     boing: () => tone({ from: 170, to: 420, length: 0.2, loud: 0.13, type: 'triangle' }),
     thud(loud = 0.2) {
       tone({ from: 150, to: 52, length: 0.14, loud })

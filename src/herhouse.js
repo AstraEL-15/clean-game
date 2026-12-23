@@ -90,6 +90,7 @@ export const OUTSIDE = {
   pool: { x: -11.2, z: 3, wide: 4.6, deep: 3.2, water: 0.42 },
   lounger: { x: -11, z: 6.5 },
   mailbox: { x: 12.2, z: 5.3 },
+  dumpster: { x: 12.35, z: 2.3 }, // at the curb
   gnome: { x: 6.3, z: 6.2 },
   trees: [{ x: 8.2, z: -9.4 }, { x: 9, z: 10.8 }, { x: -12.8, z: -7.8 }, { x: -8, z: 11.4 }, { x: 7.4, z: -0.4 }],
 }
@@ -145,6 +146,7 @@ export const HER_HOUSE = createHouse({
     around(OUTSIDE.lounger, 1.8, 0.7, 0.4),
     around(OUTSIDE.mailbox, 0.3, 0.3, 1.15),
     around(OUTSIDE.gnome, 0.4, 0.4, 0.75),
+    around(OUTSIDE.dumpster, 0.95, 1.5, 1.15),
     ...OUTSIDE.trees.map((tree) => around(tree, 0.5, 0.5, 2.2)),
   ],
   // Where money is hidden, by the names it's saved under: [x, y, z].
@@ -317,6 +319,7 @@ export const RINSEWORTH = {
   name: 'Lord Rinseworth',
   pitch: 125,
   poked: ['I say! One does not simply PRESS a lord!', 'She washes the soap in me. Then she washes me. With the soap.', 'I gave my wife TWO socks. Two! Ask her how many came back.'],
+  ragCleaned: ['A RAG? In MY drum? ...Very well. Commoners must also be clean.', 'I shall use the GOOD bubbles. Do not get used to it.', 'Swirl. Rinse. Repeat. That is called BREEDING.'],
   wiped: ['Ah. A servant. Splendid. Do the porthole.'],
   sprayed: ['How dare you make me wet on the OUTSIDE!'],
   vacuumed: ['Release my hose, you scoundrel!'],

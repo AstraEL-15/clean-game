@@ -138,13 +138,17 @@ export function createBackRoom(game) {
       },
       allDone: 'The WHOLE ROOM is spotless! Press <kbd>R</kbd> and Cleaner will mess it all up again.',
       full: {
-        rag: 'Your rag is FILTHY. Click on <b>Washington</b>, the washing machine, to wash it',
+        rag: 'Your rag is FILTHY. Click on <b>Washington</b>, the washing machine, and toss it in',
         vacuum: 'The vacuum is STUFFED. Click on <b>Bin-jamin</b>, the purple bin, to empty him',
         duster: 'The duster is all cobweb. Click on <b>Bin-jamin</b>, the purple bin, to shake it out',
       },
+      takeRag: 'Now a clean one! Press <kbd>E</kbd> on <b>Foldilocks</b>, on the little shelf next to Washington',
+      binFull: 'Bin-jamin is FULL. Press <kbd>E</kbd> to pick him up and take him out',
+      carry: 'Got him! Carry him to <b>Chutney</b>, the hatch by the door, and press <kbd>E</kbd> to tip him out',
       goes: { basket: 'toss it in the basket', bed: 'throw it on the bed' },
       basket: 'the basket',
     },
+    bin, binRoom: scene, curb: room.chute, pile: room.pile,
     hello: () => say(DESKMOND, 'hello'),
     arrived: () => say(DESKMOND, 'welcome'),
     ready: () => true,
@@ -227,6 +231,7 @@ export function createBackRoom(game) {
       laundry.update(dt, { things, hand: clean.freeHandAt, yaw: clean.look.yaw, aimed: job?.grabs, bedTop: PLAN.bed.top, pileAt: bed.pileAt, calm })
       bin.talking = open(bin.who)
       bin.update(dt, { lookAt, calm, hungry: stuffed && helper === bin, onMunch: () => sound.munch() })
+      room.talk(mouth.speaker, mouth.open)
       room.update(dt, time, world)
     },
     parts: { desk, rug, ceiling, bin, bed, laundry, snacks, room },

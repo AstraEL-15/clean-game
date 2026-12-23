@@ -1,10 +1,11 @@
 // Outside Ms. Germaphobe's: a house in bubble wrap with a shower cap on, and a garden that has been thoroughly discouraged.
 import * as THREE from 'three'
 import { COLORS, box, group, lumpy, mesh, painting, toon } from './look.js'
+import { createDumpster } from './curb.js'
 import { createHousehold, eyes, mouth } from './folks.js'
 import { GARAGE, HALLWAY, HER_HOUSE, KITCHEN, LAUNDRY, LIVING_ROOM, OUTSIDE, STAIRWELL, UPSTAIRS } from './herhouse.js'
 import { WINDOW as KITCHEN_WINDOW } from './herkitchen.js'
-import { GNORBERT, MAILISSA, POOLINA } from './herlines.js'
+import { DUMPLING, GNORBERT, MAILISSA, POOLINA } from './herlines.js'
 import { WINDOW as LIVING_WINDOW } from './livingroom.js'
 import { melt, moving, still } from './melt.js'
 import { Heap, dice } from './stage.js'
@@ -323,11 +324,20 @@ export function createGarden(root) {
     body.rotation.y = Math.PI * 0.72
     home.add({ who: GNORBERT, body, look, say: [lips], center: new THREE.Vector3(gnome.x, 0.42, gnome.z), radius: 0.32, bounce: 300 })
   }
+  // --- Dumpling, at the curb. Always at the curb ---
+  const curb = createDumpster({ who: DUMPLING, at: OUTSIDE.dumpster, warning: [['TRASH GOES HERE', 64], ['9 METERS FROM MY HOUSE', 48], ['MINIMUM', 84]] })
+  root.add(curb.root)
+  home.pokeables.push(curb)
   melt(root)
   return {
-    ...home,
+    ...home, curb,
+    talk(speaker, open) {
+      home.talk(speaker, open)
+      curb.talking = speaker === DUMPLING ? open : 0
+    },
     update(dt, t, world) {
       home.update(dt, t, world)
+      curb.update(dt, t, world)
       chimney.update(t, world.calm)
     },
   }

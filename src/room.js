@@ -1,8 +1,10 @@
 // The room behind the laundromat, and everyone who lives in it.
 import * as THREE from 'three'
 import { COLORS, GooglyEye, Spring, box, clamp, group, lumpy, mesh, mix, painting, toon } from './look.js'
-import { DUCK, PLAN, POSTER, SOCK, WASHINGTON } from './content.js'
+import { CHUTNEY, DUCK, FOLDILOCKS, PLAN, POSTER, SOCK, WASHINGTON } from './content.js'
+import { createChute } from './curb.js'
 import { PANTS, SOCK as SOCK_SHAPE } from './laundry.js'
+import { createRagPile, ringlets } from './rags.js'
 import { glowing, repeat, sunlight, tiles, townView, wallWith } from './walls.js'
 
 const ROOM = { left: -2.7, right: 2.7, back: -2.25, front: 2.5, height: 2.75 }
@@ -318,6 +320,22 @@ export function createRoom(scene) {
     })
   }
 
+  // Clean rags, on a little shelf over Washington's shoulder.
+  const pile = createRagPile({ who: FOLDILOCKS, at: [2.46, 1.06, -1.62], turn: -Math.PI / 2 + 0.35, wears: ringlets() })
+  add(
+    mesh(box(0.42, 0.05, 0.52, 0.02, 0.004), toon(0xe0623a), [2.5, 1.03, -1.62]),
+    ...[-0.16, 0.16].map((z) => mesh(box(0.2, 0.13, 0.05, 0.02), toon(0xb8472a), [2.58, 0.95, -1.62 + z])),
+    pile.root,
+  )
+  pokeables.push(pile)
+  updates.push((dt, t, world) => pile.update(dt, { lookAt: world.lookAt, calm: world.calm, wanted: world.session().bare(), time: t }))
+
+  // The way to the curb.
+  const chute = createChute({ who: CHUTNEY, at: [0.72, 1.06, ROOM.front - 0.075] })
+  add(chute.root)
+  pokeables.push(chute)
+  updates.push((dt, t, world) => chute.update(dt, t, world))
+
   // The lost sock, who hides when you look.
   {
     const weave = painting(256, 128, (g) => {
@@ -505,7 +523,11 @@ export function createRoom(scene) {
   for (const [x, y, z, turn] of boxes) add(mesh(new THREE.BoxGeometry(0.42, 0.4, 0.42), toon(0xffffff, { map: soap }), [x, y, z], [0, turn, 0]))
 
   return {
-    pokeables,
+    pokeables, pile, chute,
+    talk(speaker, open) {
+      pile.talking = speaker === FOLDILOCKS ? open : 0
+      chute.talking = speaker === CHUTNEY ? open : 0
+    },
     bounds: PLAN.bounds,
     colliders: [
       { minX: 1.42, maxX: 2.3, minZ: -2.25, maxZ: -1.38 },

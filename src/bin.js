@@ -48,6 +48,9 @@ export function createBin({ who, at, turn, paint, trim, extras = [] }) {
   let talking = 0
   let time = 0
   const mouth = HOME.clone().setY(RIM + 0.06)
+  const spot = { minX: HOME.x - 0.26, maxX: HOME.x + 0.5, minZ: HOME.z - 0.26, maxZ: HOME.z + 0.26, top: 0.75 }
+  const collider = { ...spot }
+  const burst = new THREE.Vector3()
 
   return {
     root,
@@ -57,7 +60,28 @@ export function createBin({ who, at, turn, paint, trim, extras = [] }) {
     top: 0.95,
     cleans: ['vacuum', 'duster'],
     mouth,
-    collider: { minX: HOME.x - 0.26, maxX: HOME.x + 0.5, minZ: HOME.z - 0.26, maxZ: HOME.z + 0.26, top: 0.75 },
+    collider,
+    home: HOME,
+    turn,
+    gone: false, // whether he's out
+    agape: 0, // how wide his mouth hangs open whatever happens, from 0 to 1
+    // Off he goes: nobody bumps into him or talks to him where he used to stand.
+    leave() {
+      this.gone = true
+      Object.assign(collider, { minX: 999, maxX: 999 })
+      squash.speed = 3
+    },
+    // Back on his spot, with a bounce.
+    settle() {
+      this.gone = false
+      this.agape = 0
+      Object.assign(collider, spot)
+      root.position.copy(HOME)
+      root.rotation.set(0, turn, 0)
+      root.scale.setScalar(1)
+      squash.speed = -4
+      flap.speed = 6
+    },
     // Something landed in him.
     swallow() {
       squash.speed = -4
@@ -68,7 +92,7 @@ export function createBin({ who, at, turn, paint, trim, extras = [] }) {
       squash.speed = -4
       flap.speed = 7
       eyes.forEach((eye) => eye.kick(4 - Math.random() * 8, 7))
-      world.particles.dust(mouth, new THREE.Vector3(0, 1.2, 0), 7)
+      world.particles.dust(root.localToWorld(burst.set(0, RIM + 0.06, 0)), new THREE.Vector3(0, 1.2, 0), 7)
     },
     // Opens wide for a while, then chews.
     take(world, seconds) {
@@ -87,7 +111,7 @@ export function createBin({ who, at, turn, paint, trim, extras = [] }) {
       }
       chewing = Math.max(0, chewing - dt * 1.4)
       const chomp = chewing > 0 ? 0.2 * Math.abs(Math.sin(time * 15)) : 0
-      flap.target = open > 0 ? 1.25 : Math.max(chomp, talking * 0.42, hungry ? 0.32 + (calm ? 0 : 0.1 * Math.sin(time * 7)) : 0)
+      flap.target = open > 0 ? 1.25 : Math.max(this.agape * 1.7, chomp, talking * 0.42, hungry ? 0.32 + (calm ? 0 : 0.1 * Math.sin(time * 7)) : 0)
       lid.rotation.x = -clamp(flap.update(dt), 0, 1.7)
       const tall = clamp(squash.update(dt), 0.6, 1.4)
       body.scale.set(1 + (1 - tall) * 0.5, tall, 1 + (1 - tall) * 0.5)

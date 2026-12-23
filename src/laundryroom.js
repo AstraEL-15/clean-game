@@ -4,6 +4,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { COLORS, Spring, box, clamp, group, lumpy, mesh, painting, toon } from './look.js'
 import { createHousehold, eyes, mouth } from './folks.js'
 import { DWAIN, GLOVES, HAZEL, HER_HOUSE, IRONY, LAUNDRY, RINSEWORTH, TUMBELINA } from './herhouse.js'
+import { CREASER } from './herlines.js'
+import { createRagPile, laurels } from './rags.js'
 import { cappedLamp, framed, plastic, sign, soapShelf } from './sterile.js'
 import { shell, tiles } from './walls.js'
 
@@ -136,6 +138,13 @@ export function createLaundryRoom(root) {
     let churn = 0
     home.add({
       who: RINSEWORTH, body: made, look, say: [lips], bounce: 260, center: new THREE.Vector3(LAUNDRY.washer.x, 0.65, LAUNDRY.washer.z - 0.1), radius: 0.44,
+      top: 1.45, cleans: ['rag'], mouth: new THREE.Vector3(LAUNDRY.washer.x, 0.42, LAUNDRY.washer.z - 0.42),
+      // He'd never say it, but he loves a good rag.
+      take(world, seconds) {
+        churn = seconds
+        look.forEach((eye) => eye.kick(0, 9))
+        world.particles.bubbles(new THREE.Vector3(LAUNDRY.washer.x, 0.5, LAUNDRY.washer.z - 0.5), 24, 1)
+      },
       onPoke(world) {
         churn = 1.6
         world.sound.tumble()
@@ -419,10 +428,20 @@ export function createLaundryRoom(root) {
     })
   }
 
+  // --- Julius Creaser, up on the dryer, folded ---
+  const pile = createRagPile({ who: CREASER, at: [LAUNDRY.dryer.x - 0.1, 0.965, LAUNDRY.dryer.z - 0.04], turn: Math.PI + 0.12, wears: laurels() })
+  add(pile.root)
+  home.pokeables.push(pile)
+
   return {
-    ...home,
+    ...home, pile,
+    talk(speaker, open) {
+      home.talk(speaker, open)
+      pile.talking = speaker === CREASER ? open : 0
+    },
     update(dt, t, world) {
       home.update(dt, t, world)
+      pile.update(dt, { lookAt: world.lookAt, calm: world.calm, wanted: world.session().bare(), time: t })
       updates.forEach((update) => update(dt, t, world))
     },
   }

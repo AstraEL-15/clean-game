@@ -43,7 +43,9 @@ export function walk(spots, look = () => {}) {
     }
   }
   key('keyup', 'KeyW')
-  return { room: where(), seconds: +(frames / 60).toFixed(1) }
+  const room = where()
+  step(20) // until he stands still
+  return { room, seconds: +(frames / 60).toFixed(1) }
 }
 
 // Through every door, up and down the stairs and all the way around the house, watching which rooms are drawn.
@@ -146,7 +148,8 @@ function before({ x, y = 0, z }, away = 1.25) {
   for (let i = 0; i < 48; i++) {
     const [px, pz] = [x + Math.sin((i / 24) * Math.PI) * away * (i < 24 ? 1 : 1.35), z + Math.cos((i / 24) * Math.PI) * away * (i < 24 ? 1 : 1.35)]
     if (plan.roomAt(px, pz, y) !== room) continue
-    const floor = plan.ground(px, pz, room === 'stairwell' ? y + 0.6 : floorOf(room))
+    const floor = plan.ground(px, pz, room === 'stairwell' ? 9 : floorOf(room)) // on the stairs, never under them
+    if (room === 'stairwell' && Math.abs(floor - y) > 1) continue
     if (T.home.blocks(floor).some((c) => px > c.minX - 0.3 && px < c.maxX + 0.3 && pz > c.minZ - 0.3 && pz < c.maxZ + 0.3)) continue
     const box = plan.rooms[room]
     const middle = Math.hypot(px - (box.minX + box.maxX) / 2, pz - (box.minZ + box.maxZ) / 2) * (room === 'outside' ? -1 : 1)
@@ -261,19 +264,43 @@ export async function wholeJob(seed = 0) {
   out.table = await cleanTable(seed)
   out.rug = await cleanPartyRug()
   out.tissues = await binTissues()
+  out.curb = carryOut()
   out.bubble = await cleanBubble()
   out.paying = listen(60)
   out.money = T.session().money()
   out.hint = document.getElementById('hint').textContent
-  out.arrow = T.home.guide()?.toArray()
+  out.arrow = (T.home.guide() || null)?.toArray()
   out.toGate = walk([[1, 1], [0.9, 2], [0.9, 4], [4.2, 4]])
-  out.arrowOutside = T.home.guide()?.toArray()
+  out.arrowOutside = (T.home.guide() || null)?.toArray()
   walk([GATE])
   out.arrowAfter = Boolean(T.home.guide())
   lookAt(12.9, 0.8, 4)
   out.door = verb()
   out.home = goOut()
   return out
+}
+
+// Carries the full bin out to the curb on foot, and comes back in. Says what was offered and what he had to say.
+export function carryOut() {
+  const heard = new Set()
+  const listen = () => {
+    const [who, words] = document.getElementById('says').children
+    if (who.textContent === 'Dustin Bin' && words.textContent.length > 12) heard.add(words.textContent.slice(0, 13))
+  }
+  stand(1.5, 0.35, 0, 0)
+  lookAt(...T.home.bin.center.toArray())
+  const out = { offered: verb() }
+  tap('KeyE')
+  step(20)
+  out.carrying = T.haul.holding
+  out.there = walk([[0.9, 1.6], [0.9, 4], [4.2, 4], [10.8, 3.2]], listen)
+  lookAt(...T.home.curb.center.toArray())
+  out.atCurb = verb()
+  tap('KeyE')
+  step(130)
+  out.done = T.session().cleanliness('curb')
+  out.back = walk([[4.2, 4], [0.9, 4], [0.9, 1.6]])
+  return { ...out, heard: [...heard], home: !T.home.bin.gone }
 }
 
 // How long frames take in every room and in every doorway.
