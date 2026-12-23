@@ -11,6 +11,8 @@ export function createScreen({ onStart, onSpeed, onVolume, onLetter }) {
   let line = null
   let hintTime = 0
   let paused = true
+  const verb = find('verb')
+  let offered = ''
 
   find('go').addEventListener('click', onStart)
   find('speed').addEventListener('input', (event) => onSpeed(+event.target.value))
@@ -29,7 +31,7 @@ export function createScreen({ onStart, onSpeed, onVolume, onLetter }) {
     },
     menu(open, onBreak) {
       find('menu').hidden = !open
-      says.hidden = hint.hidden = paused = open // speech waits, so nobody's joke gets lost
+      says.hidden = hint.hidden = verb.hidden = paused = open // speech waits, so nobody's joke gets lost
       aim.toggleAttribute('hidden', open)
       find('tools').hidden = open
       if (onBreak) {
@@ -40,6 +42,18 @@ export function createScreen({ onStart, onSpeed, onVolume, onLetter }) {
     },
     tool(name) {
       for (const slot of document.querySelectorAll('#tools li')) slot.toggleAttribute('data-held', slot.dataset.tool === name)
+    },
+    // Fills a tool's button up with dirt. words: what to call it once it's full.
+    full(name, amount, words) {
+      const slot = document.querySelector(`#tools li[data-tool=${name}]`)
+      slot.style.setProperty('--full', `${Math.round(amount * 100)}%`)
+      if (amount === 1) slot.dataset.full = words
+      else delete slot.dataset.full
+    },
+    // A few words under the aiming ring about what a click would do here.
+    offer(html = '') {
+      if (html !== offered) verb.innerHTML = offered = html
+      verb.hidden = !html || paused
     },
     // Shows a line, typed out letter by letter. Urgent lines interrupt; others wait for the current one to end.
     say(speaker, text, urgent = true) {
@@ -60,6 +74,8 @@ export function createScreen({ onStart, onSpeed, onVolume, onLetter }) {
       ring.style.opacity = cleanliness > 0.005 ? 1 : 0 // the round end would show as a dot
       aim.style.left = x === undefined ? '' : `${x}px`
       aim.style.top = y === undefined ? '' : `${y}px`
+      verb.style.left = aim.style.left
+      verb.style.top = aim.style.top
     },
     // Returns who is talking and how open their mouth is.
     update(dt) {

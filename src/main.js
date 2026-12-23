@@ -5,6 +5,7 @@ import { CEILING, DESK, DESKMOND, MATT, RUG, WEBSTER, makeCrumbs, makeMess, make
 import { createDesk } from './desk.js'
 import { createRug } from './rug.js'
 import { createCeiling } from './ceiling.js'
+import { createBin, createPointer } from './bin.js'
 import { createRoom } from './room.js'
 import { createClean } from './clean.js'
 import { createParticles } from './particles.js'
@@ -33,6 +34,14 @@ const LEGEND = {
   rug: '<b style="color:#ffd21f">Yellow</b>: vacuum.',
   ceiling: '<b style="color:#6dff7a">Green</b>: duster.',
 }
+
+const FULL = {
+  rag: 'Your rag is FILTHY. Click on <b>Washington</b>, the washing machine, to wash it',
+  vacuum: "The vacuum is STUFFED. Click on <b>Bin-jamin</b>, the purple bin, to empty him",
+  duster: 'The duster is all cobweb. Click on <b>Bin-jamin</b>, the purple bin, to shake it out',
+}
+const FULL_WORD = { rag: 'dirty', vacuum: 'full', duster: 'full' }
+const CLEAN_IT = { rag: 'wash the rag', vacuum: 'empty the vacuum', duster: 'shake out the duster' }
 
 let playing = false
 let started = false
@@ -75,7 +84,9 @@ const desk = createDesk()
 const rug = createRug()
 const ceiling = createCeiling()
 const places = { desk, rug, ceiling }
-scene.add(desk.root, rug.root, ceiling.root)
+const bin = createBin()
+const pointer3d = createPointer()
+scene.add(desk.root, rug.root, ceiling.root, bin.root, pointer3d.root)
 rug.onCrumb = () => {
   sound.rattle()
   clean.gulp()
@@ -88,7 +99,8 @@ desk.onGermGone = (at) => {
   particles.bubbles(at, 3, 0.5)
 }
 const particles = createParticles(scene)
-const clean = createClean(scene, camera, room.bounds, [...room.colliders, ...desk.colliders])
+const colliders = [...room.colliders, ...desk.colliders, bin.collider]
+const clean = createClean(scene, camera, room.bounds, colliders)
 
 let sharpness = Math.min(devicePixelRatio, 2)
 function resize() {
@@ -131,6 +143,7 @@ function nextLine(who, kind) {
 
 const pokeables = [
   ...room.pokeables,
+  bin,
   {
     who: DESKMOND, get center() { return desk.face.center }, radius: desk.face.radius,
     react() {
@@ -175,6 +188,7 @@ function choose(next) {
   if (next === tool) return
   tool = next
   stopScrubbing()
+  emptying = null
   clean.hold(tool)
   screen.tool(tool)
   sound.pop()
@@ -194,6 +208,25 @@ function lookedAt(ray, deskReach) {
 function someoneBefore(hit, ray) {
   const target = pokeTarget(ray)
   return target && (!hit || target.along < hit.along) ? target : null
+}
+
+// Whether this someone would clean the held tool, and it needs it.
+const helps = (someone) => Boolean(someone?.thing.cleans?.includes(tool)) && session.fullness(tool) > 0.03
+
+let emptying = null // { into, left } while the vacuum or duster is being emptied
+function cleanTool({ thing }) {
+  session.freshen(tool)
+  screen.say(thing.who, nextLine(thing.who, `${tool}Cleaned`))
+  screen.dismissHint()
+  if (tool === 'rag') {
+    clean.lend(1.3)
+    thing.take(world, 1.3)
+    sound.wash()
+  } else {
+    emptying = { into: thing, left: 0.85 }
+    thing.take(world, 0.95)
+    sound.ptooey()
+  }
 }
 
 // Why the held tool won't work there, or null if it will.
@@ -260,7 +293,7 @@ addEventListener('mousemove', (event) => {
   clean.turn(limit(event.movementX) * 0.0021 * mouseSpeed, limit(event.movementY) * 0.0021 * mouseSpeed)
 })
 renderer.domElement.addEventListener('mousedown', (event) => {
-  if (!playing || event.button !== 0) return
+  if (!playing || event.button !== 0 || emptying || clean.lent) return
   if (tool === 'spray') {
     squirts.on = true
     squirts.wait = 0
@@ -271,6 +304,7 @@ renderer.domElement.addEventListener('mousedown', (event) => {
   const hit = lookedAt(ray)
   const someone = someoneBefore(hit, ray)
   const long = tool === 'vacuum' || tool === 'duster'
+  if (helps(someone)) return cleanTool(someone)
   if (someone) bother(someone, ray)
   else if (hit && refusal(hit.id)) {
     complain(hit.id)
@@ -358,7 +392,6 @@ function bother({ thing, along }, ray) {
 }
 
 // Where the end of a long tool goes when it isn't cleaning.
-const colliders = [...room.colliders, ...desk.colliders]
 function restingReach(ray, hit, fits) {
   const { bounds } = room
   const inRoom = (at) => at.set(
@@ -392,12 +425,14 @@ function restingReach(ray, hit, fits) {
 
 const world = { camera, particles, sound, calm, lookAt: new THREE.Vector3(), gaze: new THREE.Vector3(), session: () => session }
 const heading = new THREE.Vector2()
+const pointAt = new THREE.Vector3()
 let time = 0
 let quiet = 0
 let waits = 0
 let slow = 0
 let stuck = false
 let lastStuck = -9
+let lastNag = 0
 let fruitless = 0 // seconds of cleaning that cleaned nothing
 newMess()
 
@@ -457,7 +492,7 @@ function tick(dt) {
         if (was > 0.8 && fruitless > 1.6) {
           screen.hint('So close! Press <kbd>Q</kbd> to find the last bits', 6)
           fruitless = -8 // leave the hint up a while
-        } else if (!stuck && time - lastStuck > 6 && fruitless >= 0) screen.dismissHint()
+        } else if (!stuck && time - lastStuck > 6 && fruitless >= 0 && session.fullness(tool) < 1) screen.dismissHint()
         const flick = new THREE.Vector3(dx, 0, dy).multiplyScalar(0.35 / Math.max(dt, 0.001)).clampLength(0, 1.6)
         const amount = Math.floor(gained * { desk: 260, rug: 90, ceiling: 420 }[id] + Math.random())
         if (id === 'ceiling') {
@@ -499,6 +534,12 @@ function tick(dt) {
   sound.scrub(wipe && clean.contact > 0.5 ? speed * { rag: 1, vacuum: 0, duster: 0.45 }[tool] : 0, wiped ? session.cleanliness(wiped.id) : 0)
 
   for (const event of session.takeEvents()) {
+    if (event.type === 'full') {
+      screen.hint(FULL[event.tool], 12)
+      sound.stuffed()
+      lastNag = time
+      continue
+    }
     const place = places[event.surface]
     if (event.type === 'said') screen.say(place.who, event.text, session.cleanliness(event.surface) === 1)
     if (event.type === 'finished') {
@@ -518,6 +559,26 @@ function tick(dt) {
     }
   }
 
+  // A full tool barely cleans, so say so again if you carry on with it.
+  const fullness = session.fullness(tool)
+  const stuffed = fullness === 1
+  if (stuffed && wipe && time - lastNag > 14) {
+    screen.hint(FULL[tool], 7)
+    lastNag = time
+  }
+  for (const name of ['rag', 'vacuum', 'duster']) screen.full(name, session.fullness(name), FULL_WORD[name])
+  const helper = pokeables.find((thing) => thing.cleans?.includes(tool))
+  const someone = playing ? someoneBefore(hit, ray) : null
+  screen.offer(helps(someone) && !scrub.on ? `Click to ${CLEAN_IT[tool]}` : '')
+  if (emptying) {
+    const { into } = emptying
+    const amount = 1 + Math.floor(Math.random() * 3)
+    const down = into.mouth.clone().sub(clean.tip).multiplyScalar(2.4)
+    if (tool === 'duster') particles.fluff(clean.tip, down, amount)
+    else particles.dust(clean.tip, down, amount + 1)
+    if ((emptying.left -= dt) <= 0) emptying = null
+  }
+
   // Whoever is still dirty gets chatty if you just stand there.
   const dirty = unfinished()
   quiet = playing && !wipe && !screen.busy && dirty.length ? quiet + dt : 0
@@ -530,8 +591,17 @@ function tick(dt) {
   clean.update(dt, {
     walk, wipe, scrubbing: speed > 0.2, calm,
     aimAt: tool === 'spray' && playing ? (hit ? places[hit.id].toWorld(hit.spot) : ray.origin.clone().addScaledVector(ray.direction, 2.2)) : null,
-    reach: wipe ? { at: wipe.at, grounded: true } : restingReach(ray, hit, fits),
-    running, webs: session.cleanliness('ceiling') % 1, // he shakes the duster out when it's all done
+    reach: wipe ? { at: wipe.at, grounded: true }
+      : emptying ? { at: emptying.into.mouth.clone().setY(emptying.into.mouth.y + 0.3 + (calm ? 0 : 0.05 * Math.sin(time * 38))), grounded: false }
+        : restingReach(ray, hit, fits),
+    running: running || Boolean(emptying && tool === 'vacuum'),
+    full: fullness,
+    offer: clean.lent ? helper.mouth : null,
+    onReturn() {
+      sound.burp()
+      particles.stars(clean.handAt, 9, 0.35)
+      particles.bubbles(clean.handAt, 8, 0.7)
+    },
     onStep: () => sound.footstep(),
     onLand: () => {
       sound.thud(0.22)
@@ -546,6 +616,9 @@ function tick(dt) {
     place.talking = mouth.speaker === place.who ? mouth.open : 0
     place.update(dt, { lookAt: world.lookAt, camera, calm, nozzle })
   }
+  bin.talking = mouth.speaker === bin.who ? mouth.open : 0
+  bin.update(dt, { lookAt: world.lookAt, calm, hungry: stuffed && helper === bin, onMunch: () => sound.munch() })
+  pointer3d.update(dt, playing && stuffed && !clean.lent && !emptying && helper ? pointAt.copy(helper.center).setY(helper.top) : null, calm)
   room.update(dt, time, world)
   particles.update(dt, camera)
   screen.aim(Boolean(hit) || Boolean(playing && pokeTarget(ray)), hit ? session.cleanliness(hit.id) : 0, locked ? undefined : [cursor.x, cursor.y])
@@ -573,7 +646,7 @@ screen.ready()
 // A test helper that only exists while making the game.
 if (['localhost', '127.0.0.1'].includes(location.hostname)) {
   window.testing = {
-    clean, desk, rug, ceiling, room, places, particles, choose, squirts, screen, renderer, scene, camera, scrub, cursor,
+    clean, desk, rug, ceiling, bin, room, places, particles, choose, pokeables, squirts, screen, renderer, scene, camera, scrub, cursor,
     session: () => session,
     run(seconds, fps = 60) {
       for (let i = 0; i < seconds * fps; i++) tick(1 / fps)

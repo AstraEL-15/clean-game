@@ -33,6 +33,8 @@ kbd { font: inherit; font-weight: 900; background: var(--foam); color: var(--ink
 #aim .ring { opacity: 0; transition: opacity .15s; }
 #aim.near .ring { opacity: 1; }
 
+#verb { position: fixed; left: 50%; top: 50%; transform: translate(-50%, 40px); background: var(--ink); color: #fff; border-radius: 13px; padding: 5px 13px 6px; white-space: nowrap; pointer-events: none; }
+#verb[hidden] { display: none; }
 #says { position: fixed; left: 50%; bottom: 5vh; width: max-content; min-width: 230px; max-width: min(660px, 88vw); transform: translate(-50%, 16px) scale(.94); opacity: 0; transition: transform .22s cubic-bezier(.3, 1.8, .5, 1), opacity .12s; background: var(--foam); border-radius: 26px; padding: 20px 28px 18px; font-size: 22px; line-height: 1.3; font-weight: 900; box-shadow: 0 7px 0 var(--ink); pointer-events: none; }
 #says.on { transform: translate(-50%, 0); opacity: 1; }
 #says b { position: absolute; left: 22px; top: -19px; background: var(--pink); color: #fff; font: 400 21px/1 var(--loud); padding: 7px 15px 8px; border-radius: 14px; rotate: -2.5deg; white-space: nowrap; }
@@ -44,7 +46,11 @@ kbd { font: inherit; font-weight: 900; background: var(--foam); color: var(--ink
 #tools[hidden], #aim[hidden] { display: none; }
 #tools li { position: relative; width: 76px; height: 76px; display: grid; place-items: center; background: var(--ink); border-radius: 24px; opacity: .72; transition: transform .16s cubic-bezier(.3, 1.8, .5, 1), background .1s; }
 #tools li[data-held] { background: var(--glove); opacity: 1; transform: translateX(-8px) rotate(-3deg) scale(1.08); box-shadow: 0 7px 0 var(--ink); }
-#tools svg { width: 50px; height: 50px; }
+#tools svg { position: relative; width: 50px; height: 50px; }
+#tools li::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(to top, #6b4128 var(--full, 0%), transparent var(--full, 0%)); }
+#tools li[data-full] { opacity: 1; animation: fed-up .32s 4 alternate ease-in-out; }
+#tools li[data-full]::after { content: attr(data-full); position: absolute; bottom: -11px; left: 50%; translate: -50% 0; background: var(--pink); color: #fff; font: 400 17px/1 var(--loud); padding: 5px 11px 6px; border-radius: 11px; }
+@keyframes fed-up { to { rotate: 7deg; scale: 1.08; } }
 #tools kbd { position: absolute; left: -8px; top: -10px; }
 @media (max-width: 760px) { #tools { right: 14px; bottom: 130px; } #tools li { width: 62px; height: 62px; } #tools svg { width: 42px; height: 42px; } }
 
@@ -61,7 +67,7 @@ kbd { font: inherit; font-weight: 900; background: var(--foam); color: var(--ink
 label { display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; }
 input[type=range] { width: 130px; height: 28px; accent-color: var(--glove); }
 @media (max-height: 620px) { #menu { gap: 12px; } #menu h1 { font-size: clamp(40px, 13vh, 84px); } }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 </style>
 <script type="importmap">
 { "imports": {
@@ -75,6 +81,7 @@ input[type=range] { width: 130px; height: 28px; accent-color: var(--glove); }
   <g class="ring"><circle class="back" cx="32" cy="32" r="22"/><circle class="done" cx="32" cy="32" r="22" pathLength="100"/></g>
   <circle class="dot" cx="32" cy="32" r="4"/>
 </svg>
+<div id="verb" hidden></div>
 <div id="hint" role="status"></div>
 <ul id="tools" aria-label="Your tools" hidden>
   <li data-tool="rag" data-held><kbd>1</kbd>

@@ -95,7 +95,25 @@ class Rag extends THREE.Mesh {
     }
     const map = new THREE.CanvasTexture(checks)
     map.colorSpace = THREE.SRGBColorSpace
-    super(new THREE.PlaneGeometry(1, 1, 16, 16), toon(0xffffff, { map, side: THREE.DoubleSide, rim: 0.1 }))
+    const grime = { value: 0 }
+    super(new THREE.PlaneGeometry(1, 1, 16, 16), toon(0xffffff, {
+      map, side: THREE.DoubleSide, rim: 0.1,
+      patch(shader) {
+        shader.uniforms.uGrime = grime
+        shader.fragmentShader = shader.fragmentShader
+          .replace('void main() {', 'uniform float uGrime;\nvoid main() {')
+          .replace('#include <color_fragment>', `#include <color_fragment>
+            // Smudges start in the middle and spread. Bits of slime and jam join in later.
+            float blotch = noise3(vec3(vMapUv * 6., 2.)) * .65 + noise3(vec3(vMapUv * 17., 7.)) * .35;
+            float reach = uGrime * 1.5 - distance(vMapUv, vec2(.5)) * .75;
+            float soiled = smoothstep(.0, .22, reach - blotch * .62);
+            vec3 muck = mix(vec3(.3, .19, .12), vec3(.14, .085, .06), noise3(vec3(vMapUv * 11., 4.)));
+            muck = mix(muck, vec3(.27, .5, .07), smoothstep(.66, .74, noise3(vec3(vMapUv * 9., 12.))));
+            muck = mix(muck, vec3(.5, .03, .12), smoothstep(.7, .77, noise3(vec3(vMapUv * 8., 31.))));
+            diffuseColor.rgb = mix(diffuseColor.rgb, muck, soiled * (.55 + .4 * uGrime));`)
+      },
+    }))
+    this.grime = grime
     this.castShadow = this.receiveShadow = true
     this.frustumCulled = false
     this.spots = Array.from({ length: this.geometry.attributes.position.count }, (_, i) => [
@@ -185,6 +203,7 @@ export function createClean(scene, camera, room, colliders) {
   let contact = 0
   let cheer = 0
   let jab = 0
+  let away = 0 // seconds until the washing machine gives the rag back
   let grounded = true
   let time = 0
   const drag = V()
@@ -244,6 +263,13 @@ export function createClean(scene, camera, room, colliders) {
     },
     cheer: () => (cheer = 2.4),
     jab: () => (jab = 1),
+    // Hands the rag over for a while.
+    lend(seconds) {
+      away = seconds
+      jab = 0
+    },
+    get lent() { return away > 0 },
+    get handAt() { return arms[0].place },
     hop() {
       if (!grounded) return false
       velocity.y = 3.5
@@ -254,9 +280,15 @@ export function createClean(scene, camera, room, colliders) {
 
     // wipe: { at: world point, drag: [dx, dz] } while scrubbing, otherwise null.
     // aimAt: the point the spray bottle should face, if any.
-    // reach: { at, grounded } where the end of a long tool should go. running: the trigger is held. webs: how full the duster is.
-    update(dt, { walk, wipe, aimAt, reach, running, webs, scrubbing, calm, onStep, onLand }) {
+    // reach: { at, grounded } where the end of a long tool should go. running: the trigger is held.
+    // full: how dirty the held tool is, from 0 to 1. offer: where the hand is stretching out to, if anywhere.
+    update(dt, { walk, wipe, aimAt, reach, running, full, offer, scrubbing, calm, onStep, onLand, onReturn }) {
       time += dt
+      if (away > 0 && (away -= dt) <= 0) {
+        away = 0
+        onReturn()
+      }
+      if (tool === 'rag') rag.grime.value = ease(rag.grime.value, full, 9, dt)
       const steps = Math.max(1, Math.ceil(dt / 0.012))
       const length = Math.hypot(walk.x, walk.z) || 1
       const sin = Math.sin(look.yaw)
@@ -302,7 +334,7 @@ export function createClean(scene, camera, room, colliders) {
       jab = Math.max(0, jab - dt * 3.4)
       swap = Math.max(0, swap - dt * 4.5)
       if (swap < 0.5) {
-        rag.visible = tool === 'rag'
+        rag.visible = tool === 'rag' && !away
         bottle.visible = tool === 'spray'
         for (const [name, { root }] of Object.entries(longTools)) {
           if (name === tool && !root.visible) tip.copy(arms[0].place).addScaledVector(forward, 0.3)
@@ -363,6 +395,7 @@ export function createClean(scene, camera, room, colliders) {
           turn.setFromRotationMatrix(toTarget)
         }
 
+        if (main && offer) goal.lerp(offer, 0.55)
         if (main && !long && contact > 0.001) {
           if (wipe) arm.surface = wipe.at.clone()
           if (arm.surface) {
@@ -401,7 +434,7 @@ export function createClean(scene, camera, room, colliders) {
         tip.set(ease(tip.x, reachGoal.x, quick, dt), ease(tip.y, reachGoal.y, quick, dt), ease(tip.z, reachGoal.z, quick, dt))
         hand.updateMatrixWorld()
         hand.localToWorld(grip.set(0, -0.052, -0.02))
-        long.place(dt, { hand: grip, tip, camera, running, calm, webs, drag, pressed: contact, grounded: reach.grounded && joy < 0.01 })
+        long.place(dt, { hand: grip, tip, camera, running, calm, full, drag, pressed: contact, grounded: reach.grounded && joy < 0.01 })
         if (tool === 'vacuum') {
           const away = camera.position.clone().addScaledVector(right, 0.5).addScaledVector(forward, -0.35)
           away.y -= 0.95

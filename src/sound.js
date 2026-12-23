@@ -146,6 +146,29 @@ export function createSound() {
       tone({ from: 1100, to: 260, after: 0.3, length: 0.09, loud: 0.16, type: 'triangle' })
     },
 
+    // The washing machine taking a big wet bite and sloshing it round.
+    wash() {
+      tone({ from: 300, to: 90, length: 0.16, loud: 0.3, type: 'sawtooth', vowel: [[600, 1.6], [1200, 0.8]] })
+      for (let i = 0; i < 7; i++) hiss({ hz: 500 + 350 * (i % 2), length: 0.14, loud: 0.16, after: 0.15 + i * 0.11, q: 1.6 })
+    },
+    // Spitting out a whole vacuum bag.
+    ptooey() {
+      hiss({ hz: 1500, length: 0.5, loud: 0.24, q: 0.6 })
+      tone({ from: 240, to: 80, length: 0.45, loud: 0.24, type: 'sawtooth', vowel: VOWELS[1] })
+      for (let i = 0; i < 12; i++) tone({ from: 700 + Math.random() * 1500, to: 400, after: 0.06 + i * 0.038, length: 0.04, loud: 0.06, type: 'square', vowel: [[1800, 1.2], [3600, 0.8]] })
+    },
+    munch() {
+      for (let i = 0; i < 4; i++) {
+        hiss({ hz: 1300 - i * 120, length: 0.07, loud: 0.2, after: i * 0.13, q: 1.2 })
+        tone({ from: 190, to: 120, length: 0.08, loud: 0.14, after: i * 0.13, type: 'sawtooth', vowel: VOWELS[2] })
+      }
+    },
+    // A sad, stuffed little parp: this tool is full.
+    stuffed() {
+      tone({ from: 260, to: 150, length: 0.22, loud: 0.2, type: 'sawtooth', vowel: VOWELS[2] })
+      tone({ from: 170, to: 88, after: 0.24, length: 0.4, loud: 0.22, type: 'sawtooth', vowel: VOWELS[2] })
+    },
+
     // speed in meters per second; cleanliness lifts the pitch
     scrub(speed, cleanliness) {
       if (!scrub) return

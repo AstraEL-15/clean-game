@@ -48,14 +48,16 @@ test('an untouched table is 0% clean, and wiping half of it makes it about half 
   assert.ok(clean > 0.45 && clean < 0.55, `was ${clean}`)
 })
 
+const finishes = (game) => game.takeEvents().filter((event) => event.type === 'finished')
+
 test('a nearly clean table finishes itself, so nobody hunts for the last speck', () => {
   const game = newGame()
   cleanUntil(game, 0.94)
   assert.ok(game.cleanliness('table') < 1)
-  assert.deepEqual(game.takeEvents(), [])
+  assert.deepEqual(finishes(game), [])
   cleanUntil(game, 1)
   assert.equal(game.dirtAt('table', 1.99, 0.99), 0)
-  assert.deepEqual(game.takeEvents(), [{ type: 'finished', surface: 'table' }])
+  assert.deepEqual(finishes(game), [{ type: 'finished', surface: 'table' }])
 })
 
 test('the same swipe cleans the same amount on a slow computer and a fast one', () => {
@@ -194,4 +196,75 @@ test('a clean rug still takes new lines, so you can show off', () => {
   assert.equal(game.cleanliness('rug'), 1)
   push(game, [1, 0.1], [1, 0.9])
   assert.deepEqual(game.lineAt('rug', 1, 0.5), [0, 1])
+})
+
+// A long dusty bench: more dirt than any one rag can hold.
+const bench = { id: 'table', width: 6, height: 1, dirt: () => 1 }
+// Wipes fresh dirt until the rag is this dirty, and returns the first untouched x.
+function dirtyTheRag(game, target) {
+  let x = 0.1
+  for (; x < 5 && game.fullness('rag') < target; x += 0.1) for (let y = 0.05; y < 1; y += 0.1) scrub(game, x, y, 0.5)
+  return x + 0.2
+}
+
+test('the rag gets dirtier as it wipes, and washing it makes it fresh again', () => {
+  const game = newGame(bench)
+  assert.equal(game.fullness('rag'), 0)
+  scrub(game, 0.5, 0.5)
+  const little = game.fullness('rag')
+  assert.ok(little > 0 && little < 0.2, `was ${little}`)
+  scrub(game, 1.5, 0.5)
+  assert.ok(game.fullness('rag') > little)
+  game.freshen('rag')
+  assert.equal(game.fullness('rag'), 0)
+})
+
+const oneSwipe = (game, x) => {
+  const before = game.dirtAt('table', x, 0.5)
+  game.stroke({ surface: 'table', tool: 'rag', from: [x, 0.4], to: [x, 0.5], dt: 0.05 })
+  return before - game.dirtAt('table', x, 0.5)
+}
+
+test('a half-dirty rag wipes exactly as well as a fresh one', () => {
+  const game = newGame(bench)
+  const fresh = oneSwipe(game, 5.5)
+  dirtyTheRag(game, 0.5)
+  assert.ok(game.fullness('rag') < 1)
+  assert.equal(oneSwipe(game, 5), fresh)
+})
+
+test('a full rag still cleans, just much more slowly, until it is washed', () => {
+  const game = newGame(bench)
+  const fresh = oneSwipe(game, 5.5)
+  dirtyTheRag(game, 1)
+  assert.equal(game.fullness('rag'), 1)
+  const full = oneSwipe(game, 5)
+  assert.ok(full > 0 && full < fresh / 3, `fresh ${fresh}, full ${full}`)
+  game.freshen('rag')
+  assert.equal(oneSwipe(game, 4.5), fresh)
+})
+
+test('the game says so once when a tool fills up, and again only after it was cleaned', () => {
+  const game = newGame(bench)
+  const news = () => game.takeEvents().filter((event) => event.type === 'full')
+  dirtyTheRag(game, 0.9)
+  assert.deepEqual(news(), [])
+  const x = dirtyTheRag(game, 1)
+  scrub(game, x + 0.3, 0.5)
+  assert.deepEqual(news(), [{ type: 'full', tool: 'rag' }])
+  game.freshen('rag')
+  dirtyTheRag(game, 1)
+  assert.deepEqual(news(), [{ type: 'full', tool: 'rag' }])
+})
+
+test('every tool fills up by itself, and wiping something clean fills nothing', () => {
+  const game = createSession({ surfaces: [table, rug] })
+  use(game, 'vacuum', 'rug', [0.5, 0.5])
+  const crumbs = game.fullness('vacuum')
+  assert.ok(crumbs > 0)
+  assert.equal(game.fullness('rag'), 0)
+  use(game, 'vacuum', 'rug', [0.5, 0.5])
+  assert.ok(game.fullness('vacuum') - crumbs < 0.005)
+  spray(game, 0.5, 0.5)
+  assert.equal(game.fullness('spray'), 0)
 })

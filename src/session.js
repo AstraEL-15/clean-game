@@ -4,15 +4,17 @@
 const CELLS_PER_METER = 160
 const FINISHES_ITSELF_AT = 0.95
 const SOAKED = 0.3 // how foamy sticky dirt must be before it lets go
+const WHEN_FULL = 0.2 // a full tool never stops cleaning, but it only works this well
 const STUCK_AT = 0.3 // how much of the rag must be on dry stickiness before it won't budge
 
 // Each tool suits one kind of mess and does nothing to the others.
+// holds: how much it picks up before it's full, in square meters of ordinary dirt.
 const TOOLS = {
   // Rubbing in place cleans by time. Moving cleans by distance, so quick swipes count too.
-  rag: { suits: 'dust', reachesUp: 2.2, radius: 0.115, perSecond: 2, perMeter: 6.6, touch: wipe },
+  rag: { suits: 'dust', reachesUp: 2.2, radius: 0.115, perSecond: 2, perMeter: 6.6, touch: wipe, holds: 1 },
   spray: { suits: 'dust', reachesUp: 2.2, radius: 0.17, perSecond: 6, perMeter: 0, touch: soak },
-  vacuum: { suits: 'crumbs', reachesUp: 1.2, radius: 0.15, perSecond: 5, perMeter: 10, touch: wipe, combs: true },
-  duster: { suits: 'cobwebs', reachesUp: 4, radius: 0.2, perSecond: 3, perMeter: 9, touch: wipe },
+  vacuum: { suits: 'crumbs', reachesUp: 1.2, radius: 0.15, perSecond: 5, perMeter: 10, touch: wipe, combs: true, holds: 2.6 },
+  duster: { suits: 'cobwebs', reachesUp: 4, radius: 0.2, perSecond: 3, perMeter: 9, touch: wipe, holds: 3.4 },
 }
 
 // up: how many meters above the floor the surface is.
@@ -91,7 +93,10 @@ function cellAt(grid, x, y) {
 
 export function createSession({ surfaces }) {
   const grids = new Map(surfaces.map((surface) => [surface.id, createGrid(surface)]))
+  const carried = { rag: 0, spray: 0, vacuum: 0, duster: 0 } // square meters of dirt in each tool
   let events = []
+
+  const fullness = (tool) => Math.min(1, carried[tool] / (TOOLS[tool].holds ?? Infinity))
 
   const cleanliness = (grid) => (grid.finished ? 1 : 1 - grid.left / grid.total)
 
@@ -121,9 +126,12 @@ export function createSession({ surfaces }) {
       if (grid.up > reachesUp) return { problem: 'too high' }
       if (suits !== grid.mess) return { problem: 'wrong tool' }
       let held = 0
+      const before = grid.left
       const distance = Math.hypot(to[0] - from[0], to[1] - from[1])
       const steps = Math.max(1, Math.ceil(distance / (radius / 5)))
-      const amount = (perSecond * dt + perMeter * distance) / steps
+      const wasFull = fullness(tool) === 1
+      const strength = wasFull ? WHEN_FULL : 1
+      const amount = (strength * (perSecond * dt + perMeter * distance)) / steps
       for (let step = 1; step <= steps; step++) {
         const t = step / steps
         const x = from[0] + (to[0] - from[0]) * t
@@ -131,6 +139,8 @@ export function createSession({ surfaces }) {
         if (combs && distance > 0) comb(grid, x, y, radius, [(to[0] - from[0]) / distance, (to[1] - from[1]) / distance])
         if (!grid.finished) held = press(grid, x, y, TOOLS[tool], amount)
       }
+      carried[tool] += (before - grid.left) / CELLS_PER_METER ** 2
+      if (!wasFull && fullness(tool) === 1) events.push({ type: 'full', tool })
       if (!grid.finished && nearlyDone(grid)) finish(grid)
       speak(grid)
       return { problem: held > STUCK_AT ? 'sticky' : null }
@@ -143,6 +153,10 @@ export function createSession({ surfaces }) {
     },
 
     cleanliness: (surface) => cleanliness(grids.get(surface)),
+
+    // How full of dirt a tool is, from 0 to 1.
+    fullness,
+    freshen: (tool) => (carried[tool] = 0),
 
     takeEvents() {
       const taken = events

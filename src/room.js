@@ -411,8 +411,18 @@ export function createRoom(scene) {
     let hop = 0
     let nextHop = 5
     let burping = 0
+    let washing = 0
     pokeables.push({
       who: WASHINGTON, center: home.clone().setY(0.6), radius: 0.55,
+      top: 1.2,
+      cleans: ['rag'],
+      mouth: home.clone().add(new THREE.Vector3(-0.09, 0.42, 0.42)),
+      // Swallows the rag and gives it a good spin.
+      take(world, seconds) {
+        washing = seconds
+        squash.speed = 3
+        eyes.forEach((eye) => eye.kick(0, 9))
+      },
       react(world) {
         squash.speed = -4
         burping = 0.7
@@ -422,7 +432,11 @@ export function createRoom(scene) {
       },
     })
     updates.push((dt, t, world) => {
-      swirl.rotation.z -= dt * 5
+      swirl.rotation.z -= dt * (washing > 0 ? 24 : 5)
+      if (washing > 0) {
+        washing -= dt
+        if (Math.random() < dt * 26) world.particles.bubbles(home.clone().add(new THREE.Vector3(-0.1, 0.62, 0.45)), 1, 0.7)
+      }
       nextHop -= dt
       if (nextHop < 0) {
         nextHop = 6 + Math.random() * 6
@@ -434,12 +448,12 @@ export function createRoom(scene) {
       lid.target = burping > 0 ? -1.5 : 0
       door.rotation.y = lid.update(dt)
       const tall = squash.update(dt)
-      const shake = world.calm ? 0 : 1
+      const shake = world.calm ? 0 : washing > 0 ? 7 : 1
       body.scale.set(1 + (1 - tall) * 0.5, tall, 1 + (1 - tall) * 0.5)
-      body.position.set(home.x + Math.sin(t * 41) * 0.003 * shake, Math.abs(Math.sin(hop * Math.PI * 2)) * hop * 0.07 * shake, home.z)
+      body.position.set(home.x + Math.sin(t * 41) * 0.003 * shake, Math.abs(Math.sin(hop * Math.PI * 2)) * hop * 0.07 * Math.min(1, shake), home.z)
       body.rotation.z = Math.sin(t * 37) * 0.004 * shake
       eyes.forEach((eye) => {
-        eye.sleepy = burping > 0 ? 0 : 0.34
+        eye.sleepy = burping > 0 || washing > 0 ? 0 : 0.34
         eye.update(dt, world.lookAt)
       })
     })

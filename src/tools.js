@@ -1,6 +1,6 @@
 // Tools too long to hold in one fist: the vacuum and the telescopic duster.
 import * as THREE from 'three'
-import { COLORS, GooglyEye, Spring, box, clamp, ease, group, lumpy, mesh, toon } from './look.js'
+import { COLORS, GooglyEye, Spring, box, clamp, ease, group, lumpy, mesh, painting, toon } from './look.js'
 
 const UP = new THREE.Vector3(0, 1, 0)
 const TUFTS = 420
@@ -36,7 +36,18 @@ export function createVacuum() {
     ...[-0.19, 0.19].map((x) => mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.022, 18), toon(COLORS.ink), [x, 0.032, 0.03], [0, 0, Math.PI / 2])),
     ...eyes,
   )
-  const root = group(wand, head)
+  // Cheeks and a dust bag that swell up as he fills.
+  const cheeks = [-1, 1].map((side) => mesh(new THREE.SphereGeometry(0.05, 18, 14), shell, [side * 0.135, 0.062, 0.05]))
+  head.add(...cheeks)
+  const stripes = painting(64, 64, (g) => {
+    for (let i = 0; i < 8; i++) {
+      g.fillStyle = i % 2 ? '#ffd21f' : '#ff5f93'
+      g.fillRect(i * 8, 0, 8, 64)
+    }
+  })
+  const bag = mesh(lumpy(new THREE.SphereGeometry(0.1, 26, 20).scale(1, 1.5, 1), 0.006, 30), toon(0xffffff, { map: stripes, rim: 0.5 }))
+  const root = group(wand, head, bag)
+  let stuffing = 0
   const gulp = new Spring(1, 320, 10)
   const neck = new THREE.Vector3()
   let yaw = 0
@@ -44,7 +55,7 @@ export function createVacuum() {
   return {
     root,
     gulp: () => (gulp.speed = 3.4),
-    place(dt, { hand, tip, camera, running, grounded, calm }) {
+    place(dt, { hand, tip, camera, running, grounded, calm, full }) {
       time += dt
       flat.set(tip.x - hand.x, 0, tip.z - hand.z)
       if (flat.lengthSq() > 0.01) {
@@ -59,8 +70,16 @@ export function createVacuum() {
       head.scale.set(1 + (tall - 1) * 0.35, tall, 1 + (tall - 1) * 0.35)
       head.updateMatrixWorld()
       span(wand, neck.set(0, 0.075, 0.09).applyMatrix4(head.matrixWorld), hand)
+      stuffing = ease(stuffing, full, 5, dt)
+      const strain = full === 1 && !calm ? 0.05 * Math.sin(time * 31) : 0 // about to burst
+      cheeks.forEach((cheek) => cheek.scale.setScalar(Math.max(0.01, stuffing * 1.35 + strain)))
+      bag.position.copy(wand.position).lerp(hand, 0.62)
+      bag.quaternion.copy(wand.quaternion)
+      const plump = 0.34 + 0.86 * stuffing + strain
+      bag.scale.set(plump, 0.72 + 0.4 * stuffing, plump)
       for (const eye of eyes) {
-        eye.happy = running && tall > 1.04
+        eye.happy = running && tall > 1.04 && full < 1
+        eye.squint = full === 1 ? 0.42 : 0
         eye.update(dt, camera.position)
         if (buzz) eye.kick((Math.random() - 0.5) * 3, (Math.random() - 0.5) * 3)
       }
@@ -119,8 +138,8 @@ export function createDuster() {
   let time = 0
   return {
     root,
-    // drag: how fast the duster is moving, so its fluff can trail behind. webs: 0 to 1, how much it has collected.
-    place(dt, { hand, tip, pressed, drag, webs }) {
+    // drag: how fast the duster is moving, so its fluff can trail behind. full: 0 to 1, how much cobweb it has collected.
+    place(dt, { hand, tip, pressed, drag, full }) {
       along.copy(tip).sub(hand).normalize()
       facing.setFromUnitVectors(UP, along)
       // Flat against the ceiling while dusting, straight up the pole otherwise.
@@ -133,7 +152,7 @@ export function createDuster() {
       head.position.y -= 0.075 * pressed
       span(pipes[0], hand, head.position)
       span(pipes[1], hand, middle.copy(hand).lerp(head.position, 0.55))
-      fluffy = ease(fluffy, webs, 5, dt)
+      fluffy = ease(fluffy, full, 5, dt)
       floss.visible = fluffy > 0.01
       if (floss.visible) puff(fluffy, (time += dt))
     },

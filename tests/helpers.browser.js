@@ -68,9 +68,27 @@ async function work(id, code, path, speed) {
   face(id, path[0])
   step(15)
   mouse('mousedown', ...middle())
-  for (let pass = 0; pass < 5 && !sweep(id, path, speed, () => T.session().cleanliness(id) >= 1); pass++);
+  const tool = { Digit1: 'rag', Digit3: 'vacuum', Digit4: 'duster' }[code]
+  for (let pass = 0; pass < 9; pass++) {
+    const stopped = sweep(id, path, speed, () => T.session().cleanliness(id) >= 1 || T.session().fullness(tool) === 1)
+    if (T.session().cleanliness(id) >= 1) break
+    if (stopped) await cleanUp(id, tool, path)
+  }
   await release()
   return cleanliness(id)
+}
+// Walks over to whoever cleans this tool, then comes back to the same spot.
+async function cleanUp(id, tool, path) {
+  await release()
+  const { x, z } = T.clean.body
+  const { yaw, pitch } = T.clean.look
+  stand(0.9, -0.2, -0.8, -0.3)
+  await click(tool === 'rag' ? 'Washington' : 'Bin-jamin')
+  step(100)
+  stand(x, z, yaw, pitch)
+  face(id, path[0])
+  step(15)
+  mouse('mousedown', ...middle())
 }
 export async function cleanDesk(seed) {
   const { makeMess } = await import('/src/content.js')
@@ -107,7 +125,10 @@ export async function cleanCeiling(seed) {
     face('ceiling', path[0])
     step(15)
     mouse('mousedown', ...middle())
-    sweep('ceiling', path, 1.8, () => T.session().cleanliness('ceiling') >= 1)
+    if (sweep('ceiling', path, 1.8, () => T.session().cleanliness('ceiling') >= 1 || T.session().fullness('duster') === 1) && T.session().fullness('duster') === 1) {
+      await cleanUp('ceiling', 'duster', path)
+      sweep('ceiling', path, 1.8, () => T.session().cleanliness('ceiling') >= 1)
+    }
     await release()
     done = cleanliness('ceiling')
   }
@@ -203,3 +224,19 @@ export async function calmCopy() {
   while (!frame.contentWindow.testing) await new Promise((r) => setTimeout(r, 100))
   return frame.contentWindow
 }
+
+// Points the head at someone and clicks on them once.
+export async function click(name) {
+  const thing = T.pokeables.find((p) => p.who.name === name)
+  const at = thing.center
+  const eye = T.camera.position
+  T.clean.look.yaw = Math.atan2(eye.x - at.x, eye.z - at.z)
+  T.clean.look.pitch = Math.atan2(at.y - eye.y, Math.hypot(at.x - eye.x, at.z - eye.z))
+  mouse('mousemove', innerWidth / 2, innerHeight / 2)
+  step(6)
+  const offered = document.getElementById('verb').hidden ? '' : document.getElementById('verb').textContent
+  mouse('mousedown', ...middle())
+  await release()
+  return offered
+}
+export const fullness = () => Object.fromEntries(['rag', 'vacuum', 'duster'].map((tool) => [tool, +T.session().fullness(tool).toFixed(2)]))

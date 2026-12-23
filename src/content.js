@@ -232,6 +232,7 @@ export const WASHINGTON = {
   pitch: 96,
   vacuumed: ['Careful. I bite back.', 'Two machines. One room. Awkward.'],
   dusted: ['Ah. A spa day.'],
+  ragCleaned: ['Ooh, vintage filth. BLORP. Good as new!', 'Hints of jam. A slime finish. Exquisite.', 'I ate the dirt. I kept a button. You had no buttons.'],
   sprayed: ['Joke is on you. I drink that.'],
   poked: [
     'BLORP. Excuse me.',
@@ -262,6 +263,19 @@ export const POSTER = {
 export const DUCK = {
   name: 'Duck', pitch: 620, vacuumed: ['I have a union rep.'], dusted: ['We are not related.'],
   poked: ['Quack. Professionally.'], sprayed: ['Finally. Weather.'],
+}
+
+// A trash can who thinks every meal is fine dining.
+export const BINJAMIN = {
+  name: 'Bin-jamin',
+  pitch: 175,
+  vacuumCleaned: ['OM NOM. Crumbs from the CARPET? You spoil me.', 'Is that cereal? With floor on it? FANCY.', 'My compliments to the rug.'],
+  dusterCleaned: ['Candyfloss! At HOME!', 'Cobweb: light, airy, a little bit spider.'],
+  vacuumed: ['Hey! I put things IN here!', "You can't rob me. I'm garbage."],
+  dusted: ['Careful, I bruise. I mean dent.'],
+  wiped: ["Don't polish me. I have a reputation."],
+  sprayed: ['Ooh, a sauce!'],
+  poked: ["Got any leftovers? I'm not picky. I'm a BIN.", "I'm full of it. It's my best quality.", 'Can I help you? Yes I CAN.'],
 }
 
 // The rug. Everyone walks all over him.
