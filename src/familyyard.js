@@ -56,7 +56,7 @@ function front(wide, high, holes, { lean = 0, from = 0 } = {}) {
 }
 
 // Everything you see of the house from the yard. Only this is drawn when you're outside, never the rooms behind it.
-function facade() {
+export function facade() {
   const house = group()
   const add = (...things) => (house.add(...things), things[0])
   const card = toon(CARD, { rim: 0.4 })

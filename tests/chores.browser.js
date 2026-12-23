@@ -128,7 +128,7 @@ export function tip(frames = 180) {
 }
 // Forgets everything and starts again from FRESH. Only on a page where the game wasn't started, or it saves itself again.
 export function wipeSave(pockets = FRESH) {
-  for (const name of ['room', 'family', 'germaphobe']) localStorage.removeItem(`clean-game ${name}`)
+  for (const name of ['room', 'family', 'germaphobe', 'town']) localStorage.removeItem(`clean-game ${name}`)
   localStorage.setItem('clean-game pockets', JSON.stringify(pockets))
 }
 // Plays without drawing, for when nobody's watching. Call it again with true to draw.
@@ -183,7 +183,7 @@ export function skipAhead(pockets = {}) {
   localStorage.setItem('clean-game germaphobe', JSON.stringify({ version: 1, mess: 0, done: ['table', 'rug', 'laundry', 'curb', 'bubble'], room: { surfaces, loose: { things }, bin: { full: 0, out: true } } }))
 }
 // Remember where the game is now, and go back there. Like wipeSave, `rewind` only works before the game was started.
-const SAVED = ['clean-game pockets', 'clean-game germaphobe', 'clean-game family', 'clean-game room']
+const SAVED = ['clean-game pockets', 'clean-game germaphobe', 'clean-game family', 'clean-game room', 'clean-game town']
 export function bookmark(name) {
   window.testing.save()
   sessionStorage.setItem(`bookmark ${name}`, JSON.stringify(SAVED.map((key) => [key, localStorage.getItem(key)])))

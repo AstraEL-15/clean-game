@@ -388,7 +388,7 @@ export const JOBS = {
       "Forty-five dollars. I'll lend you a spray AND a vacuum. Bring your own lungs.",
       'Come in through the door. Do NOT touch the door.',
     ],
-    walk: ['Walking to Ms. Germaphobe\'s', 'You washed your hands on the way. In a puddle.'],
+    walk: ["Ms. Germaphobe's", 'You washed your hands on the way. In a puddle.'],
     open(seed) {
       const more = trouble(this)
       const mess = { table: makeGermPuddles(seed), rug: makeConfetti(seed), bubble: makeFog(seed), ...Object.fromEntries(more.map(({ id, made }) => [id, made])) }

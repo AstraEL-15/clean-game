@@ -2,6 +2,7 @@
 import * as THREE from 'three'
 import { COLORS, Spring, box, clamp, ease, group, mesh, mix, smooth, toon } from './look.js'
 import { NoodleArm } from './noodle.js'
+import { pushOut } from './bump.js'
 import { createDuster, createSprayBottle, createVacuum } from './tools.js'
 
 const EYES = 1.36
@@ -123,6 +124,7 @@ export function createClean(scene, camera) {
   let room
   let around = () => [] // what's in his way, for the height his feet are at
   let ground = () => 0
+  let edge = () => {} // keeps him inside, in a place that isn't square
   camera.rotation.order = 'YXZ'
   const body = V(0.1, 0, 1.35)
   const velocity = V()
@@ -169,6 +171,9 @@ export function createClean(scene, camera) {
   let jab = 0
   let errand = null // { at, left, length, had, done } while the right hand puts something down or picks it up
   let hugging = 0 // from 0 to 1: how much both arms are round something big
+  let showing = 0 // from 0 to 1: how far his left palm is up in front of him
+  const SHOWN = V(-0.26, -0.2, -0.6)
+  const palmUp = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(V(-1, 0, 0), V(0, 0, -1), V(0, -1, 0))) // fingers up, palm toward his nose
   // The left hand is free to grab, tug and throw while the right one works.
   let carrying = 0
   let droop = 0
@@ -183,28 +188,14 @@ export function createClean(scene, camera) {
   const forward = V()
   const up = V(0, 1, 0)
   const goal = V()
+  const toShow = V()
   const turn = new THREE.Quaternion()
   const tilt = new THREE.Euler()
   const tiltTurn = new THREE.Quaternion()
 
   function keepOutOfThings() {
-    for (const c of around(body.y)) {
-      const x = clamp(body.x, c.minX, c.maxX)
-      const z = clamp(body.z, c.minZ, c.maxZ)
-      const dx = body.x - x
-      const dz = body.z - z
-      const d = Math.hypot(dx, dz)
-      if (d >= RADIUS) continue
-      if (d > 0.0001) {
-        body.x = x + (dx / d) * RADIUS
-        body.z = z + (dz / d) * RADIUS
-      } else {
-        const ways = [[c.minX - RADIUS, null], [c.maxX + RADIUS, null], [null, c.minZ - RADIUS], [null, c.maxZ + RADIUS]]
-        const [nx, nz] = ways.sort((a, b) => Math.abs((a[0] ?? a[1]) - (a[0] === null ? body.z : body.x)) - Math.abs((b[0] ?? b[1]) - (b[0] === null ? body.z : body.x)))[0]
-        body.x = nx ?? body.x
-        body.z = nz ?? body.z
-      }
-    }
+    pushOut(body, around(body.y), RADIUS)
+    edge(body)
     body.x = clamp(body.x, room.minX + RADIUS, room.maxX - RADIUS)
     body.z = clamp(body.z, room.minZ + RADIUS, room.maxZ - RADIUS)
   }
@@ -216,9 +207,11 @@ export function createClean(scene, camera) {
     parts: [...arms.flatMap(({ arm, hand }) => [arm, hand]), ...Object.values(longTools).map(({ root }) => root), hose],
     // Walks into a new place. bounds: its walls. at: where he stands and looks.
     // blocks: what's in his way with his feet at some height. ground: how high the floor is there. Without them, it's one flat room.
-    enter({ bounds, colliders: solid, blocks = () => solid, ground: floor = () => 0, at: { x, y = 0, z, yaw, pitch } }) {
+    // within(body): moves him back inside, if the walls aren't straight.
+    enter({ bounds, colliders: solid, blocks = () => solid, ground: floor = () => 0, within = () => {}, at: { x, y = 0, z, yaw, pitch } }) {
       room = bounds
       ground = floor
+      edge = within
       let last = NaN
       let list = []
       around = (feet) => {
@@ -230,7 +223,7 @@ export function createClean(scene, camera) {
       Object.assign(look, { yaw, pitch })
       fresh = true
       errand = null
-      hugging = 0
+      hugging = showing = 0
     },
     get contact() { return contact },
     get running() { return rushing },
@@ -268,6 +261,7 @@ export function createClean(scene, camera) {
     },
     get visiting() { return Boolean(errand) },
     get freeHandAt() { return arms[1].place },
+    leftHand: arms[1].hand,
     // Shoots the free hand out to a spot and back. at() is asked every frame, so it can follow something. flat: palm first, fingers up.
     reachFor: (at, seconds = 0.36, { flat = false } = {}) => (stretch = { at, flat, left: seconds, length: seconds }),
     fling() {
@@ -288,8 +282,9 @@ export function createClean(scene, camera) {
     // carry: the free hand has something in it. weary: how tired Clean is, from 0 to 1.
     // wobble: how much the camera bobs and shakes, from 0 to 1.
     // full: how dirty the held tool is, from 0 to 1. bare: his rag is in the wash.
+    // show: he's looking at something on his left palm.
     // hug(): asked every frame while he has something big in his arms. Says where on it each hand goes, and which way it faces.
-    update(dt, { walk, wipe, aimAt, reach, running, full, bare, hug, carry, weary, scrubbing, calm, wobble, onStep, onLand }) {
+    update(dt, { walk, wipe, aimAt, reach, running, full, bare, hug, carry, show, weary, scrubbing, calm, wobble, onStep, onLand }) {
       time += dt
       if (errand) {
         errand.left -= dt
@@ -374,6 +369,7 @@ export function createClean(scene, camera) {
       }
       const held = hug?.()
       hugging = held ? ease(hugging, 1, 12, dt) : 0
+      showing = ease(showing, show && !held ? 1 : 0, 9, dt)
       const kick = recoil.update(dt)
       trigger.rotation.x = clamp(kick * 4, 0, 0.6)
       const spraying = main => main && bottle.visible
@@ -407,6 +403,7 @@ export function createClean(scene, camera) {
           goal.x -= 0.03 * carrying - swing * 0.2
           goal.y += 0.1 * carrying + swing * 0.24
           goal.z -= 0.04 * carrying + swing * 0.42
+          if (showing > 0.001) goal.lerp(toShow.copy(SHOWN).setY(SHOWN.y + step * 0.45 + lifting * 0.5 + joy * 0.12), showing * (1 - poke))
         }
         if (main) goal.y -= Math.sin(swap * Math.PI) * 0.55
         if (spraying(main)) {
@@ -448,6 +445,7 @@ export function createClean(scene, camera) {
             if (arm.normal) turn.slerp(palmOn(arm.normal, drag), contact)
           }
         }
+        if (!main && showing > 0.001) turn.slerp(tiltTurn.copy(camera.quaternion).multiply(palmUp), showing * (1 - Math.sin(jab * Math.PI)))
         if (held) {
           goal.lerp(held.hands[main ? 1 : 0], hugging)
           turn.slerp(tiltTurn.copy(held.turn).multiply(palmIn[main ? 1 : 0]), hugging)

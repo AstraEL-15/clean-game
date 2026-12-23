@@ -22,7 +22,7 @@ const out = ({ minX, maxX, minZ, maxZ }) => ({ west: minX - WALL, east: maxX + W
 const [LIVING, HALL, COOK, WASH, STAIRS, CAR] = [LIVING_ROOM.bounds, HALLWAY, KITCHEN, LAUNDRY, STAIRWELL, GARAGE].map(out)
 
 // Everything you see of the house from the garden. Only this is drawn when you're outside, never the rooms behind it.
-function facade() {
+export function facade() {
   const wrap = toon(0xffffff, { map: repeat(bubbleWrap(), 1 / 1.5, 1 / 1.5), grain: 0.05, rim: 0.1 })
   const frame = toon(0xffffff, { rim: 0.5 })
   const pane = new THREE.MeshBasicMaterial({
@@ -114,7 +114,7 @@ function facade() {
 }
 
 // Other houses have a chimney. Hers is a soap pump, and it's always on.
-function pump() {
+export function pump() {
   const pink = toon(COLORS.pink, { rim: 0.6 })
   const white = toon(0xffffff, { rim: 0.5 })
   const top = group(

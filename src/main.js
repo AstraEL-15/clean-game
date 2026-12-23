@@ -10,6 +10,7 @@ import { SECOND_WIND } from './herchats.js'
 import { createBackRoom } from './backroom.js'
 import { createFamilyPlace } from './family.js'
 import { createGermaphobePlace } from './germaphobe.js'
+import { createTownPlace } from './town.js'
 import { homeOf, wakesUpAt } from './homes.js'
 import { createCash } from './cash.js'
 import { createHaul } from './haul.js'
@@ -19,6 +20,7 @@ import { createSound } from './sound.js'
 import { createScreen } from './screen.js'
 import { createCinema } from './cinema.js'
 import { THE_END } from './story.js'
+import { TOWN } from './townmap.js'
 import { createTreats } from './treats.js'
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -30,13 +32,15 @@ const FOLLOW = { rag: 34, vacuum: 15, duster: 13 } // how closely each tool keep
 const REACTION = { rag: 'wiped', spray: 'sprayed', vacuum: 'vacuumed', duster: 'dusted' }
 const FULL_WORD = { rag: 'dirty', vacuum: 'full', duster: 'full' }
 // Every place there is, by the name it's saved under. He starts in the first one.
-const PLACES = { room: createBackRoom, family: createFamilyPlace, germaphobe: createGermaphobePlace }
+const PLACES = { room: createBackRoom, family: createFamilyPlace, germaphobe: createGermaphobePlace, town: createTownPlace }
 // What the way to somewhere looks like, if nobody there is paying him.
 const WALKS = {
-  home: ['Walking home', "You didn't touch a single railing. She'd be proud."],
-  family: ['Walking home', 'Follow the smell of lemons. It gets fizzier. You are close.'],
-  room: ['Around the corner', 'Back to the laundromat. You can hear Bin-jamin complaining from here.'],
+  home: ['Home', "You didn't touch a single railing. She'd be proud."],
+  family: ['Home', 'It smells like lemons. It gets fizzier. Somebody is at the window.'],
+  room: ['The laundromat', 'You can hear Bin-jamin complaining through the door.'],
 }
+// Going out for a walk. Muckingham has a few things to say about itself.
+const OUTINGS = ['Population: a lot, if you count the ducks.', 'Please keep off the ring. It is historical.', 'Twinned with a sink in Belgium.', 'Mind the plug.', 'Best kept bathtub, three years in a row. There was one bathtub.', 'Now with one (1) street.']
 const PUFFS = { dust: 260, crumbs: 90, cobwebs: 420, fog: 0 } // how much flies up as each kind of mess comes off
 const CLEAN_IT = { rag: 'toss the rag in the wash', vacuum: 'empty the vacuum', duster: 'shake out the duster' }
 
@@ -130,6 +134,7 @@ const mouthAt = new THREE.Vector3()
 const game = {
   add, camera, cash, clean, particles, screen, sound, say, world,
   session: () => session,
+  free: () => free(),
   home: () => home,
   time: () => time,
   // Just under Clean's nose, where snacks go.
@@ -238,7 +243,9 @@ function enter(name, { through = false, pockets } = {}) {
   home = built[name] ??= PLACES[name](game)
   layout = layOut(home.plan)
   home.scene.add(crew)
-  clean.enter({ bounds: home.plan.bounds, colliders: home.colliders, blocks: home.blocks, ground: home.plan.ground, at: through ? home.arriveFrom?.(from) ?? home.arrive : home.start })
+  camera.far = home.far ?? 110
+  camera.updateProjectionMatrix()
+  clean.enter({ bounds: home.plan.bounds, colliders: home.colliders, blocks: home.blocks, ground: home.plan.ground, within: home.within, at: through ? home.arriveFrom?.(from) ?? home.arrive : home.startsAt?.(records[name]) ?? home.start })
   begin({ mess: messOf(records[name]), saved: records[name].room, pockets })
   warmUp()
 }
@@ -295,7 +302,7 @@ function pickUpWhereWeLeftOff() {
 let unsaved = 0 // seconds of play since the last save
 function save() {
   unsaved = 0
-  records[at] = { version: 1, mess, done: Object.keys(home.chores).filter((id) => session.cleanliness(id) === 1), room: session.save() }
+  records[at] = { version: 1, mess, done: Object.keys(home.chores).filter((id) => session.cleanliness(id) === 1), room: session.save(), ...home.remembers?.() }
   records.pockets = { version: 1, at, told: [...told], ...session.pockets() }
   memory.write(at, records[at])
   memory.write('pockets', records.pockets)
@@ -463,13 +470,15 @@ function jobList() {
 }
 
 const SUDS = 0.55 // seconds for the suds to close in, and to open up again
+const READING = 1.1 // seconds to read what it says on the suds
+let outings = Math.floor(Math.random() * OUTINGS.length)
 let trip = null // { to, time, there } while he's on his way
 function setOff(to) {
   save()
   stopScrubbing()
   keys.clear()
   sound.door()
-  const words = JOBS[to]?.walk ?? WALKS[to === 'room' && homeOf(session.jobs()) === 'room' ? 'home' : to]
+  const words = to === 'town' ? [TOWN, pick(OUTINGS, outings++)] : JOBS[to]?.walk ?? WALKS[to === 'room' && homeOf(session.jobs()) === 'room' ? 'home' : to]
   trip = { to, from: at, time: 0, there: false, words }
 }
 function travel(dt) {
@@ -489,7 +498,7 @@ function travel(dt) {
     Object.assign(trip, { there: true, time: 0 })
     return
   }
-  const left = 1 - Math.max(0, gone - 1.5) / SUDS
+  const left = 1 - Math.max(0, gone - READING) / SUDS
   screen.trip(left, words)
   if (left > 0) return
   const { from } = trip
@@ -557,7 +566,7 @@ function doorJob(ray) {
   for (const { box, to: leads } of home.ways ?? [{ box: home.door.box, to: home.leadsTo }]) {
     const to = leads()
     if (!to || !ray.intersectBox(box, doorway) || doorway.distanceTo(ray.origin) > Math.min(2.4, sight(ray) + 0.2)) continue
-    return { words: to === homeOf(session.jobs()) ? 'go home' : to === 'room' ? 'go to the laundromat' : `go to ${JOBS[to].place}`, run: () => setOff(to) }
+    return { words: to === 'town' ? 'go out into town' : to === homeOf(session.jobs()) ? 'go home' : to === 'room' ? 'go to the laundromat' : `go into ${JOBS[to].place}`, run: () => setOff(to) }
   }
   return null
 }
@@ -946,7 +955,8 @@ addEventListener('keydown', (event) => {
   if (event.code === 'KeyF') treats.use()
   if (event.code === 'Tab') nextProblem()
   if (event.code === 'KeyP') screen.talking && !onCall ? screen.hurry() : answer()
-  if (event.code === 'KeyQ' && !home.ready()) screen.hint(home.words.meet, 6)
+  if (event.code === 'KeyQ' && home.ask) home.ask()
+  else if (event.code === 'KeyQ' && !home.ready()) screen.hint(home.words.meet, 6)
   else if (event.code === 'KeyQ') {
     const left = unfinished()
     if (left.length) {
@@ -1338,7 +1348,12 @@ function tick(dt) {
     wobble: settings.wobble,
     bare: session.bare(),
     hug: () => armful()?.hug(),
-    onStep: () => sound.footstep(),
+    show: Boolean(home.showing),
+    onStep() {
+      if (!home.wet?.()) return sound.footstep()
+      sound.drip()
+      particles.bubbles(spot.copy(clean.body).setY(clean.body.y + 0.3), 4, 0.5)
+    },
     onLand: () => {
       sound.thud(0.22)
       if (!calm) home.jolt()
@@ -1359,9 +1374,9 @@ function tick(dt) {
   const over = (someone) => pointAt.copy(someone.center).setY(someone.top)
   const pointing = !free() ? null
     : haul.holding ? over(home.curb)
-      : session.bare() && tool === 'rag' && !clean.visiting ? over(home.pile)
+      : home.pile && session.bare() && tool === 'rag' && !clean.visiting ? over(home.pile)
         : (stuffed && !armful() && !emptying && helper && !helper.gone) ? over(helper)
-          : binNews > 0 && !home.bin.gone ? over(home.bin)
+          : binNews > 0 && home.bin && !home.bin.gone ? over(home.bin)
             : (weary > 0 && home.snackSpot()) || home.guide()
   pointer3d.update(dt, pointing && (home.wayTo?.(pointing) ?? pointing), calm)
   particles.update(dt, camera)

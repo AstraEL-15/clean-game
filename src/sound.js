@@ -278,6 +278,10 @@ export function createSound() {
         tone({ from: hz, to: hz * 0.94, after: 0.12 + i * 0.13, length: 0.11, loud: 0.09, type: 'sawtooth', vowel: [[900, 1.4], [2700, 1.2]] })
       }
     },
+    // Somebody else's doorbell.
+    bell: () => [16, 12].forEach((n, i) => tone({ from: note(n, 523.3), after: i * 0.32, length: 0.9, loud: 0.09 })),
+    // Turning your back on somebody, out loud.
+    huff: () => (hiss({ hz: 1500, length: 0.28, loud: 0.09, q: 0.7 }), tone({ from: 620, to: 300, length: 0.3, loud: 0.06, type: 'square', vowel: [[800, 1.2], [2000, 0.6]] })),
     chime: () => [7, 12, 16].forEach((n, i) => tone({ from: note(n, 523.3), after: i * 0.06, length: 0.35, loud: 0.09 })),
 
     // Laundry: a throw, a soft landing, a basket, and a bedsheet snapping flat.

@@ -3,17 +3,25 @@
 // The room behind the laundromat is where he starts. Once he has earned something, he can look his parents in the eye again.
 export const homeOf = (jobs) => (Object.values(jobs).includes('done') ? 'family' : 'room')
 
+// Whoever called last, if anybody ever did.
+export const lastCaller = (jobs) => Object.keys(jobs).at(-1) ?? null
+
 // Where you end up if you leave a place. way: which way out, if there's more than one. Null: that way is shut.
+// Everything leads into town, once somebody out there needs him.
 export function leadsTo(from, jobs, way) {
-  const caller = Object.keys(jobs).at(-1) ?? null // whoever called last
   if (way === 'side') return 'room'
-  if (from === 'family') return caller
-  if (from === 'room' && homeOf(jobs) === 'room') return caller
-  return homeOf(jobs)
+  return lastCaller(jobs) ? 'town' : null
 }
+// Whose door opens for him when he's in town: his own, and everybody's who ever called.
+export const letsIn = (id, jobs) => id === 'room' || id === homeOf(jobs) || Boolean(jobs[id])
+// Whether they still have something for him there: a job, a problem, a party or a present.
+export const wantedBy = (session, id) => session.jobs()[id] === 'accepted' || session.problems(id).some(({ solved }) => !solved)
+  || (session.perfect(id) && (!session.celebrated(id) || session.treasure(id) === 'open'))
+// Where he should be going, if anywhere. tired: he's done for today. wanted: whoever called last still has something for him.
+export const nextStop = (jobs, { tired, wanted }) => (tired ? homeOf(jobs) : wanted ? lastCaller(jobs) : null)
 
 // Where he carries on, if this is where he was. A damaged save could say anything.
-export const wakesUpAt = (was, jobs, places) => (places.includes(was) && (jobs[was] || was === homeOf(jobs)) ? was : 'room')
+export const wakesUpAt = (was, jobs, places) => (places.includes(was) && (was === 'town' ? lastCaller(jobs) : letsIn(was, jobs)) ? was : 'room')
 
 // All in seconds. first: before the first one. again: between two. misses: how long until they go looking for each other. looks: when they give up.
 export const HUG = { first: 5, again: 50, misses: 25, looks: 30, lasts: 5.2, reach: 1.45 }

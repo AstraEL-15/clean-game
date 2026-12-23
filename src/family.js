@@ -13,7 +13,7 @@ import { createInterior } from './interior.js'
 import { createMirror } from './mirror.js'
 import { createParents } from './familyday.js'
 import { box, group, mesh, toon } from './look.js'
-import { leadsTo } from './homes.js'
+import { lastCaller, leadsTo, wantedBy } from './homes.js'
 import { SNACK_TIME } from './snacks.js'
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
@@ -85,7 +85,7 @@ export function createFamilyPlace(game) {
   const pokeables = [...inside.pokeables, bin, breakfast.pokeable, ...folks.both]
 
   const jobs = () => session().jobs()
-  const caller = () => leadsTo('family', jobs())
+  const caller = () => lastCaller(jobs())
   const waiting = () => session().problems(caller()).filter(({ solved }) => !solved)
   // Somebody's house is perfect, and there's still a party to go to or something to take.
   const invited = () => {
@@ -108,10 +108,10 @@ export function createFamilyPlace(game) {
   // What's next, in one sentence.
   function nextUp() {
     if (!welcomed) return 'HOME! Go inside. Somebody has been standing at the window since you left'
-    if (invited()) return `Something is waiting for you in the living room at ${JOBS[caller()].place}! Go out of the front gate and press <kbd>E</kbd>`
+    if (invited()) return `Something is waiting for you in the living room at ${JOBS[caller()].place}! Go out of the front gate and into town`
     if (session().doneForToday()) return 'What a day. Your bed is up the stairs. Follow the arrow, and press <kbd>E</kbd> on <b>Vroomhilda</b> to go to sleep'
     const id = caller()
-    if (jobs()[id] === 'accepted') return `You have a job at ${JOBS[id].place}! Go out of the front gate and press <kbd>E</kbd>`
+    if (jobs()[id] === 'accepted') return `You have a job at ${JOBS[id].place}! Go out of the front gate and into town`
     const left = waiting().length
     if (left) return `${left} ${left === 1 ? 'problem' : 'problems'} left at ${JOBS[id].place}. ${session().chosen() ? 'Go' : 'Press <kbd>Tab</kbd> to pick one, then go'} out of the front gate`
     return 'Nobody needs you right now. Enjoy it! Somebody always calls'
@@ -138,7 +138,7 @@ export function createFamilyPlace(game) {
     screen.hint('There is a DOOR behind the drawing!', 6)
   }
   function goToBed() {
-    const early = !session().doneForToday() && (waiting().length > 0 || jobs()[caller()] === 'accepted')
+    const early = !session().doneForToday() && !invited() && wantedBy(session(), caller())
     if (early && sure <= 0) {
       sure = 12
       say(VROOMHILDA, 'sleepy')
@@ -219,9 +219,9 @@ export function createFamilyPlace(game) {
     plan: FAMILY_HOUSE,
     start: { x: 1, z: 1.5, yaw: 0.35, pitch: 0 },
     arriveFrom: (from) => (from === 'room' ? { x: OUTSIDE.minX + 1.3, z: OUTSIDE.side.z, yaw: -Math.PI / 2, pitch: 0.02 } : { x: OUTSIDE.gate.x, z: OUTSIDE.maxZ - 1.3, yaw: 0, pitch: 0.06 }),
-    // Every way out: to whoever called, and to the laundromat.
+    // Every way out: into town, and the back way to the laundromat.
     ways: [
-      { box: new THREE.Box3(V(OUTSIDE.gate.x - 0.7, 0, OUTSIDE.maxZ - 0.15), V(OUTSIDE.gate.x + 0.7, 1.6, OUTSIDE.maxZ + 0.25)), to: caller },
+      { box: new THREE.Box3(V(OUTSIDE.gate.x - 0.7, 0, OUTSIDE.maxZ - 0.15), V(OUTSIDE.gate.x + 0.7, 1.6, OUTSIDE.maxZ + 0.25)), to: () => leadsTo('family', jobs()) },
       { box: new THREE.Box3(V(OUTSIDE.minX - 0.25, 0, OUTSIDE.side.z - 0.7), V(OUTSIDE.minX + 0.15, 1.6, OUTSIDE.side.z + 0.7)), to: () => leadsTo('family', jobs(), 'side') },
     ],
     blocks: (y) => [drawing, bin.collider, ...FAMILY_HOUSE.blocks(y)].filter((solid) => solid !== drawing || y < 2),
@@ -283,7 +283,7 @@ export function createFamilyPlace(game) {
     tomorrow: () => screen.hint('One problem a day. Go to bed first: up the stairs, and press <kbd>E</kbd> on <b>Vroomhilda</b>', 7),
     picked() {
       upAndAbout = 10
-      screen.hint('Good choice. Go out of the front gate and press <kbd>E</kbd>', 8)
+      screen.hint('Good choice. Go out of the front gate and into town', 8)
     },
     tired() {
       if (!session().snacks().length) return false

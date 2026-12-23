@@ -372,8 +372,8 @@ export function createGermaphobePlace(game) {
     get allDone() {
       if (bigDay.invited()) return bigDay.words.invited
       if (session().treasure(JOB.id) === 'open') return bigDay.words.opened
-      if (!stillOpen().length) return 'Not one germ left! Follow the arrow to the garden gate and press <kbd>E</kbd> to go home, or <kbd>R</kbd> to let the germs back in for fun'
-      return session().doneForToday() ? 'That is enough for one day! Follow the arrow to the garden gate and press <kbd>E</kbd> to go home. Your bed is waiting' : words.pick
+      if (!stillOpen().length) return 'Not one germ left! Follow the arrow to the garden gate and walk home, or press <kbd>R</kbd> to let the germs back in for fun'
+      return session().doneForToday() ? 'That is enough for one day! Follow the arrow to the garden gate and walk home. Your bed is waiting' : words.pick
     },
     full: {
       rag: 'Your rag is FILTHY. Follow the arrow to <b>Lord Rinseworth</b>, in the laundry room, and click to toss it in',

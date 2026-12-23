@@ -173,7 +173,7 @@ export function createBackRoom(game) {
     },
     picked() {
       showsDoor = 10
-      screen.hint('Good choice. Go home through the purple door, and then out of the front gate', 8)
+      screen.hint('Good choice. Go through the purple door and into town', 8)
     },
     ready: () => true,
     mayMess: () => true,

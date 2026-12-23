@@ -1,0 +1,139 @@
+// The front gates of everybody Clean can visit, now or one day, as you see them from the street.
+// Everything is built with the gate at 0, 0 and the street on the +z side.
+import * as THREE from 'three'
+import { COLORS, box as rounded, group, lumpy, mesh, toon } from './look.js'
+import { facade as familyFront } from './familyyard.js'
+import { facade as herFront, pump } from './garden.js'
+import { FAMILY_HOUSE, OUTSIDE as FAMILY } from './familyhouse.js'
+import { HER_HOUSE, OUTSIDE as HERS } from './herhouse.js'
+import { Heap } from './stage.js'
+import { eyes } from './folks.js'
+import { paint } from './townhouses.js'
+import { stripes } from './yard.js'
+
+// There's a whole town of these, and most of it is far away: half as round is round enough.
+const box = (w, h, d, radius, lump) => rounded(w, h, d, radius, lump, 2)
+
+const NONE = [0, 0, 0]
+const WHITE = 0xffffff
+const tube = (top, bottom, tall, sides = 22) => new THREE.CylinderGeometry(top, bottom, tall, sides)
+const ball = (r, x = 1, y = 1, z = 1) => new THREE.SphereGeometry(r, r > 0.8 ? 24 : 16, r > 0.8 ? 16 : 10).scale(x, y, z)
+const at = (part, x, y, z, turn = 0) => {
+  part.position.set(x, y, z)
+  part.rotation.y = turn
+  return part
+}
+// A fence along the street and round both corners, with the gate left out. plank: one board of it.
+function fence({ left, right, deep, gap = 0.72, step = 0.42, plank, colors = [WHITE], holes = [] }) {
+  const spots = []
+  for (let x = -left; x <= right; x += step) if (Math.abs(x) > gap && !holes.some(([from, to]) => x > from && x < to)) spots.push([x, 0, 0])
+  for (let z = step; z < deep; z += step) spots.push([-left, -z, 1], [right, -z, 1])
+  const heap = new Heap(spots.length, plank, toon(WHITE, { rim: 0.3, grain: 0.25 }))
+  spots.forEach(([x, z, turned], i) => {
+    heap.put(i, x, 0, z, 1 + Math.sin(i * 2.7) * 0.05, [0, turned * (Math.PI / 2), Math.sin(i * 5.1) * 0.05])
+    heap.tint(i, colors[(i * 5) % colors.length])
+  })
+  heap.computeBoundingSphere()
+  heap.frustumCulled = true
+  return heap
+}
+const path = (color, wide, long) => mesh(box(wide, 0.05, long, 0.02), paint(color, { grain: 0.3 }), [0, 0.005, -long / 2], NONE, { cast: false })
+const gate = (post, top, door, words) => {
+  words.position.set(0, 0.56, 0.05)
+  return group(...[-1, 1].flatMap((side) => [mesh(box(0.18, 1.35, 0.18, 0.04), paint(post), [side * 0.72, 0.6, 0]), at(top(), side * 0.72, 1.42, 0)]), mesh(box(1.2, 0.8, 0.08, 0.03), paint(door), [0, 0.52, 0]), words)
+}
+
+const plank = (w, h) => box(w, h, 0.06, 0.028, 0, 1).translate(0, h / 2 - 0.05, 0)
+const popsicle = (() => {
+  const shape = new THREE.Shape()
+  shape.absarc(0, 0.92, 0.12, 0, Math.PI)
+  shape.lineTo(-0.12, 0)
+  shape.lineTo(0.12, 0)
+  return new THREE.ExtrudeGeometry(shape, { depth: 0.04, bevelEnabled: false })
+})()
+
+// Every door to the outside, closed. From the street that's all there is to see of them.
+const shutDoors = ({ doors }, colors) => doors.filter(({ between }) => between.includes('outside')).map((door) => {
+  const { id, across, at: along, width, height, side } = door
+  const [paintwork, panel] = colors[id] ?? [WHITE, WHITE]
+  const out = side === 'south' || side === 'east' ? 0.06 : -0.06
+  const leaf = group(
+    mesh(box(width, height, 0.08, 0.02), paint(paintwork), [0, height / 2, 0]), ...(door.rolls ? [0.4, 0.95, 1.5] : [0.55, 1.45]).map((y) => mesh(box(width * 0.74, door.rolls ? 0.36 : 0.62, 0.1, 0.03), paint(panel), [0, y, 0])),
+    ...(door.rolls ? [] : [mesh(ball(0.05), paint(0xffc21a, { rim: 0.8 }), [width * 0.38, 0.98, 0.08])]),
+  )
+  leaf.rotation.y = across === 'x' ? Math.PI / 2 : 0
+  leaf.position.set(across === 'x' ? door.x + out : along, 0, across === 'x' ? along : door.z + out)
+  return leaf
+})
+
+// words: from createWords(). Each says what to draw, and what of it moves.
+export const FRONTS = {
+  family(words, { left, right, deep }) {
+    const lemon = () => mesh(ball(0.17, 1, 1.25, 1), paint(0xffe233, { rim: 0.6 }))
+    const house = at(group(familyFront(), ...shutDoors(FAMILY_HOUSE, { Doorbella: [0x22a39f, 0x8fe8dc], Rolf: [0xffe233, 0xfff3a0], Bach: [0x9fd84a, 0xd6f5a0] })), -FAMILY.gate.x, 0, -FAMILY.maxZ)
+    return { root: group(house, path(0xffe28a, 0.9, FAMILY.maxZ - 2.9), gate(0xf4516c, lemon, 0x22a39f, words.board(1.02, 0.5, [['HOME', 100], ['take a snack', 56]], '#fffaf0', '#d1286a'))), fences: [fence({ left, right, deep, plank: popsicle, step: 0.4, colors: [0xf6d29a, 0xffa8b8, 0xf6d29a, 0xffe98a, 0xa6e3f2] })] }
+  },
+  germaphobe(words, { left, right, deep }) {
+    const turned = group(herFront(), ...shutDoors(HER_HOUSE, { Knox: [0xff8fb5, 0xffd0e0], Rolanda: [0x8fe3cf, 0xd6f7ee] }))
+    const chimney = pump()
+    at(chimney.root, 2.2, 7.6, 1.1).scale.setScalar(1.3)
+    turned.add(chimney.root)
+    // Her house looks at the street from the side.
+    turned.rotation.y = -Math.PI / 2
+    turned.position.set(HERS.gate.z, 0, -HERS.maxX)
+    const knob = () => mesh(ball(0.15), paint(0xffc21a, { rim: 0.8 }))
+    return {
+      root: group(turned, path(0xffc9a6, 1, HERS.maxX - 4.6), gate(COLORS.pink, knob, 0xff8fb5, words.board(1.04, 0.5, [['GERMS:', 78], ['KEEP OUT', 88]], '#fffdf6', '#e0345f'))),
+      fences: [fence({ left, right, deep, plank: plank(0.24, 1), step: 0.5 })], update: chimney.update, still: false,
+    }
+  },
+  shop(words, { left, right }) {
+    const wide = left + right - 0.6
+    const slats = group(...Array.from({ length: 9 }, (_, i) => mesh(box(wide - 3.4, 0.24, 0.07, 0.03), paint(0xb9cbd8, { rim: 0.6 }), [1.1, 0.32 + i * 0.25, 0.02])))
+    return { root: group(
+      mesh(box(wide, 4.6, 5.6, 0.2), paint(0xffc93c), [0, 2.1, -2.9]), mesh(box(wide + 0.3, 0.4, 5.9, 0.16), paint(0xe0345f), [0, 4.5, -2.9]), mesh(box(wide - 0.4, 1.1, 0.24, 0.1), paint(0x3a2360), [0, 3.55, 0]),
+      words.board(wide - 0.8, 0.95, [['SIR PLUS', 100], ['we have too much', 42]], '#3a2360', '#ffd21f').translateY(3.55).translateZ(0.13), slats, mesh(new THREE.BoxGeometry(wide - 0.2, 0.08, 1.2), toon(WHITE, { map: stripes('#ffffff', '#e0345f', 12) }), [0, 2.86, 0.5], [0.32, 0, 0]),
+      mesh(box(1.1, 2.1, 0.12, 0.05), paint(0xe0345f), [-2.3, 1.02, 0]), mesh(ball(0.07), paint(0xffc21a, { rim: 0.8 }), [-1.95, 1, 0.09]), words.board(0.86, 0.52, [['BACK IN', 74], ['5 MINUTES', 74]], '#fffaf0', '#2b1745').translateX(-2.3).translateY(1.5).translateZ(0.075).rotateZ(0.05),
+      // What didn't fit inside.
+      ...[[2.9, 0.42, 0.5, 0.8, 0x37b6ff, 0.2], [2.6, 1.12, 0.45, 0.6, 0xff8c33, -0.15], [3.3, 0.3, 1.1, 0.55, 0x57d46a, 0.5]].map(([x, y, z, size, color, turn]) => mesh(box(size, size, size, 0.05, 0.01), paint(color), [x, y - 0.05, z], [0, turn, 0])),
+      mesh(new THREE.TorusGeometry(0.4, 0.16, 12, 26), paint(0x3a2360), [1.7, 0.45, 0.35], [-0.2, 0, 0]), mesh(ball(1.1, 1, 0.5, 1), paint(0xffa0c0), [-1.6, 4.9, -2.5]), mesh(ball(0.6, 1, 0.9, 1), paint(0x8fe3cf), [1.5, 5.1, -3.2]), mesh(new THREE.ConeGeometry(0.7, 1.6, 5), paint(0x8c5bd6), [0.3, 5.4, -1.8]),
+    ) }
+  },
+  market(words) {
+    const crate = (x, z, turn, color) => group(mesh(box(1, 0.5, 0.7, 0.04), paint(COLORS.wood, { grain: 0.5 }), [0, 0.25, 0]), mesh(box(0.86, 0.06, 0.56, 0.02), paint(0x6b3d1d), [0, 0.49, 0]), mesh(box(1.04, 0.1, 0.74, 0.03), paint(color), [0, 0.36, 0])).translateX(x).translateZ(z).rotateY(turn)
+    return { root: group(
+      ...[-2.5, 2.5].flatMap((x) => [-0.2, -2.6].map((z) => mesh(tube(0.07, 0.07, 2.7, 12), paint(WHITE), [x, 1.3, z]))), mesh(new THREE.BoxGeometry(5.6, 0.1, 3.2), toon(WHITE, { map: stripes('#ffffff', '#57c465', 12) }), [0, 2.75, -1.3], [0.16, 0, 0]),
+      mesh(box(5, 0.9, 0.8, 0.08), paint(COLORS.wood, { grain: 0.5 }), [0, 0.42, -0.75]), mesh(box(5.2, 0.1, 1, 0.04), paint(0xffe1a8), [0, 0.9, -0.75]), mesh(box(3.2, 0.62, 0.1, 0.05), paint(0xe0345f), [0, 2.35, 0.3]), words.board(3, 0.52, [['FRUIT! FRESH-ISH!', 100]], '#e0345f', '#ffffff').translateY(2.35).translateZ(0.36),
+      crate(-1.6, -2, 0.1, 0x37b6ff), crate(0.2, -2.1, -0.2, 0xffd21f), crate(1.7, -1.9, 0.25, 0xff8c33), mesh(ball(0.15), paint(0x6a3fb5, { rim: 0.8 }), [1.2, 1.1, -0.7]), mesh(tube(0.012, 0.012, 0.09, 6), paint(0x4f9e3a), [1.2, 1.27, -0.7]), ...eyes(0.05, 0x6a3fb5, [[1.14, 1.15, -0.58], [1.26, 1.15, -0.58]]),
+    ) }
+  },
+  // The ground there has been getting softer for years. So has the house.
+  floorunder(words, { left, right, deep }) {
+    const knob = () => mesh(new THREE.ConeGeometry(0.15, 0.32, 14), paint(0x5a4a86))
+    const sunk = group(mesh(box(6, 4.4, 5, 0.3), paint(0x8fa3c9), [0, 0.4, 0]), mesh(new THREE.ConeGeometry(4.7, 2.6, 4).rotateY(Math.PI / 4).scale(1, 1, 0.86), paint(0x5a4a86), [0, 3.8, 0]), mesh(tube(0.4, 0.4, 1.7), paint(0x7a6fa8), [1.6, 4.2, -0.6]), ...[-1.6, 1.6].map((x) => mesh(new THREE.CircleGeometry(0.5, 24), paint(0xfff2a0), [x, 1.4, 2.52], NONE, { cast: false })), ...[-1.6, 1.6].map((x) => mesh(new THREE.TorusGeometry(0.5, 0.09, 10, 26), paint(WHITE), [x, 1.4, 2.53])))
+    sunk.position.set(-0.6, 0, -6.4)
+    sunk.rotation.set(0.06, 0.12, -0.17)
+    return { root: group(
+      sunk, mesh(tube(0.14, 0.14, 1.9), paint(0x6fc36a), [3.4, 0.9, -2.2]), mesh(tube(0.14, 0.14, 0.6), paint(0x6fc36a), [3.4, 1.8, -2], [Math.PI / 2, 0, 0]), mesh(new THREE.CircleGeometry(0.11, 18), paint(0x8fdcf5), [3.4, 1.8, -1.69], NONE, { cast: false }),
+      ...[[-3.6, -2.6, 0.9], [2.2, -3.2, 1.2], [-1.6, -1.8, 0.6]].map(([x, z, r]) => mesh(ball(r, 1, 0.16, 0.8), paint(0x7a5a3c), [x, 0, z], NONE, { cast: false })), gate(0x5a4a86, knob, 0x8fa3c9, words.board(1.02, 0.5, [['MIND THE', 78], ['GROUND', 92]], '#fffaf0', '#5a4a86')),
+    ), fences: [fence({ left, right, deep, plank: plank(0.3, 1.05), step: 0.46, colors: [0xa9b7d9, 0x97a6cc, 0xb9c5e3] })] }
+  },
+  septic(words, { left, right, deep }) {
+    const roof = (w, y, color) => mesh(new THREE.ConeGeometry(w, 1.5, 4, 1).rotateY(Math.PI / 4).scale(1, 1, 0.9), paint(color), [0, y, 0])
+    const temple = group(mesh(box(8.4, 0.6, 7, 0.1), paint(0xfff3d6), [0, 0.1, 0]), mesh(box(6, 3, 4.8, 0.12), paint(0xfffaf0), [0, 1.9, 0]), roof(5.6, 4.1, 0x2fae8f), mesh(box(3.4, 1.5, 2.8, 0.1), paint(0xfffaf0), [0, 5.2, 0]), roof(3.6, 6.6, 0x2fae8f), mesh(ball(0.3), paint(0xffc21a, { rim: 0.8 }), [0, 7.5, 0]), ...[-2.6, -1.3, 1.3, 2.6].map((x) => mesh(tube(0.2, 0.24, 3), paint(0xe0603c), [x, 1.9, 2.8])), mesh(box(1.7, 2.4, 0.1, 0.05), paint(0xe0603c), [0, 1.6, 2.44]))
+    temple.position.set(0, 0, -7.4)
+    const lantern = () => group(mesh(box(0.3, 0.3, 0.3, 0.06), paint(0xfff2a0)), mesh(new THREE.ConeGeometry(0.32, 0.22, 4).rotateY(Math.PI / 4), paint(0x2fae8f), [0, 0.25, 0]))
+    return { root: group(temple, path(0xe9e0d0, 1.4, 4), mesh(new THREE.TorusGeometry(0.6, 0.07, 10, 30), paint(0xe0603c), [3.8, 1.1, -2]), mesh(tube(0.5, 0.5, 0.1).rotateX(Math.PI / 2), paint(0xffc21a, { rim: 0.8 }), [3.8, 1.1, -2]), gate(0xe0603c, lantern, 0xfff3d6, words.board(1.02, 0.5, [['BREATHE IN', 78], ['(carefully)', 64]], '#fffaf0', '#1f7f66'))), fences: [fence({ left, right, deep, plank: plank(0.34, 0.9), step: 0.4, colors: [0xfff3d6, 0xf6e6c4] })] }
+  },
+  // Looks scary. Look at the curtains, though.
+  slasher(words, { left, right, deep }) {
+    const log = paint(0x6b4a3c, { grain: 0.5 })
+    const cabin = group(...Array.from({ length: 6 }, (_, i) => mesh(tube(0.3, 0.3, 6, 16).rotateZ(Math.PI / 2), log, [0, 0.25 + i * 0.52, 0])), mesh(box(5.7, 3, 4, 0.05), paint(0x54382d), [0, 1.5, -2.1]), mesh(new THREE.ConeGeometry(4.6, 2.4, 4).rotateY(Math.PI / 4).scale(1, 1, 0.86), paint(0x3d2f55), [0, 4.3, -1.7]), mesh(box(1.1, 2.1, 0.1, 0.04), paint(0x3d2f55), [0, 1.05, 0.32]),
+      ...[-1.9, 1.9].flatMap((x) => [mesh(box(1.1, 1, 0.08, 0.03), paint(0xffd98a, { emissive: 0xffa83a, emissiveIntensity: 0.4 }), [x, 1.75, 0.3]), ...[-1, 1].map((side) => mesh(box(0.34, 1.04, 0.1, 0.08), paint(0xff9dc8), [x + side * 0.4, 1.75, 0.34]))]), mesh(tube(0.3, 0.36, 1.8, 14), paint(0x8b7b8f), [1.6, 5, -2]))
+    cabin.position.set(0.8, 0, -5)
+    const skull = () => mesh(ball(0.15, 1, 1.1, 1), paint(0xf4efe6)) // it's an egg. It says EGG on the back
+    const stump = group(mesh(tube(0.42, 0.5, 0.6, 18), log, [0, 0.28, 0]), mesh(tube(0.38, 0.38, 0.02, 18), paint(0xe0b98a), [0, 0.59, 0]), mesh(tube(0.03, 0.03, 0.8, 8), paint(0xc98f55), [0.1, 0.95, 0], [0, 0, -0.4]), mesh(box(0.3, 0.2, 0.05, 0.03), paint(COLORS.chrome, { rim: 0.8 }), [-0.02, 0.66, 0], [0, 0, -0.4]))
+    stump.position.set(-3, 0, -2.4)
+    return { root: group(cabin, stump, mesh(lumpy(ball(0.5, 1, 0.8, 1), 0.03, 4), paint(0xff9dc8), [3.6, 0.3, -1.6]), gate(0x3d2f55, skull, 0x54382d, words.board(1.02, 0.5, [['GO AWAY', 92], ['(please)', 60]], '#f4efe6', '#3d2f55'))), fences: [fence({ left, right, deep, plank: plank(0.26, 1.15), step: 0.5, colors: [0x6b5a72, 0x5d4d66, 0x7a6883] })] }
+  },
+}

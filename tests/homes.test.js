@@ -1,7 +1,7 @@
 // Where Clean lives, what leads where, and when his parents fizz.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { HUG, createHugs, homeOf, leadsTo, wakesUpAt } from '../src/homes.js'
+import { HUG, createHugs, homeOf, leadsTo, letsIn, nextStop, wakesUpAt, wantedBy } from '../src/homes.js'
 
 const NONE = {}
 const HIRED = { germaphobe: 'accepted' }
@@ -13,25 +13,51 @@ test('he lives behind the laundromat until his first job is paid, and with his p
   assert.equal(homeOf(PAID), 'family')
 })
 
-test('the purple door leads to whoever called, and home once he has been paid', () => {
+test('the purple door stays shut until somebody calls, and leads into town from then on', () => {
   assert.equal(leadsTo('room', NONE), null)
-  assert.equal(leadsTo('room', HIRED), 'germaphobe')
-  assert.equal(leadsTo('room', PAID), 'family')
+  assert.equal(leadsTo('room', HIRED), 'town')
+  assert.equal(leadsTo('room', PAID), 'town')
 })
 
-test("a customer's gate always leads home, wherever that is now", () => {
-  assert.equal(leadsTo('germaphobe', HIRED), 'room')
-  assert.equal(leadsTo('germaphobe', PAID), 'family')
-})
-
-test('from home he can go to the last one who called, or to the laundromat', () => {
-  assert.equal(leadsTo('family', PAID), 'germaphobe')
-  assert.equal(leadsTo('family', { ...PAID, floorunder: 'accepted' }), 'floorunder')
+test('every other gate leads into town too, except the back way to the laundromat', () => {
+  assert.equal(leadsTo('germaphobe', HIRED), 'town')
+  assert.equal(leadsTo('family', PAID), 'town')
   assert.equal(leadsTo('family', PAID, 'side'), 'room')
 })
 
+test('in town he can go home, to the laundromat and to everybody who ever called, and to nobody else', () => {
+  assert.equal(letsIn('room', HIRED), true)
+  assert.equal(letsIn('family', HIRED), false)
+  assert.equal(letsIn('family', PAID), true)
+  assert.equal(letsIn('germaphobe', HIRED), true)
+  assert.equal(letsIn('germaphobe', NONE), false)
+  assert.equal(letsIn('slasher', PAID), false)
+})
+
+test('the next stop is whoever needs him, or his own bed once the day is done', () => {
+  assert.equal(nextStop(HIRED, { tired: false, wanted: true }), 'germaphobe')
+  assert.equal(nextStop({ ...PAID, floorunder: 'accepted' }, { tired: false, wanted: true }), 'floorunder')
+  assert.equal(nextStop(PAID, { tired: true, wanted: true }), 'family')
+  assert.equal(nextStop(HIRED, { tired: true, wanted: false }), 'room')
+  assert.equal(nextStop(PAID, { tired: false, wanted: false }), null)
+})
+
+test('somebody still wants him for a job, a problem, a party or a present, and not after that', () => {
+  const at = ({ job = 'done', solved = [true, true], perfect = false, celebrated = false, treasure = null }) => wantedBy({
+    jobs: () => ({ germaphobe: job }), problems: () => solved.map((each) => ({ solved: each })),
+    perfect: () => perfect, celebrated: () => celebrated, treasure: () => treasure,
+  }, 'germaphobe')
+  assert.equal(at({ job: 'accepted' }), true)
+  assert.equal(at({ solved: [true, false] }), true)
+  assert.equal(at({ perfect: true }), true)
+  assert.equal(at({ perfect: true, celebrated: true, treasure: 'open' }), true)
+  assert.equal(at({ perfect: true, celebrated: true, treasure: 'taken' }), false)
+})
+
 test('he wakes up where he left off, but never somewhere he could not have been', () => {
-  const places = ['room', 'germaphobe', 'family']
+  const places = ['room', 'germaphobe', 'family', 'town']
+  assert.equal(wakesUpAt('town', HIRED, places), 'town')
+  assert.equal(wakesUpAt('town', NONE, places), 'room')
   assert.equal(wakesUpAt('germaphobe', HIRED, places), 'germaphobe')
   assert.equal(wakesUpAt('germaphobe', NONE, places), 'room')
   assert.equal(wakesUpAt('family', PAID, places), 'family')

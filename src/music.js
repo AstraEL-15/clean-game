@@ -10,6 +10,10 @@ const _ = null
 const TUNE = [4, 7, 9, 7, 12, _, 11, 9, 7, _, 4, 2, 4, _, _, _, 5, 9, 12, 9, 14, _, 12, 11, 12, _, 7, 9, 7, _, _, _]
 const FRIEND = { 4: 0, 7: 4, 9: 5, 12: 9, 11: 7, 2: -1, 5: 2, 14: 11 } // what the other one sings
 const WALTZ = [11, _, _, 9, 7, _, 4, _, _, 7, _, _, 5, _, _, 9, 12, _, 11, _, _, _, _, _]
+const WALK = [
+  7, _, 7, 9, 7, _, 4, _, 0, _, 4, _, 7, _, _, _, 9, _, 9, 12, 9, _, 5, _, 7, 9, 7, 5, 2, _, _, _,
+  7, _, 7, 9, 7, _, 12, _, 9, _, 12, _, 16, _, _, _, 14, _, 12, 9, 12, _, 9, _, 7, _, 11, _, 12, _, _, _,
+]
 const JAZZY = [[0, 4, 7, 11], [9, 13, 16, 19], [2, 5, 9, 12], [7, 11, 14, 17]]
 const RIFF = [9, _, 9, _, 12, _, 9, _, 14, _, 13, 12, 9, _, 7, _]
 
@@ -43,6 +47,17 @@ export const createMoods = ({ tone, hiss }) => ({
       tone({ from: note(n, 523.3), after, length: 0.6, loud: 0.028, type: 'triangle' })
     }
     if (i % 4 === 0) tone({ from: note(chordAt(i)[(i / 4) % 2 ? 2 : 0], 130.8), after, length: 1.1, loud: 0.06, type: 'triangle' })
+  } },
+
+  // Out for a walk, whistling. The bass is a tuba, the drum is a cardboard box.
+  town: { beat: 0.205, play(i, after) {
+    const chord = CHORDS[[0, 0, 2, 3, 0, 1, 2, 3][Math.floor(i / 8) % 8]]
+    if (i % 4 === 0) tone({ from: note(chord[i % 8 ? 2 : 0], 65.4), after, length: 0.24, loud: 0.12, type: 'triangle', attack: 0.015 })
+    if (i % 4 === 2) for (const [k, c] of chord.entries()) tone({ from: note(c, 523.3), after: after + k * 0.012, length: 0.16, loud: 0.018, type: 'triangle' })
+    if (i % 8 === 6) hiss({ hz: 900, length: 0.05, loud: 0.02, after, q: 1.4 })
+    if (i % 128 < 64) return // half the time he's thinking about something else
+    const n = WALK[i % 64]
+    if (n !== _) tone({ from: note(n, 1030), to: note(n, 1046.5), after, length: 0.26, loud: 0.026, attack: 0.03 })
   } },
 
   // The best summer anybody ever had.
