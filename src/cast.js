@@ -229,6 +229,7 @@ export function createCleanKid(age = 'teen') {
     baby: { size: 0.46, eye: 0.135, foamy: 0.6, legs: 0.1, handSize: 0.62 },
     kid: { size: 0.8, eye: 0.115, foamy: 0.85, legs: 0.17, handSize: 0.86 },
     teen: { size: 1.12, eye: 0.102, foamy: 1.12, legs: 0.25, handSize: 0.86 },
+    grown: { size: 1.36, eye: 0.1, foamy: 1.16, legs: 0.58, handSize: 0.86 }, // the same teen, as tall as he feels
   }[age]
   const skin = toon(COLORS.soap, { rim: 0.85, grain: 0.1 })
   const drop = mesh(turned([[0, 0], [0.13, 0.004], [0.24, 0.04], [0.305, 0.12], [0.325, 0.24], [0.3, 0.38], [0.24, 0.5], [0.16, 0.6], [0.08, 0.66], [0, 0.68]]), skin)

@@ -7,7 +7,9 @@ import { memory } from './memory.js'
 import { HOUSES, JOBS, PROBLEMS } from './jobs.js'
 import { GOSSIP } from './gossip.js'
 import { createBackRoom } from './backroom.js'
+import { createFamilyPlace } from './family.js'
 import { createGermaphobePlace } from './germaphobe.js'
+import { homeOf, wakesUpAt } from './homes.js'
 import { createCash } from './cash.js'
 import { createHaul } from './haul.js'
 import { LENS, createClean } from './clean.js'
@@ -25,8 +27,14 @@ const TOOLS = ['rag', 'spray', 'vacuum', 'duster']
 const FOLLOW = { rag: 34, vacuum: 15, duster: 13 } // how closely each tool keeps up with your aim
 const REACTION = { rag: 'wiped', spray: 'sprayed', vacuum: 'vacuumed', duster: 'dusted' }
 const FULL_WORD = { rag: 'dirty', vacuum: 'full', duster: 'full' }
-// Every place there is, by the name it's saved under. The first one is home.
-const PLACES = { room: createBackRoom, germaphobe: createGermaphobePlace }
+// Every place there is, by the name it's saved under. He starts in the first one.
+const PLACES = { room: createBackRoom, family: createFamilyPlace, germaphobe: createGermaphobePlace }
+// What the way to somewhere looks like, if nobody there is paying him.
+const WALKS = {
+  home: ['Walking home', "You didn't touch a single railing. She'd be proud."],
+  family: ['Walking home', 'Follow the smell of lemons. It gets fizzier. You are close.'],
+  room: ['Around the corner', 'Back to the laundromat. You can hear Bin-jamin complaining from here.'],
+}
 const PUFFS = { dust: 260, crumbs: 90, cobwebs: 420, fog: 0 } // how much flies up as each kind of mess comes off
 const CLEAN_IT = { rag: 'toss the rag in the wash', vacuum: 'empty the vacuum', duster: 'shake out the duster' }
 
@@ -168,6 +176,9 @@ const game = {
   sleep: () => goToBed(),
   // For things people only say one time, ever.
   once: (who, kind) => told.has(`${who.name} ${kind}`) || say(who, kind),
+  // Whether something happened before, ever, and the same but only the first time.
+  toldBefore: (what) => told.has(what),
+  firstTime: (what) => !told.has(what) && Boolean(told.set(what, 0)),
   // Every surface is a chore that belongs to whoever it is.
   choresFrom: (places) => Object.fromEntries(Object.entries(places).map(([id, place]) => {
     const middle = [place.size.width / 2, place.size.height / 2]
@@ -218,11 +229,12 @@ function enter(name, { through = false, pockets } = {}) {
   haul.reset()
   home?.leave?.()
   home?.scene.remove(crew)
+  const from = at
   at = name
   home = built[name] ??= PLACES[name](game)
   layout = layOut(home.plan)
   home.scene.add(crew)
-  clean.enter({ bounds: home.plan.bounds, colliders: home.colliders, blocks: home.blocks, ground: home.plan.ground, at: through ? home.arrive : home.start })
+  clean.enter({ bounds: home.plan.bounds, colliders: home.colliders, blocks: home.blocks, ground: home.plan.ground, at: through ? home.arriveFrom?.(from) ?? home.arrive : home.start })
   begin({ mess: messOf(records[name]), saved: records[name].room, pockets })
   warmUp()
 }
@@ -270,9 +282,7 @@ function pickUpWhereWeLeftOff() {
   if (Array.isArray(lines)) for (const line of lines) if (Array.isArray(line) && Number.isInteger(line[1]) && line[1] >= 0) told.set(String(line[0]), line[1])
   // Only customers who exist. A damaged save could name anyone.
   if (pockets.jobs && typeof pockets.jobs === 'object') pockets.jobs = Object.fromEntries(Object.entries(pockets.jobs).filter(([id]) => Object.hasOwn(JOBS, id)))
-  // Nobody can be at a customer's who never called.
-  const was = Object.hasOwn(PLACES, pockets.at) && pockets.jobs?.[pockets.at] ? pockets.at : 'room'
-  enter(was, { pockets })
+  enter(wakesUpAt(pockets.at, pockets.jobs ?? {}, Object.keys(PLACES)), { pockets })
 }
 let unsaved = 0 // seconds of play since the last save
 function save() {
@@ -397,7 +407,7 @@ function answer() {
     onEnd() {
       onCall = null
       sound.hangup()
-      screen.hint(`${back ? 'She needs you again' : 'Your first job'}! Go to the purple door and press <kbd>E</kbd>`, 12)
+      screen.hint(`${back ? 'She needs you again' : 'Your first job'}! ${home.words.wayOut} and press <kbd>E</kbd>`, 12)
     },
   })
   save()
@@ -449,8 +459,8 @@ function setOff(to) {
   stopScrubbing()
   keys.clear()
   sound.door()
-  const [title, aside] = to === 'room' ? ['Walking home', "You didn't touch a single railing. She'd be proud."] : JOBS[to].walk
-  trip = { to, time: 0, there: false, words: [title, aside] }
+  const words = JOBS[to]?.walk ?? WALKS[to === 'room' && homeOf(session.jobs()) === 'room' ? 'home' : to]
+  trip = { to, from: at, time: 0, there: false, words }
 }
 function travel(dt) {
   trip.time += dt
@@ -472,9 +482,11 @@ function travel(dt) {
   const left = 1 - Math.max(0, gone - 1.5) / SUDS
   screen.trip(left, words)
   if (left > 0) return
+  const { from } = trip
   trip = null
   sound.door()
-  home.arrived?.()
+  screen.dismissHint()
+  home.arrived?.(from)
 }
 // Picks the next problem on the list.
 function nextProblem() {
@@ -531,9 +543,13 @@ function sleep(dt) {
 const free = () => playing && !trip // whether Clean can do anything right now
 const doorway = new THREE.Vector3()
 function doorJob(ray) {
-  const to = screen.talking ? null : home.leadsTo()
-  if (!to || !ray.intersectBox(home.door.box, doorway) || doorway.distanceTo(ray.origin) > Math.min(2.4, sight(ray) + 0.2)) return null
-  return { words: to === 'room' ? 'go home' : `go to ${JOBS[to].place}`, run: () => setOff(to) }
+  if (screen.talking) return null
+  for (const { box, to: leads } of home.ways ?? [{ box: home.door.box, to: home.leadsTo }]) {
+    const to = leads()
+    if (!to || !ray.intersectBox(box, doorway) || doorway.distanceTo(ray.origin) > Math.min(2.4, sight(ray) + 0.2)) continue
+    return { words: to === homeOf(session.jobs()) ? 'go home' : to === 'room' ? 'go to the laundromat' : `go to ${JOBS[to].place}`, run: () => setOff(to) }
+  }
+  return null
 }
 const SQUIRT = 0.17 // seconds between squirts while you hold the trigger
 

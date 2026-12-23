@@ -123,7 +123,7 @@ function crumpled() {
 }
 
 // By name, without any number at the end.
-const LOOKS = {
+export const LOOKS = {
   'purple sock': () => [cloth(SOCK, 1.25), fabric(0x8c5bd6, 0xffd21f, 'stripes')],
   'red sock': () => [cloth(SOCK, 1.25), fabric(0xff3b5c, 0xffffff, 'stripes')],
   'heart pants': () => [cloth(PANTS, 1.15), fabric(0xffffff, COLORS.pink, 'hearts')],

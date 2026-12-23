@@ -4,10 +4,12 @@ const THICK = 0.2 // of every wall
 const OVERHEAD = 9 // walls go up further than anything can fly
 const SLAB = 0.2 // between downstairs and upstairs
 const STEP_UP = 0.4 // how high you can step without jumping
+const BOARD = 0.3 // how thick the steps are, if there's room underneath
 const HEAD = 1.5 // from someone's feet to the top of their head
 
 // rooms: { name: box }, 20 cm apart wherever they share a wall. floor: how high up it is. tall: if it's not as high as the others.
 // A room can have flights: [{ ...box, low, high, rises, steps }]. rises: '+x', '-x', '+z' or '-z', the way that goes up. Without it, it's a landing.
+// hollow: there's room underneath. A solid that is low is only in the way of who could walk into it, not of who stands above it.
 // doors: [{ id, between: [room, room], at, width, height }]. at: how far along the wall, in x or z, whichever way the wall runs.
 // outside: the box of ground all around the house, if you can go there. A door to it says which side of its room it's on.
 // arch: a doorway without a door in it.
@@ -80,8 +82,10 @@ export function createHouse({ height, rooms: indoors, outside, doors, solids = [
   }
   // Feet glide up a slope. Everything else gets real steps.
   const slope = (flight, x, z) => flight.low + (flight.rises ? (flight.high - flight.low) * uphill(flight, x, z) : 0)
-  const steps = flights.flatMap(({ minX, maxX, minZ, maxZ, low, high, rises, steps: count = 1, foot }) => Array.from({ length: count }, (_, i) => {
-    const step = { minX, maxX, minZ, maxZ, top: rises ? low + ((high - low) * (i + 1)) / count : high, ...(foot && { bottom: foot }) }
+  const steps = flights.flatMap(({ minX, maxX, minZ, maxZ, low, high, rises, steps: count = 1, foot, hollow }) => Array.from({ length: count }, (_, i) => {
+    const top = rises ? low + ((high - low) * (i + 1)) / count : high
+    const bottom = hollow ? Math.max(foot, top - BOARD) : foot
+    const step = { minX, maxX, minZ, maxZ, top, ...(bottom && { bottom }) }
     if (!rises) return step
     const [from, to] = rises.endsWith('x') ? ['minX', 'maxX'] : ['minZ', 'maxZ']
     const [start, long] = [step[from], step[to] - step[from]]
@@ -116,7 +120,7 @@ export function createHouse({ height, rooms: indoors, outside, doors, solids = [
     },
     // What someone with their feet at y can walk into. Furniture always is, however low, so nobody ends up standing on it.
     blocks: (y) => [
-      ...solids.filter(({ bottom = 0, top }) => bottom < y + HEAD && y < Math.max(top, bottom + height)),
+      ...solids.filter(({ bottom = 0, top, low }) => bottom < y + HEAD && (low ? top > y + STEP_UP : y < Math.max(top, bottom + height))),
       ...[...walls.values()].filter(({ bottom = 0, top }) => bottom < y + HEAD && top > y + STEP_UP),
     ],
     // The first door to take from one room to another, or null if you're there.

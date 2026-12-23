@@ -1,6 +1,6 @@
 // Remembers things in the player's own browser. If that's blocked, full or damaged, the game just plays on without it.
-// Keep these names, or everyone loses their progress. room is the back room.
-const NAME = { room: 'clean-game room', germaphobe: 'clean-game germaphobe', pockets: 'clean-game pockets', settings: 'clean-game settings' }
+// Keep it this way, or everyone loses their progress. what: a place ('room' is the back room), 'pockets' or 'settings'.
+const nameOf = (what) => `clean-game ${what}`
 
 // Ask before promising anything.
 let works = false
@@ -16,7 +16,7 @@ export const memory = {
   // What was remembered, or an empty object.
   read(what) {
     try {
-      const found = JSON.parse(localStorage.getItem(NAME[what]))
+      const found = JSON.parse(localStorage.getItem(nameOf(what)))
       return found && typeof found === 'object' ? found : {}
     } catch {
       return {}
@@ -24,7 +24,7 @@ export const memory = {
   },
   write(what, data) {
     try {
-      localStorage.setItem(NAME[what], JSON.stringify(data))
+      localStorage.setItem(nameOf(what), JSON.stringify(data))
       works = true
     } catch {
       works = false
@@ -32,7 +32,7 @@ export const memory = {
   },
   forget(what) {
     try {
-      localStorage.removeItem(NAME[what])
+      localStorage.removeItem(nameOf(what))
     } catch { /* nothing was remembered anyway */ }
   },
 }

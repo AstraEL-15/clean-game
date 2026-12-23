@@ -143,6 +143,17 @@ test('she comes back down once nobody is under her', () => {
   assert.ok(life.lift < 0.05)
 })
 
+test('somebody lying down does not jump up for whoever walks past the bed', () => {
+  const life = atHome()
+  life.settle('nap')
+  const { x, y, z } = life.at
+  const events = live(life, 4, { x: x + 0.1, y, z: z + 0.1 }, ({ at, lift }) => {
+    assert.equal(lift, 0, 'up in the air')
+    assert.ok(flat(at, { x, z }) < 0.01, 'pushed out of bed')
+  }, { seated: true })
+  assert.ok(events.some(({ type }) => type === 'meets'), 'but still says hello')
+})
+
 test('she does not turn away from somebody who is wiping her', () => {
   const life = atHome(5)
   life.settle('count')

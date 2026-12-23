@@ -344,9 +344,8 @@ export const BEDWARD = {
   sprayed: ["That was YOU. Everybody saw. I did NOT do that."],
   thrown: ['Pillow fight? I ALWAYS win.', 'Zzz... laundry goes in the... zzz.'],
   poked: ['Do NOT jump on me.', "I'm up! I'm up. I'm lying.", 'Shh. I was dreaming I was a couch.'],
-  // Once there's a day worth ending.
-  bedtime: ['You look the way I feel. Get in.', 'There he is. Smells like work. Come to bed.', 'Shoes off. No. Shoes OFF. Those are your FEET? Fine.'],
-  morning: ['You drool. I am a SPONGE for that. Sadly.', 'Morning. You kicked me. Four times. In the springs.', 'Five more minutes. Go without me.', 'You talk in your sleep. Mostly about grout.'],
+  // He has a real bed now.
+  notHere: ['Not tonight, kid. You have a HOME now. I am a bed for people who are between beds.', 'Go home. She made your bed. It has WHEELS. I cannot compete with wheels.', 'We had some good naps. Go. Before I get SPRINGY about it.'],
 }
 
 // What Clean dreams about.

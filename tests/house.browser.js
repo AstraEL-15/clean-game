@@ -408,14 +408,14 @@ export function sameView(spots = null, turns = 8) {
     const { root: hers } = T.home.parts.her
     const shown = hers.visible
     hers.visible = T.home.parts.day.rooms().some((name) => all.includes(name))
-    const shaded = T.home.parts.shades.map(({ shade }) => shade.visible)
-    for (const { shade, between } of T.home.parts.shades) shade.visible = !between.every((name) => all.includes(name))
+    const shaded = T.home.parts.inside.shades.map(({ shade }) => shade.visible)
+    for (const { shade, between } of T.home.parts.inside.shades) shade.visible = !between.every((name) => all.includes(name))
     doors.show(all)
     const b = shot()
     doors.show(few)
     hers.visible = shown
     for (const name of all) roots[name].visible = few.includes(name)
-    T.home.parts.shades.forEach(({ shade }, n) => (shade.visible = shaded[n]))
+    T.home.parts.inside.shades.forEach(({ shade }, n) => (shade.visible = shaded[n]))
     let off = 0
     for (let p = 0; p < a.length; p += 4) if (Math.abs(a[p] - b[p]) + Math.abs(a[p + 1] - b[p + 1]) + Math.abs(a[p + 2] - b[p + 2]) > 24) off++
     if (off > (w * h) / 2000) out.different.push([where(), ...round([x, z, y]), i, pitch, `${((off / (w * h)) * 100).toFixed(2)}%`, `without ${all.filter((name) => !few.includes(name)).join('+')}`])

@@ -7,7 +7,6 @@ import { BIG_DAY } from './bigday.js'
 import { createBin } from './bin.js'
 import { createGermaphobe } from './bubble.js'
 import { createCoffeeTable } from './coffeetable.js'
-import { createDoors } from './doors.js'
 import { createGarage } from './garage.js'
 import { createFlood } from './herflood.js'
 import { LAUNDRY_FLOOD, SOCKRATES } from './flood.js'
@@ -15,6 +14,8 @@ import { createGarden } from './garden.js'
 import { createHallway, soapyStripes } from './hallway.js'
 import { createBigDay } from './herbigday.js'
 import { createHerDay } from './herday.js'
+import { createInterior } from './interior.js'
+import { leadsTo } from './homes.js'
 import { createKitchenFire } from './herfire.js'
 import { createHerKitchen } from './herkitchen.js'
 import { createPoolTrouble } from './herpool.js'
@@ -24,7 +25,7 @@ import { createLaundry } from './laundry.js'
 import { createLaundryRoom } from './laundryroom.js'
 import { createLife } from './life.js'
 import { SUN, createLivingRoom } from './livingroom.js'
-import { ease, group, mesh, toon } from './look.js'
+import { group, mesh, toon } from './look.js'
 import { createPatch } from './patch.js'
 import { createPaths } from './paths.js'
 import { POOL_TROUBLE } from './pooltrouble.js'
@@ -32,7 +33,6 @@ import { confetti, createRug } from './rug.js'
 import { createStairwell } from './stairwell.js'
 import { createSprayBottle, createVacuum } from './tools.js'
 import { createBathroom, createBedroom, createLanding } from './upstairs.js'
-import { sunshine } from './walls.js'
 
 const JOB = JOBS.germaphobe
 
@@ -64,11 +64,7 @@ export function createGermaphobePlace(game) {
     stairwell: createStairwell(roots.stairwell, paper), landing: createLanding(roots.landing, paper), bedroom: createBedroom(roots.bedroom), bathroom: createBathroom(roots.bathroom),
     garage: createGarage(roots.garage), outside: createGarden(roots.outside),
   }
-  // What's painted behind the windows makes way for the real thing.
-  const views = []
-  scene.add(...Object.values(roots))
-  scene.traverse((thing) => thing.name === 'view' && views.push(thing))
-  const doors = createDoors(HER_HOUSE, {
+  const looks = {
     Doris: { who: DORIS, paint: 0x8fe3cf, panel: 0xc9f5e6, says: [[['HALLWAY', 80], ['WEAR A HAT', 50]], [['LIVING ROOM', 80], ['NO LIVING', 56]]] },
     Isadora: { who: ISADORA, paint: 0xffc93f, panel: 0xffe28a, says: [[['KITCHEN', 80], ['LOOK, DO NOT LICK', 46]], [['HALLWAY', 80], ['DID YOU RINSE?', 50]]] },
     Dorian: { who: DORIAN, paint: 0x4f9df0, panel: 0x8cc4ff, says: [[['LAUNDRY', 80], ['KNOCK. SOFTLY.', 50]], [['HALLWAY', 80], ['WAVE GOODBYE', 50]]] },
@@ -76,9 +72,7 @@ export function createGermaphobePlace(game) {
     Snoreen: { who: SNOREEN, paint: 0xb69af5, panel: 0xd9c9ff, says: [[['BEDROOM', 80], ['NO SLEEPING', 56]], [['LANDING', 80], ['GOOD MORNING', 52]]] },
     Lucinda: { who: LUCINDA, paint: 0x37c8a8, panel: 0x9af0dc, says: [[['BATHROOM', 80], ['BRING SOAP', 56]], [['LANDING', 80], ['DID YOU WASH?', 52]]] },
     Rolanda: { who: ROLANDA, paint: 0xffc93f, panel: 0xffe28a, says: [[['OUTSIDE', 80], ['DIRT LIVES THERE', 46]], [['GARAGE', 84], ['NO CARS', 64]]] },
-  })
-  // Three lamps for the whole house. They go wherever there's a room to light, so ten rooms cost no more than three,
-  // and there are always three, so opening a door never makes the computer stop and think.
+  }
   const hall = (HALLWAY.minZ + HALLWAY.maxZ) / 2
   const lit = {
     living: [0xffd9f0, -0.4, 2.2, 0.4], hallway: [0xffe3c2, -0.3, 2.2, hall], kitchen: [0xfff0c4, 0.7, 2.2, 7.3], laundry: [0xdcefff, -3, 2.2, 6.4],
@@ -89,66 +83,31 @@ export function createGermaphobePlace(game) {
   const HEARTH = new THREE.Vector3(0.75, 1.75, 8.7)
   const disco = new THREE.Color()
   const party = new THREE.Color()
-  const lamps = Array.from({ length: 3 }, () => ({ room: null, light: new THREE.PointLight(0xffffff, 0, 8, 1.6) }))
-  function light(rooms, dt) {
-    const wanted = [...new Set(rooms)].filter((name) => lit[name]).slice(0, lamps.length)
-    for (const lamp of lamps) {
-      const stays = wanted.includes(lamp.room)
-      const glow = lamp.room === 'kitchen' ? fire.glow : 0
-      const flicker = glow && !world.calm ? 1 + glow * (0.16 * Math.sin(game.time() * 13) + 0.1 * Math.sin(game.time() * 29)) : 1
-      const dark = lamp.room === 'living' ? bigDay.dark : 0
-      lamp.light.intensity = ease(lamp.light.intensity, stays ? (3.4 + 2.2 * glow) * flicker * (1 - 0.35 * dark) : 0, stays ? 9 : 16, dt)
-      if (dark || lamp.party) {
-        lamp.light.color.lerp(disco.set(lit.living[0]).lerp(bigDay.tint(party), dark * 0.8), dark ? 1 - Math.exp(-5 * dt) : 1)
-        lamp.party = dark > 0
-      }
-      if (glow || lamp.lit) {
-        // The fire borrows the lamp, because it lights the room better anyway.
-        const [color, ...at] = lit.kitchen
-        lamp.light.color.set(color).lerp(HOT, glow * 0.85)
-        lamp.light.position.set(...at).lerp(HEARTH, glow * 0.75)
-        lamp.lit = glow > 0
-      }
-      if (stays || lamp.light.intensity > 0.05) continue
-      lamp.room = wanted.find((name) => !lamps.some(({ room }) => room === name)) ?? null
-      if (!lamp.room) continue
-      const [color, x, y, z] = lit[lamp.room]
-      lamp.light.color.set(color)
-      lamp.light.position.set(x, y, z)
+  // The fire flickers and the party has lights of its own.
+  function tune(lamp, dt, stays) {
+    const glow = lamp.room === 'kitchen' ? fire.glow : 0
+    const flicker = glow && !world.calm ? 1 + glow * (0.16 * Math.sin(game.time() * 13) + 0.1 * Math.sin(game.time() * 29)) : 1
+    const dark = lamp.room === 'living' ? bigDay.dark : 0
+    if (dark || lamp.party) {
+      lamp.light.color.lerp(disco.set(lit.living[0]).lerp(bigDay.tint(party), dark * 0.8), dark ? 1 - Math.exp(-5 * dt) : 1)
+      lamp.party = dark > 0
     }
+    if (glow || lamp.lit) {
+      // The fire borrows the lamp, because it lights the room better anyway.
+      const [color, ...at] = lit.kitchen
+      lamp.light.color.set(color).lerp(HOT, glow * 0.85)
+      lamp.light.position.set(...at).lerp(HEARTH, glow * 0.75)
+      lamp.lit = glow > 0
+    }
+    return (3.4 + 2.2 * glow) * flicker * (1 - 0.35 * dark)
   }
-  // Every opening is a window into the next room: if it's not in view, that room isn't drawn.
-  const openings = Object.fromEntries(HER_HOUSE.doors.map(({ id, across, x, z, floor, width, height }) => [
-    id, new THREE.Box3().setFromCenterAndSize(new THREE.Vector3(x, floor + height / 2, z), new THREE.Vector3(across === 'x' ? 0.3 : width, height, across === 'x' ? width : 0.3)).expandByScalar(0.4),
-  ]))
-  const frame = new THREE.Frustum()
-  const view = new THREE.Matrix4()
-  const inView = ({ id }) => openings[id].distanceToPoint(camera.position) < 0.5 || frame.intersectsBox(openings[id])
-  // A room that isn't drawn can't keep the sun out either, so its openings get a shade. You can't see it, but the sun can.
-  const cloth = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide })
-  const shades = HER_HOUSE.doors.filter(({ side }) => !side).map(({ between, across, x, z, floor, width, height }) => {
-    const shade = new THREE.Mesh(new THREE.PlaneGeometry(width + 0.1, height + 0.1), cloth)
-    shade.position.set(x, floor + height / 2, z)
-    shade.rotation.y = across === 'x' ? Math.PI / 2 : 0
-    shade.castShadow = true
-    scene.add(shade)
-    return { shade, between }
+  const inside = createInterior(game, {
+    scene, house: HER_HOUSE, roots, rooms, looks, lit, tune,
+    sky: [0xf2ecff, 0xffb7c9, 2.2],
+    // The floor he's on, or the bit of garden he's in.
+    sun: { toward: SUN, wide: 8, tall: 6, at: (room, { x, y, z }) => (room === 'outside' ? [Math.round(x), 1, Math.round(z)] : room === 'garage' ? [1, 1, -5] : [-0.8, y > 2 ? 1 + UPSTAIRS : 1, 3.5]) },
   })
-  const sky = new THREE.HemisphereLight(0xf2ecff, 0xffb7c9, 2.2)
-  const sun = sunshine(SUN, { middle: new THREE.Vector3(-0.8, 1, 3.5), wide: 8, tall: 6 })
-  // Shadows only reach so far, so the sun follows him around: the floor he's on, or the bit of garden he's in.
-  const shine = new THREE.Vector3(-0.8, 1, 3.5)
-  function follow(room) {
-    const { x, y, z } = clean.body
-    const at = room === 'outside' ? [Math.round(x), 1, Math.round(z)] : room === 'garage' ? [1, 1, -5] : [-0.8, y > 2 ? 1 + UPSTAIRS : 1, 3.5]
-    if (shine.x === at[0] && shine.y === at[1] && shine.z === at[2]) return
-    const move = new THREE.Vector3(...at).sub(shine)
-    shine.add(move)
-    sun.position.add(move)
-    sun.target.position.add(move)
-  }
-  const bright = [sky, sun].map(({ intensity }) => intensity)
-  scene.add(doors.root, sky, sun, sun.target, ...lamps.map(({ light }) => light))
+  const { doors, here } = inside
   const { bubble: seat, basket, rug: rugAt } = LIVING_ROOM
   const table = createCoffeeTable(LIVING_ROOM.table)
   const rug = createRug({
@@ -184,10 +143,8 @@ export function createGermaphobePlace(game) {
   }
   const fire = createKitchenFire(game, { scene, roots, here: () => here(), soil, heat: rooms.kitchen.heat })
   const binTop = new THREE.Vector3(basket.x, basket.rim + 0.1, basket.z)
-  const nooks = Object.entries(rooms).flatMap(([room, each]) => each.nooks.map((nook) => ({ ...nook, room })))
   const pokeables = [
-    ...Object.values(rooms).flatMap((each) => each.pokeables),
-    ...doors.pokeables,
+    ...inside.pokeables,
     ...fire.pokeables,
     bin,
     { who: TABLETHA, get center() { return table.face.center }, radius: table.face.radius, react() { table.poke(); sound.giggle(400) } },
@@ -228,19 +185,14 @@ export function createGermaphobePlace(game) {
   const again = () => session().trouble(JOB.id)
   const pickLine = ({ id, pick, picks }) => (again()?.problem === id ? picks[(again().round - 1) % picks.length] : pick)
   const stillOpen = () => session().problems(JOB.id).filter(({ solved }) => !solved)
-  const inside = (problemId) => { // the middle of a problem's room
+  const whereIs = (problemId) => { // the middle of a problem's room
     const { room, spot } = problem(problemId)
-    if (spot) return new THREE.Vector3(...spot)
-    const { minX, maxX, minZ, maxZ, floor = 0 } = HER_HOUSE.rooms[room]
-    return new THREE.Vector3((minX + maxX) / 2, floor + 1.4, (minZ + maxZ) / 2)
+    return spot ? new THREE.Vector3(...spot) : inside.middle(room)
   }
   // The next thing with germs on it. Her bubble comes last.
   const untidy = () => ['table', 'rug', 'bubble'].find((id) => session().cleanliness(id) < 1)
   // She only lets him start once he has her tools.
   const ready = () => JOB.lends.every((tool) => session().pockets().kept.includes(tool))
-  const here = () => HER_HOUSE.roomAt(clean.body.x, clean.body.z, clean.body.y) ?? 'outside'
-  const hidden = new Set()
-  let glint = 2
   let repeats = 0 // how often he has solved something twice
   let greeted = false
   let leaving = false // paid, and maybe wondering where the way out was
@@ -358,24 +310,6 @@ export function createGermaphobePlace(game) {
     }
   }
 
-  // Hidden money: looks, grabs, and lets the owner have an opinion about it.
-  function search(nook) {
-    nook.open()
-    const amount = session().find(nook.id)
-    clean.reachFor(() => nook.center, 0.6)
-    sound.fwump()
-    if (!amount) return
-    say(nook.who, 'found')
-    game.pocket(nook.from, amount)
-    particles.stars(nook.from, 16, 0.4)
-    screen.hint(`You found <b>$${amount}</b>! Finders keepers`, 5)
-    game.save()
-  }
-  const inReach = (ray, { center, radius }, far = 2.95) => {
-    const along = center.clone().sub(ray.origin).dot(ray.direction)
-    return along > 0 && along < far && ray.distanceToPoint(center) < radius ? along : null
-  }
-
   const each = (say) => Object.fromEntries(JOB.problems.flatMap(({ patches: messes }) => messes.map((mess) => [mess.id, say(mess)])))
   const tasks = (kind) => Object.fromEntries(JOB.problems.flatMap((problem) => problem.tasks.filter((task) => task[kind]).map((task) => [task.id, task[kind]])))
   const words = {
@@ -425,6 +359,7 @@ export function createGermaphobePlace(game) {
     goes: { basket: 'toss it in Dustin Bin' },
     basket: 'Dustin Bin',
     get meet() { return here() === 'living' ? 'Talk to Ms. Germaphobe. She is in the bubble. Press <kbd>E</kbd>' : words.follow },
+    wayOut: 'Go out of the garden gate',
     follow: 'Ms. Germaphobe is in the living room. Follow the arrow! Doors open by themselves',
   }
 
@@ -454,16 +389,12 @@ export function createGermaphobePlace(game) {
     hello() {},
     nag: () => say(GERMAPHOBE, 'nag'),
     // Where the front door leads.
-    leadsTo: () => 'room',
+    leadsTo: () => leadsTo(JOB.id, session().jobs()),
     // Doors you can't see past right now.
     shut: doors.shut,
-    // Whether someone is in a room you can look into. Doors are in both of theirs.
-    sees(someone) {
-      const { x, y, z } = someone.center
-      return doors.pokeables.includes(someone) || (roots[HER_HOUSE.roomAt(x, z, y)]?.visible ?? true)
-    },
+    sees: inside.sees,
     showAll() {
-      Object.values(roots).forEach((root) => (root.visible = true))
+      inside.showAll()
       Object.values(patches).forEach((patch) => patch.showAll())
       fire.showAll()
       pool.showAll()
@@ -471,11 +402,7 @@ export function createGermaphobePlace(game) {
       bigDay.showAll()
       day.showAll()
     },
-    // The way to a spot in another room starts at a door.
-    wayTo(at) {
-      const door = HER_HOUSE.way(here(), HER_HOUSE.roomAt(at.x, at.z, at.y) ?? 'outside')
-      return door ? new THREE.Vector3(door.x, door.floor + 1.75, door.z).lerp(new THREE.Vector3(clean.body.x, clean.body.y + 1.75, clean.body.z), 0.14) : at
-    },
+    wayTo: inside.wayTo,
     // Whatever fills both his arms, if it isn't Dustin.
     get armful() { return [pool.armful, flood.armful].find(({ holding }) => holding) ?? fire.armful },
     leave() {
@@ -579,10 +506,10 @@ export function createGermaphobePlace(game) {
     hand(ray, far) {
       const hot = fire.hand(ray) ?? pool.hand(ray) ?? flood.hand(ray) ?? bigDay.hand(ray)
       if (hot) return hot
-      const talking = !pool.busy && (her.aim(ray, Math.min(2.3, far)) || inReach(ray, target, Math.min(2.3, far)))
+      const talking = !pool.busy && (her.aim(ray, Math.min(2.3, far)) || inside.inReach(ray, target, Math.min(2.3, far)))
       aimedAtHer = Boolean(talking)
-      const nook = nooks.filter(({ id, room }) => hidden.has(id) && roots[room].visible).map((each) => ({ each, along: inReach(ray, each, Math.min(2.95, far + 0.2)) })).filter(({ along }) => along).sort((a, b) => a.along - b.along)[0]
-      if (nook && !talking && !screen.talking) return { words: nook.each.words, run: () => search(nook.each) }
+      const nook = !talking && !screen.talking && inside.nookAt(ray, far)
+      if (nook) return nook
       if (talking) return { words: screen.talking ? 'go on' : `talk to ${GERMAPHOBE.name}`, run: chat }
       return null
     },
@@ -642,7 +569,7 @@ export function createGermaphobePlace(game) {
       const hot = fire.guide() ?? pool.guide() ?? flood.guide() ?? bigDay.guide()
       if (hot || raging()) return hot
       if (seeking > 0 && session().chosen()) {
-        const spot = inside(session().chosen())
+        const spot = whereIs(session().chosen())
         return HER_HOUSE.roomAt(spot.x, spot.z, spot.y) === here() ? null : spot
       }
       if (seeking > 0) {
@@ -659,29 +586,14 @@ export function createGermaphobePlace(game) {
       const room = here()
       seeking = Math.max(0, seeking - dt)
       live(dt)
-      doors.update(dt, world, { body: clean.body, flying: [...things.filter(({ state }) => state === 'flying'), ...flood.trail], resident: life.speed ? { ...life.at, outdoors: life.outbound } : null, speaker: mouth.speaker, open: mouth.open })
-      const seen = HER_HOUSE.seen(room, doors.open())
-      frame.setFromProjectionMatrix(view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
-      const drawn = HER_HOUSE.seen(room, doors.open(), inView)
-      for (const [name, each] of Object.entries(rooms)) {
-        roots[name].visible = drawn.includes(name)
-        if (!roots[name].visible) continue
-        each.talk(mouth.speaker, mouth.open)
-        each.update(dt, time, world)
-      }
-      doors.show(drawn)
+      const drawn = inside.look(dt, { flying: [...things.filter(({ state }) => state === 'flying'), ...flood.trail], residents: life.speed ? [{ ...life.at, outdoors: life.outbound }] : [], mouth, time })
       fire.update(dt, time, { mouth, drawn })
       pool.update(dt, time, { drawn })
       flood.update(dt, time, { mouth, drawn })
       bigDay.update(dt, time, { mouth, drawn })
-      sky.intensity = bright[0] * (1 - 0.68 * bigDay.dark)
-      sun.intensity = bright[1] * (1 - 0.94 * bigDay.dark)
       her.root.visible = bigDay.busy ? drawn.includes('living') : pool.busy ? pool.drags || drawn.includes('outside') : day.rooms().some((name) => drawn.includes(name))
       if (!pool.busy && !bigDay.busy) day.update(dt, time, { loud: her.root.visible && Math.hypot(life.at.x - clean.body.x, life.at.z - clean.body.z) < 6 })
-      for (const { shade, between } of shades) shade.visible = !between.every((name) => drawn.includes(name))
-      for (const picture of views) picture.visible = !drawn.includes('outside')
-      light([...drawn, ...seen], dt) // what he's looking at comes first
-      follow(room)
+      inside.glow(dt, bigDay.dark)
       if (room === 'hallway') rooms.hallway.walk(dt, clean.body, () => screen.busy || say(MISTY, 'passed', false), world)
       else rooms.hallway.forget()
       // She can hear everything from in there.
@@ -697,16 +609,7 @@ export function createGermaphobePlace(game) {
       const spotless = !untidy() && session().cleanliness('laundry') === 1
       glee = spotless ? Math.max(0, glee - dt) : 9
       her.delighted = spotless && !bigDay.busy && (glee > 0 || screen.talking || life.chatting)
-      // Hidden things give themselves away, a little.
-      hidden.clear()
-      for (const id of session().hidden()) hidden.add(id)
-      for (const { id, restless } of nooks) restless(hidden.has(id))
-      const shy = nooks.filter((nook) => nook.room === room && hidden.has(nook.id))
-      if (shy.length && (glint -= dt) < 0) {
-        glint = 2.6 + Math.random() * 2
-        particles.stars(shy[Math.floor(Math.random() * shy.length)].from, 2, 0.16)
-      }
     },
-    parts: { fire: fire.parts, pool: pool.parts, flood: flood.parts, bigDay: bigDay.parts, table, rug, her, life, day, bin, tissues, doors, roots, lamps, shades, sun },
+    parts: { fire: fire.parts, pool: pool.parts, flood: flood.parts, bigDay: bigDay.parts, table, rug, her, life, day, bin, tissues, doors, roots, inside },
   }
 }

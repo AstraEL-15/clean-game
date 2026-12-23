@@ -114,6 +114,13 @@ async function work(id, code, path, speed) {
   await release()
   return cleanliness(id)
 }
+// Where he stands for his chores, wherever he is.
+const SPOTS = {
+  room: { bin: [0.9, -0.2], wash: [1.1, -0.6], lift: [1.1, -0.2], curb: [0.72, 1.2] },
+  germaphobe: { bin: [1.5, 0.35], wash: [-3.4, 6.9], lift: [1.5, 0.35], curb: [11.1, 2.6] },
+  family: { bin: [4.6, -3], wash: [4.7, -4.1], lift: [4.6, -3], curb: [8, 6.3] },
+}
+const goTo = (chore) => stand(...SPOTS[T.at][chore], 0, 0)
 // Walks over to whoever cleans this tool, then comes back to the same spot.
 async function cleanUp(id, tool, path) {
   await release()
@@ -124,7 +131,7 @@ async function cleanUp(id, tool, path) {
     if (T.session().binFullness() === 1) takeOut()
     tap(tool === 'vacuum' ? 'Digit3' : 'Digit4')
     step(30)
-    stand(...(T.at === 'room' ? [0.9, -0.2] : [1.5, 0.35]), 0, 0)
+    goTo('bin')
     await click(T.home.bin.who.name)
     step(70)
   }
@@ -138,7 +145,7 @@ export async function washRag() {
   tap('Digit1')
   step(20)
   const [washer, pile] = [T.pokeables.find((thing) => thing.cleans?.includes('rag')), T.home.pile]
-  stand(...(T.at === 'room' ? [1.1, -0.6] : [-3.4, 6.9]), 0, 0)
+  goTo('wash')
   const from = seconds
   const offers = [await click(washer.who.name)]
   step(35)
@@ -150,12 +157,12 @@ export async function washRag() {
 }
 // Picks the full bin up, and tips him out at the curb. Skips the walk.
 export function takeOut() {
-  stand(...(T.at === 'room' ? [1.1, -0.2] : [1.5, 0.35]), 0, 0)
+  goTo('lift')
   lookAt(...T.home.bin.center.toArray())
   const offers = [verb()]
   tap('KeyE')
   step(40)
-  stand(...(T.at === 'room' ? [0.72, 1.2] : [11.1, 2.6]), 0, 0)
+  goTo('curb')
   lookAt(...T.home.curb.center.toArray())
   offers.push(verb())
   tap('KeyE')

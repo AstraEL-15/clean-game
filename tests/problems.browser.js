@@ -1,6 +1,7 @@
 // Solving somebody's problems the way a person would: with the mouse, from where you'd stand. Import from the console on localhost, once he's inside.
 import { click, cleanliness, face, log, lookAt, middle, mouse, release, stand, step, tap, verb } from './helpers.browser.js'
 const T = window.testing
+import { BEDROOM, UPSTAIRS } from '../src/familyhouse.js'
 const s = () => T.session()
 
 // Where to stand for each mess, and which part of it to do from there: [x, z, y, from, to], as shares of its width.
@@ -365,17 +366,14 @@ export async function solve(problem, options) {
 }
 // To bed at home, whatever the room looks like. Says which day it is then.
 export function sleepAtHome() {
-  const pillow = s().things().find(({ goes, state }) => goes === 'bed' && state !== 'away')
-  if (pillow) {
-    s().grab(pillow.id)
-    s().toss({ from: [-1.5, 1.4, 0], to: [-2.15, 0.5, -0.2] })
-  }
-  while (s().covers().blanket < 1) s().tug()
-  step(150)
-  stand(-0.9, 0.3, 1.57, -0.5)
+  const { bed } = BEDROOM
+  stand(bed.x + 0.98, bed.z + 0.4, 0, 0, UPSTAIRS)
+  lookAt(bed.x, UPSTAIRS + bed.top, bed.z)
   step(10)
   const offered = verb()
   tap('KeyE')
-  step(560)
+  step(4)
+  if (!T.trip) tap('KeyE') // he has to say it twice if there's still work
+  step(620)
   return { offered, day: s().day() }
 }

@@ -151,7 +151,8 @@ export function createLife(house, { habits, random, paths }) {
     // visitor: where his feet are. held: he's talking to her or wiping her, so she stays right here and carries on. stay: the one thing she does for now.
     // avoid: the habits she can't get to, because somebody else is in the middle of it.
     // Says what happened: 'leaves', 'starts', 'meets' and 'goes on', each with the habit she's in the middle of.
-    update(dt, { visitor, held = false, stay, avoid = [] }) {
+    // seated: she's up on something, next to where she'd stand, so nobody is in her way.
+    update(dt, { visitor, held = false, stay, avoid = [], seated = false }) {
       const events = []
       const tell = (type) => events.push({ type, habit: doing.id })
       moving = 0
@@ -159,8 +160,8 @@ export function createLife(house, { habits, random, paths }) {
       const close = away < NOTICES && Math.abs(visitor.y - at.y) < 0.9 && house.roomAt(visitor.x, visitor.z, visitor.y) === house.roomAt(at.x, at.z, at.y)
       again = Math.max(0, again - dt)
       const space = held ? ARMS_LENGTH : PERSONAL_SPACE
-      const wayClear = makeWay(visitor, dt, space)
-      const under = away < space - 0.1 && Math.abs(visitor.y - at.y) < 1.2
+      const wayClear = seated || makeWay(visitor, dt, space)
+      const under = !seated && away < space - 0.1 && Math.abs(visitor.y - at.y) < 1.2
       lift = !wayClear || (lift > 0.3 && under) ? Math.min(1, lift + (UP / CEILING) * dt) : Math.max(0, lift - (DOWN / CEILING) * dt)
       if (held) {
         if (chat) chat = Math.max(chat, 1.5)

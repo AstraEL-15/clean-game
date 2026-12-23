@@ -212,6 +212,8 @@ export function createClean(scene, camera) {
   return {
     body,
     look,
+    // Everything of his that's in front of his own nose.
+    parts: [...arms.flatMap(({ arm, hand }) => [arm, hand]), ...Object.values(longTools).map(({ root }) => root), hose],
     // Walks into a new place. bounds: its walls. at: where he stands and looks.
     // blocks: what's in his way with his feet at some height. ground: how high the floor is there. Without them, it's one flat room.
     enter({ bounds, colliders: solid, blocks = () => solid, ground: floor = () => 0, at: { x, y = 0, z, yaw, pitch } }) {

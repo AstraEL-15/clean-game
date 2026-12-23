@@ -469,6 +469,8 @@ export function createSound() {
       for (const [hz, loud] of [[196, 0.16], [311, 0.11], [523, 0.07], [809, 0.04]]) tone({ from: hz, to: hz * 0.985, length: 0.5, loud, type: 'triangle' })
       hiss({ hz: 700, length: 0.08, loud: 0.2, q: 0.8 })
     },
+    // One drop, into a bucket that has heard it before.
+    drip: () => (tone({ from: 480, to: 1250, length: 0.06, loud: 0.05 }), tone({ from: 260, to: 210, after: 0.03, length: 0.25, loud: 0.025, type: 'triangle' })),
     boing: () => tone({ from: 170, to: 420, length: 0.2, loud: 0.13, type: 'triangle' }),
     thud(loud = 0.2) {
       tone({ from: 150, to: 52, length: 0.14, loud })

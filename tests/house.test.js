@@ -238,3 +238,40 @@ test('you see through one archway without opening anything, also past an open do
   assert.deepEqual(seen('porch', []), ['porch'])
   assert.deepEqual(seen('porch', ['front']), ['porch', 'den', 'nook'])
 })
+
+// A room as tall as two, with open stairs along the wall, a balcony, and a cupboard underneath.
+const loft = () => createHouse({
+  height: 2.7,
+  rooms: {
+    hall: { minX: 0, maxX: 5, minZ: 0, maxZ: 5, tall: 5.6, flights: [
+      { minX: 0, maxX: 1, minZ: 1, maxZ: 4, low: 0, high: 2.9, rises: '-z', steps: 12, hollow: true },
+      { minX: 0, maxX: 5, minZ: 0, maxZ: 1, low: 2.9, high: 2.9, hollow: true },
+    ] },
+    attic: { minX: 0, maxX: 5, minZ: -3, maxZ: -0.2, floor: 2.9 },
+  },
+  doors: [{ id: 'hatch', between: ['hall', 'attic'], at: 3, width: 1, height: 2 }],
+  solids: [{ minX: 0, maxX: 1, minZ: 2.5, maxZ: 2.8, top: 1.3, low: true }],
+})
+const hits = (list, x, z, y) => list.some((it) => x > it.minX && x < it.maxX && z > it.minZ && z < it.maxZ && y > (it.bottom ?? 0) && y < it.top)
+
+test('you can walk under a balcony as well as on it', () => {
+  const { ground, roomAt, solids } = loft()
+  assert.equal(ground(3, 0.5, 0), 0)
+  assert.equal(ground(3, 0.5, 2.9), 2.9)
+  assert.equal(roomAt(3, 0.5, 2.9), 'hall')
+  assert.equal(roomAt(3, -1, 2.9), 'attic')
+  assert.equal(hits(solids, 3, 0.5, 1.4), false, 'there is something under the balcony')
+  assert.equal(hits(solids, 3, 0.5, 2.8), true, 'things fall through the balcony')
+})
+test('there is room under open stairs, and still something to land on', () => {
+  const { solids } = loft()
+  assert.equal(hits(solids, 0.5, 1.4, 1), false)
+  assert.equal(hits(solids, 0.5, 1.4, 2.6), true)
+})
+test('something low is only in the way of who could walk into it, not of who is above it', () => {
+  const { blocks } = loft()
+  const low = (y) => blocks(y).some((it) => it.low)
+  assert.equal(low(0), true)
+  assert.equal(low(1.5), false, 'halfway up the stairs')
+  assert.equal(low(2.9), false)
+})

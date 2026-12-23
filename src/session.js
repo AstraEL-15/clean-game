@@ -13,6 +13,7 @@ const WHEN_FULL = 0.2 // a full tool never stops cleaning, but it only works thi
 const WHEN_FULL_ON_DAY_ONE = 0.5 // kinder to a beginner, who has little strength to lose
 const LASTS = 45 // seconds of solid cleaning in a full tank of energy
 const GOLDEN = 1.5 // how much longer that is with the golden soap
+const FED = 1.25 // and after breakfast
 const LOW = 0.25 // energy left when Clean starts to slow down
 const HARDLY = 0.003 // square meters a second: polishing this little isn't tiring
 const BREATHER = 1 // seconds without rubbing before he starts to recover
@@ -190,7 +191,7 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
   const perfection = createPerfection({ houses, problems, jobs, solved }, own)
   const isOver = (id) => solved.has(id) && !perfection.isBack(id)
   const isOpen = ({ id, house }) => jobs[house] === 'done' && !isOver(id)
-  const today = { problem: problems.find(({ id }) => id === plain(own.today).problem && !isOver(id))?.id ?? null, over: plain(own.today).over === true }
+  const today = { problem: problems.find(({ id }) => id === plain(own.today).problem && !isOver(id))?.id ?? null, over: plain(own.today).over === true, fed: plain(own.today).fed === true }
   const emergencies = new Map(problems.filter(({ emergency }) => emergency).map(({ id, emergency }) => [id, createEmergency(emergency, plain(own.trouble)[id])]))
   const underway = () => [...emergencies].find(([, each]) => each.look(day).underway)?.[0] ?? null
   // The mess of a problem isn't there before the first job is done, and what an emergency leaves behind isn't there before it's over.
@@ -328,7 +329,7 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
       carried[tool] += cleaned
       rested = 0
       if (cleaned > HARDLY * dt) {
-        energy = Math.max(0, energy - dt / (LASTS * (perfection.owns('golden soap') ? GOLDEN : 1)))
+        energy = Math.max(0, energy - dt / (LASTS * (perfection.owns('golden soap') ? GOLDEN : 1) * (today.fed ? FED : 1)))
         if (energy < LOW && !tired) {
           tired = true
           events.push({ type: 'tired' })
@@ -398,11 +399,14 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
     energy: () => energy,
     // 0 until he runs low, then up to 1.
     weariness,
-    // The snacks that are left. Eating one gives its energy back at once.
+    // Whether he had breakfast today.
+    fed: () => today.fed,
+    // The snacks that are left. Eating one gives its energy back at once. There's always room for breakfast.
     snacks: () => larder.map((snack) => snack.id),
     eat(id) {
       const snack = larder.find((each) => each.id === id)
-      if (!snack || energy > NOT_HUNGRY) return false
+      if (!snack || (energy > NOT_HUNGRY && !snack.breakfast)) return false
+      if (snack.breakfast) today.fed = true
       larder = larder.filter((each) => each !== snack)
       perkUp(snack.energy)
       return true
@@ -483,9 +487,9 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
     // Which day it is. It only ends when Clean goes to sleep, in a bed that's made. Then there's a new one, with new breath and new breakfast.
     day: () => day,
     sleep() {
-      if (!room?.bed || tossing.made() < 1 || tossing.held() || trash.carried()) return false
+      if (!room?.bed || (!room.bed.made && tossing.made() < 1) || tossing.held() || trash.carried()) return false
       day++
-      Object.assign(today, { problem: null, over: false })
+      Object.assign(today, { problem: null, over: false, fed: false })
       for (const each of emergencies.values()) each.rest()
       perkUp(1)
       larder = [...snacks]

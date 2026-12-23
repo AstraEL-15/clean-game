@@ -119,14 +119,14 @@ export function createChute({ who, at: [x, y, z] }) {
   })
 }
 
-// A dumpster in a shower cap. She faces -X. at: { x, z }.
-export function createDumpster({ who, at, warning }) {
+// A dumpster in a shower cap. She faces -X. at: { x, z }. cracked: glued back together at least once.
+export function createDumpster({ who, at, warning, paint: color = 0x2fb9a0, trim: edges = 0x1c8575, cap: hair = 0xfff3e2, lids = color, cracked = false }) {
   const [W, H, D] = [1.4, 0.82, 0.86] // along, up and front to back
-  const paint = toon(0x2fb9a0, { rim: 0.6, grain: 0.14 })
-  const trim = toon(0x1c8575, { rim: 0.4 })
+  const paint = toon(color, { rim: 0.6, grain: 0.14 })
+  const trim = toon(edges, { rim: 0.4 })
   const dark = toon(COLORS.ink, { rim: 0.5 })
   const front = D / 2
-  const look = lights(0.15, 0x2fb9a0, [[-0.23, 0.63, front + 0.05], [0.23, 0.63, front + 0.05]])
+  const look = lights(0.15, lids, [[-0.23, 0.63, front + 0.05], [0.23, 0.63, front + 0.05]])
   const cheeks = [-0.44, 0.44].map((x) => mesh(new THREE.SphereGeometry(0.085, 18, 12).scale(1.2, 0.8, 0.25), toon(0xff8fb0, { rim: 0.4 }), [x, 0.45, front + 0.012], [0, 0, 0], flat))
   const walls = [
     mesh(box(W, H, 0.07, 0.03, 0.006), paint, [0, 0.12 + H / 2, front - 0.02]),
@@ -137,11 +137,16 @@ export function createDumpster({ who, at, warning }) {
     ...[-1, 1].map((side) => mesh(box(0.15, 0.13, 0.42, 0.04), trim, [side * (W / 2 + 0.05), 0.62, 0])), // the pockets a truck grabs her by
     ...[-1, 1].flatMap((side) => [-1, 1].map((end) => mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.06, 20).rotateX(Math.PI / 2), dark, [side * 0.55, 0.075, end * 0.3]))),
   ]
+  // Every king's horse has had a go at this.
+  if (cracked) {
+    const glue = new THREE.MeshBasicMaterial({ color: 0x8a5a34 })
+    for (const [x0, y0, way] of [[-0.62, 0.9, 1], [0.6, 0.84, -1], [0.1, 0.3, 1]]) for (let i = 0; i < 4; i++) walls.push(mesh(box(0.13, 0.014, 0.006, 0.003), glue, [x0 + way * i * 0.082, y0 - i * 0.05, front + 0.018], [0, 0, way * (i % 2 ? 0.55 : -1.25)], flat))
+  }
   // What's for dinner.
   const heap = [[0xffffff, -0.38, 0.1], [0xff5f93, 0.3, 0.18], [0xffd21f, 0, -0.12], [0xb69af5, -0.12, 0.22], [0x7ed957, 0.46, -0.1], [0xffffff, 0.14, 0.12]]
     .map(([color, x, z], i) => mesh(lumpy(new THREE.IcosahedronGeometry(0.17, 2), 0.04, 12), toon(color, { rim: 0.4 }), [x, 0.63 + (i % 2) * 0.05, z], [i, i * 2, 0]))
   // The lid is her head of hair, tucked into a cap and gathered on top, exactly like a dumpling.
-  const cap = toon(0xfff3e2, { rim: 0.8, grain: 0.06 })
+  const cap = toon(hair, { rim: 0.8, grain: 0.06 })
   const puff = new THREE.SphereGeometry(1, 56, 20, 0, Math.PI * 2, 0, Math.PI / 2)
   const at3 = puff.attributes.position
   for (let i = 0; i < at3.count; i++) {

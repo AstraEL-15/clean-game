@@ -33,7 +33,7 @@ export function createBucket() {
 }
 
 // Their first customer. Nobody told the snail there would be a wait.
-function createSnail() {
+export function createSnail() {
   const skin = toon(0xffb38a, { rim: 0.4 })
   const shell = toon(0xff9dc2, { rim: 0.5, grain: 0.3 })
   const swirl = toon(0xfff3d6, { rim: 0.3 })

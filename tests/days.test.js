@@ -206,3 +206,39 @@ test('a big floor can keep track of its dirt in less detail, and cleans just the
     assert.ok(Math.abs(a - b) < a * 0.04, `${what}: ${a} and ${b}`)
   }
 })
+
+// Clean's own bed at home, which his mom makes, and what she puts on the table.
+const pancakes = [{ id: 'pancake 1', kind: 'pancake', energy: 0.3, breakfast: true }, { id: 'pancake 2', kind: 'pancake', energy: 0.3, breakfast: true }]
+const athome = (pockets, more) => createSession({ surfaces: [patch('desk')], things: [], room: { bounds, solids: [], basket, bed: { ...bed, made: true } }, snacks: pancakes, problems, pockets, ...more })
+
+test('a bed that is always made is ready to sleep in', () => {
+  const game = athome()
+  assert.equal(game.sleep(), true)
+  assert.equal(game.day(), 2)
+})
+
+test('there is always room for breakfast', () => {
+  const game = athome()
+  assert.equal(game.energy(), 1)
+  assert.equal(game.eat('pancake 1'), true)
+  assert.deepEqual(game.snacks(), ['pancake 2'])
+  assert.equal(game.fed(), true)
+})
+
+test('after breakfast Clean lasts longer, all day, wherever he goes', () => {
+  const uses = (pockets) => {
+    const visit = aunt(pockets)
+    visit.stroke({ surface: 'table', tool: 'rag', from: [0, 0.1], to: [0.4, 0.1], dt: 1 })
+    return 1 - visit.energy()
+  }
+  const hungry = athome({ jobs: { aunt: 'accepted' } })
+  const fed = athome({ jobs: { aunt: 'accepted' } })
+  fed.eat('pancake 1')
+  const [without, once] = [uses(hungry.pockets()), uses(fed.pockets())]
+  assert.ok(once < without * 0.85 && once > without * 0.7, `${once} against ${without}`)
+  fed.eat('pancake 2')
+  assert.equal(uses(fed.pockets()), once, 'two pancakes are not twice as good')
+  fed.sleep()
+  assert.equal(fed.fed(), false)
+  assert.equal(uses(fed.pockets()), without)
+})

@@ -73,7 +73,7 @@ const soapBar = () => group(mesh(box(0.15, 0.09, 0.05, 0.03, 0.004), toon(0xff9e
 const cloth = () => mesh(lumpy(box(0.17, 0.15, 0.03, 0.014), 0.018, 20), toon(0xffd21f, { rim: 0.4 }), [0, 0.05, 0.045])
 const suds = () => group(...[[0, 0.03, 0.05, 0.052], [0.05, 0, 0.04, 0.036], [-0.045, 0.01, 0.035, 0.04], [0.02, 0.075, 0.03, 0.032], [-0.02, -0.045, 0.035, 0.03]].map(([x, y, z, size]) => mesh(new THREE.SphereGeometry(size, 14, 10), white, [x, y, z], [0, 0, 0], { cast: false })))
 // A letter for somebody asleep.
-const zed = () => group(
+export const zed = () => group(
   mesh(box(0.15, 0.034, 0.03, 0.012), white, [0, 0.07, 0]),
   mesh(box(0.17, 0.034, 0.03, 0.012), white, [0, 0, 0], [0, 0, 0.86]),
   mesh(box(0.15, 0.034, 0.03, 0.012), white, [0, -0.07, 0]),

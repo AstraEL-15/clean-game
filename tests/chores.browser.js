@@ -34,6 +34,21 @@ export function snap(name) {
   drawing(false)
   album.push([name, copy])
 }
+// The same, from anywhere: from and to are [x, y, z]. What's drawn is still what Clean could see from where he is.
+export function shot(name, from, to) {
+  drawing(true)
+  T.camera.position.set(...from)
+  T.camera.lookAt(...to)
+  T.camera.updateMatrixWorld()
+  const arms = T.camera.children.filter(({ visible }) => visible)
+  arms.forEach((part) => (part.visible = false))
+  T.renderer.render(T.scene, T.camera)
+  arms.forEach((part) => (part.visible = true))
+  const copy = Object.assign(document.createElement('canvas'), { width: T.renderer.domElement.width / 2, height: T.renderer.domElement.height / 2 })
+  copy.getContext('2d').drawImage(T.renderer.domElement, 0, 0, copy.width, copy.height)
+  drawing(false)
+  album.push([name, copy])
+}
 export function snaps(across = 3) {
   document.getElementById('sheet')?.remove()
   const [w, h] = [2400 / across, (2400 / across) * 0.75]
@@ -113,7 +128,7 @@ export function tip(frames = 180) {
 }
 // Forgets everything and starts again from FRESH. Only on a page where the game wasn't started, or it saves itself again.
 export function wipeSave(pockets = FRESH) {
-  for (const name of ['room', 'germaphobe']) localStorage.removeItem(`clean-game ${name}`)
+  for (const name of ['room', 'family', 'germaphobe']) localStorage.removeItem(`clean-game ${name}`)
   localStorage.setItem('clean-game pockets', JSON.stringify(pockets))
 }
 // Plays without drawing, for when nobody's watching. Call it again with true to draw.
@@ -168,7 +183,7 @@ export function skipAhead(pockets = {}) {
   localStorage.setItem('clean-game germaphobe', JSON.stringify({ version: 1, mess: 0, done: ['table', 'rug', 'laundry', 'curb', 'bubble'], room: { surfaces, loose: { things }, bin: { full: 0, out: true } } }))
 }
 // Remember where the game is now, and go back there. Like wipeSave, `rewind` only works before the game was started.
-const SAVED = ['clean-game pockets', 'clean-game germaphobe', 'clean-game room']
+const SAVED = ['clean-game pockets', 'clean-game germaphobe', 'clean-game family', 'clean-game room']
 export function bookmark(name) {
   window.testing.save()
   sessionStorage.setItem(`bookmark ${name}`, JSON.stringify(SAVED.map((key) => [key, localStorage.getItem(key)])))
