@@ -124,6 +124,23 @@ class Rag extends THREE.Mesh {
   }
 }
 
+// The spray bottle. Nozzle points along -Z.
+function sprayBottle() {
+  const plastic = toon(COLORS.pink, { rim: 0.6, grain: 0.06 })
+  const white = toon(0xffffff, { grain: 0.06 })
+  const outline = [[0, -0.235], [0.05, -0.235], [0.06, -0.222], [0.06, -0.13], [0.05, -0.1], [0.024, -0.075], [0.022, -0.045], [0, -0.045]]
+  const trigger = group(mesh(box(0.018, 0.062, 0.016, 0.007), toon(COLORS.glove), [0, -0.032, 0]))
+  trigger.position.set(0, -0.014, -0.05)
+  const bottle = group(
+    mesh(new THREE.LatheGeometry(outline.map(([x, y]) => new THREE.Vector2(x, y)), 26), plastic),
+    mesh(new THREE.CylinderGeometry(0.0615, 0.0615, 0.05, 26, 1, true), white, [0, -0.175, 0]),
+    mesh(box(0.046, 0.042, 0.115, 0.016), white, [0, -0.02, -0.03]),
+    mesh(new THREE.CylinderGeometry(0.012, 0.016, 0.03, 14), toon(COLORS.teal), [0, -0.016, -0.1], [Math.PI / 2, 0, 0]),
+    trigger,
+  )
+  return { bottle, trigger }
+}
+
 export function createClean(scene, camera, room, colliders) {
   camera.rotation.order = 'YXZ'
   const body = V(0.1, 0, 1.35)
@@ -137,7 +154,16 @@ export function createClean(scene, camera, room, colliders) {
     return { side, arm, ...parts, place: V(side * 0.35, 1, 0.8), sway: new Spring(0, 130, 11), lift: new Spring(0, 130, 11) }
   })
   const rag = new Rag()
-  arms[0].hand.add(rag)
+  const { bottle, trigger } = sprayBottle()
+  bottle.position.set(0, 0.155, -0.045) // held round the belly, so the spray head shows above the glove
+  bottle.scale.setScalar(1.25)
+  bottle.visible = false
+  arms[0].hand.add(rag, bottle)
+  const NOZZLE = V(0, 0.135, -0.19)
+  let tool = 'rag'
+  let swap = 0
+  const recoil = new Spring(0, 320, 15)
+  const toTarget = new THREE.Matrix4()
 
   const dip = new Spring(0, 210, 13)
   let stride = 0
@@ -150,6 +176,7 @@ export function createClean(scene, camera, room, colliders) {
   const drag = V()
   const right = V()
   const forward = V()
+  const up = V(0, 1, 0)
   const goal = V()
   const turn = new THREE.Quaternion()
   const tilt = new THREE.Euler()
@@ -189,6 +216,16 @@ export function createClean(scene, camera, room, colliders) {
         arm.lift.speed -= dy * 5
       }
     },
+    // Swaps tools: the hand ducks out of sight and comes back with the new one.
+    hold(next) {
+      if (next === tool) return
+      tool = next
+      swap = 1
+    },
+    squirt() {
+      recoil.speed = 3.2
+      return arms[0].hand.localToWorld(NOZZLE.clone())
+    },
     cheer: () => (cheer = 2.4),
     jab: () => (jab = 1),
     hop() {
@@ -200,7 +237,8 @@ export function createClean(scene, camera, room, colliders) {
     },
 
     // wipe: { at: world point, drag: [dx, dz] } while scrubbing, otherwise null.
-    update(dt, { walk, wipe, scrubbing, calm, onStep, onLand }) {
+    // aimAt: the point the spray bottle should face, if any.
+    update(dt, { walk, wipe, aimAt, scrubbing, calm, onStep, onLand }) {
       time += dt
       const steps = Math.max(1, Math.ceil(dt / 0.012))
       const length = Math.hypot(walk.x, walk.z) || 1
@@ -243,6 +281,14 @@ export function createClean(scene, camera, room, colliders) {
       contact = ease(contact, wipe ? 1 : 0, wipe ? 26 : 12, dt)
       cheer = Math.max(0, cheer - dt)
       jab = Math.max(0, jab - dt * 3.4)
+      swap = Math.max(0, swap - dt * 4.5)
+      if (swap < 0.5) {
+        rag.visible = tool === 'rag'
+        bottle.visible = tool === 'spray'
+      }
+      const kick = recoil.update(dt)
+      trigger.rotation.x = clamp(kick * 4, 0, 0.6)
+      const spraying = main => main && bottle.visible
       const joy = smooth(0, 0.35, cheer) * smooth(2.4, 2.15, cheer)
       drag.x = ease(drag.x, wipe ? clamp(wipe.drag[0], -0.09, 0.09) : 0, 20, dt)
       drag.z = ease(drag.z, wipe ? clamp(wipe.drag[1], -0.09, 0.09) : 0, 20, dt)
@@ -267,9 +313,20 @@ export function createClean(scene, camera, room, colliders) {
           goal.y += poke * 0.2
           goal.z -= poke * 0.42
         }
+        if (main) goal.y -= Math.sin(swap * Math.PI) * 0.55
+        if (spraying(main)) {
+          goal.x -= 0.07
+          goal.y += 0.04 + kick * 0.12
+          goal.z += kick * 0.35
+        }
         goal.applyMatrix4(camera.matrixWorld)
         tilt.set(0.35 + joy * 0.95, side * 0.22 + (main ? 0 : -Math.sin(jab * Math.PI) * 0.2), -side * 0.25 + joy * Math.sin(time * 12) * 0.35)
+        if (spraying(main) && !joy) tilt.set(kick * 0.9, 0.12, -0.06)
         turn.copy(camera.quaternion).multiply(tiltTurn.setFromEuler(tilt))
+        if (spraying(main) && aimAt && !joy) {
+          toTarget.lookAt(place, aimAt, up)
+          turn.setFromRotationMatrix(toTarget).multiply(tiltTurn.setFromEuler(tilt.set(kick * 0.9, 0, 0)))
+        }
 
         if (main && contact > 0.001) {
           if (wipe) arm.surface = wipe.at.clone()
@@ -287,7 +344,7 @@ export function createClean(scene, camera, room, colliders) {
         place.z = ease(place.z, goal.z, grip, dt)
         hand.position.copy(place)
         hand.quaternion.slerp(turn, 1 - Math.exp(-26 * dt))
-        arm.pose(main ? 0.55 - 0.35 * contact - 0.3 * joy : 0.32 - 0.3 * joy - 0.2 * jab, time, 0.05 + 0.4 * joy)
+        arm.pose(spraying(main) ? 0.95 + kick - 0.8 * joy : main ? 0.55 - 0.35 * contact - 0.3 * joy : 0.32 - 0.3 * joy - 0.2 * jab, time, 0.05 + 0.4 * joy)
 
         const wrist = V(0, 0, 0.115).applyQuaternion(hand.quaternion).add(place)
         const shoulder = camera.position.clone().addScaledVector(right, side * 0.3).addScaledVector(forward, -0.05)

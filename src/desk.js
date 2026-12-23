@@ -1,6 +1,6 @@
 // Deskmond, a very ticklish desk. Draws the dirt the rules keep track of, and does all his wriggling.
 import * as THREE from 'three'
-import { COLORS, GooglyEye, NOISE, Spring, box, clamp, ease, group, mesh, mix, painting, toon } from './look.js'
+import { COLORS, GooglyEye, Spring, box, clamp, ease, group, lumpy, mesh, mix, painting, smooth, toon } from './look.js'
 import { DESK } from './content.js'
 
 const TOP = 0.86
@@ -88,6 +88,8 @@ export function createDesk() {
     uSize: { value: new THREE.Vector2(DESK.width, DESK.height) },
     uSweep: { value: -1 },
     uSweepFrom: { value: new THREE.Vector2() },
+    uFind: { value: 0 },
+    uTime: { value: 0 },
   }
   const dirtMaterial = toon(0xffffff, {
     transparent: true,
@@ -100,12 +102,28 @@ export function createDesk() {
         .replace('#include <common>', '#include <common>\nvarying vec2 vDesk;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvDesk = vec2(uv.x, 1. - uv.y);')
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', `#include <common>
+        // Goes right before main, below the noise helpers that toon() adds.
+        .replace('void main() {', `
           uniform sampler2D tDirt, tColor;
           uniform vec2 uTexel, uSize, uSweepFrom;
           uniform float uSweep;
           varying vec2 vDesk;
-          float thick(vec2 at) { return texture2D(tDirt, at).r * 3.; }`)
+          uniform float uFind, uTime;
+          float thick(vec2 at) { return texture2D(tDirt, at).r * 3.; }
+          // Round soap bubbles: distance from the nearest bubble's middle, and which side faces the light.
+          vec2 suds(vec2 p) {
+            vec2 i = floor(p), f = fract(p);
+            vec2 best = vec2(1.6, 0.);
+            for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+              vec2 g = vec2(float(x), float(y));
+              vec2 d = g + vec2(hash3(vec3(i + g, 1.5)), hash3(vec3(i + g, 7.5))) - f;
+              float r = .5 + .4 * hash3(vec3(i + g, 3.5));
+              float k = length(d) / r;
+              if (k < best.x) best = vec2(k, dot(d, vec2(.7, .7)) / r);
+            }
+            return best;
+          }
+          void main() {`)
         .replace('#include <color_fragment>', `#include <color_fragment>
           float h = thick(vDesk);
           vec2 at = vDesk * uSize;
@@ -122,8 +140,30 @@ export function createDesk() {
           float away = distance(at, uSweepFrom);
           float ring = uSweep < 0. ? 0. : smoothstep(.14, .0, abs(away - uSweep));
           cover *= uSweep < 0. ? 1. : smoothstep(uSweep - .02, uSweep + .06, away);
-          diffuseColor.rgb = mix(filth, vec3(1., 1., .86), ring);
-          diffuseColor.a = max(cover * .97, ring * .9);`)
+          vec2 bubble = suds(at * 24.);
+          vec2 tiny = suds(at * 80. + 9.);
+          float foam = texture2D(tDirt, vDesk).g;
+          float foamy = smoothstep(.12, .3, foam - (bubble.x - .6) * .22);
+          vec3 lather = mix(vec3(.8, .95, 1.), vec3(.3, .68, .92), smoothstep(.5, 1.05, bubble.x) * .85 + smoothstep(.6, 1., tiny.x) * .2);
+          lather = mix(lather, vec3(1.), smoothstep(.3, .5, bubble.y) * .9);
+          foamy *= uSweep < 0. ? 1. : 0.;
+          diffuseColor.rgb = mix(mix(filth, lather, foamy), vec3(1., 1., .86), ring);
+          diffuseColor.a = max(max(cover * .97, foamy * .96), ring * .9);
+          // Looking for leftovers: everything dirty glows, with a halo so even specks show up.
+          float near = h;
+          float glue = h > .03 ? 1. - texture2D(tColor, vDesk).a : 0.;
+          for (int k = 0; k < 8; k++) {
+            float a = float(k) * .7854;
+            vec2 beside = vDesk + vec2(cos(a), sin(a)) * .014 / uSize;
+            float there = thick(beside);
+            near = max(near, there);
+            if (there > .03) glue = max(glue, 1. - texture2D(tColor, beside).a); // the halo matches its dirt
+          }
+          float found = smoothstep(.03, .16, near) * uFind * (uSweep < 0. ? 1. : 0.);
+          vec3 findColor = mix(vec3(.12, .95, 1.), vec3(1., .2, .62), smoothstep(.3, .6, glue));
+          findColor *= .86 + .2 * sin(uTime * 9. - (at.x + at.y) * 14.);
+          diffuseColor.a = max(diffuseColor.a, found * .95);`)
+        .replace('#include <opaque_fragment>', 'outgoingLight = mix(outgoingLight, findColor, found * .82);\n#include <opaque_fragment>')
     },
   })
   const dirtLayer = mesh(new THREE.PlaneGeometry(DESK.width, DESK.height), dirtMaterial, [0, TOP + 0.004, 0], [-Math.PI / 2, 0, 0], { cast: false })
@@ -192,6 +232,37 @@ export function createDesk() {
 
   body.add(slab, top, dirtLayer, face)
 
+  // Germs: small, rude and terrified of soap.
+  const germs = []
+  const eyeWhite = new THREE.MeshBasicMaterial({ color: 0xffffff })
+  const eyeDark = new THREE.MeshBasicMaterial({ color: 0x1a0d2b })
+  function addGerm({ x, y, size, color }, index) {
+    const skin = toon(color, { rim: 0.8 })
+    const legs = [-1, 1].map((side) => mesh(new THREE.CapsuleGeometry(0.006, 0.018, 3, 6), skin, [side * 0.018, 0.012, 0]))
+    const eyeCount = [2, 1, 3, 2][index % 4]
+    const eyeballs = Array.from({ length: eyeCount }, (_, i) => {
+      const r = eyeCount === 1 ? 0.024 : 0.015
+      const spread = (i - (eyeCount - 1) / 2) * 0.027
+      return group(
+        mesh(new THREE.SphereGeometry(r, 14, 10), eyeWhite, [spread, 0.066 - Math.abs(spread) * 0.25, 0.031], [0, 0, 0], { cast: false }),
+        mesh(new THREE.SphereGeometry(r * 0.55, 10, 8), eyeDark, [spread, 0.066 - Math.abs(spread) * 0.25, 0.031 + r * 0.62], [0, 0, 0], { cast: false }),
+      )
+    })
+    const mouthHole = mesh(new THREE.SphereGeometry(0.012, 12, 8).scale(1.2, 0.8, 0.4), eyeDark, [0, 0.037, 0.04], [0, 0, 0], { cast: false })
+    const germBody = group(mesh(lumpy(new THREE.SphereGeometry(0.042, 26, 18), 0.005, 60), skin, [0, 0.05, 0]), ...legs, ...eyeballs, mouthHole)
+    germBody.scale.setScalar(size)
+    germBody.position.set(x - DESK.width / 2, TOP + 0.012, y - DESK.height / 2)
+    body.add(germBody)
+    germs.push({ x, y, size, body: germBody, mouth: mouthHole, panic: 0, scared: false, phase: index * 1.9, gone: 0, rude: 0 })
+  }
+  const clearGerms = () => {
+    for (const { body: old } of germs) {
+      old.removeFromParent()
+      old.traverse((part) => part.geometry?.dispose())
+    }
+    germs.length = 0
+  }
+
   const squash = new Spring(1, 240, 9)
   const lean = new Spring(0, 200, 8)
   const nod = new Spring(0, 160, 9)
@@ -200,6 +271,7 @@ export function createDesk() {
   let proud = 0
   let pixels
   let time = 0
+  let finding = 0
 
   return {
     root,
@@ -209,20 +281,22 @@ export function createDesk() {
     // Paints a brand new mess.
     soil(picture, mess) {
       const { cols, rows } = picture
-      pixels = new Uint8Array(cols * rows)
+      pixels = new Uint8Array(cols * rows * 2) // dirt, foam
       // Color is painted finer than the dirt grid, so slime and jam get smooth edges.
       const wide = cols * 2
       const tall = rows * 2
       const colors = new Uint8Array(wide * tall * 4)
       for (let row = 0; row < tall; row++) {
         for (let col = 0; col < wide; col++) {
-          const [r, g, b] = mess.color(((col + 0.5) / wide) * DESK.width, ((row + 0.5) / tall) * DESK.height)
-          colors.set([Math.min(255, r), Math.min(255, g), Math.min(255, b), 255], (row * wide + col) * 4)
+          const x = ((col + 0.5) / wide) * DESK.width
+          const y = ((row + 0.5) / tall) * DESK.height
+          const [r, g, b] = mess.color(x, y)
+          colors.set([Math.min(255, r), Math.min(255, g), Math.min(255, b), mess.sticky(x, y) ? 0 : 255], (row * wide + col) * 4)
         }
       }
       uniforms.tDirt.value?.dispose()
       uniforms.tColor.value?.dispose()
-      const dirt = new THREE.DataTexture(pixels, cols, rows, THREE.RedFormat)
+      const dirt = new THREE.DataTexture(pixels, cols, rows, THREE.RGFormat)
       const color = new THREE.DataTexture(colors, wide, tall, THREE.RGBAFormat)
       color.colorSpace = THREE.SRGBColorSpace
       for (const texture of [dirt, color]) texture.minFilter = texture.magFilter = THREE.LinearFilter
@@ -234,13 +308,37 @@ export function createDesk() {
       uniforms.uSweep.value = -1
       dirtLayer.visible = true
       proud = 0
+      clearGerms()
+      mess.germs.forEach(addGerm)
       this.show(picture)
     },
 
-    show({ cells }) {
-      for (let i = 0; i < cells.length; i++) pixels[i] = Math.min(255, cells[i] * 85)
+    show({ cells, foam, cols, rows }) {
+      for (let i = 0; i < cells.length; i++) {
+        pixels[i * 2] = Math.min(255, cells[i] * 85)
+        pixels[i * 2 + 1] = foam[i] * 255
+      }
       uniforms.tDirt.value.needsUpdate = true
+      for (const germ of germs) {
+        if (germ.gone) continue
+        const i = Math.floor((germ.y / DESK.height) * rows) * cols + Math.floor((germ.x / DESK.width) * cols)
+        const at = this.toWorld([germ.x, germ.y], 0.05)
+        if (cells[i] < 0.5) {
+          germ.gone = 0.001
+          this.onGermGone?.(at)
+        } else if (foam[i] > 0.3 && !germ.scared) {
+          germ.scared = true
+          germ.panic = 1
+          this.onGermScared?.(at)
+        }
+      }
     },
+
+    // A dry rag got stuck on the slime. The germs find this hilarious.
+    jeer() {
+      for (const germ of germs) if (!germ.scared) germ.rude = 1.4
+    },
+    find: () => (finding = 3.2),
 
     // Where a look lands on the desktop, forgiving near the edges. Coordinates match the rules.
     aim(ray, reach = 2.6) {
@@ -273,6 +371,7 @@ export function createDesk() {
 
     celebrate([x, y]) {
       uniforms.uSweep.value = 0
+      finding = 0
       uniforms.uSweepFrom.value.set(x, y)
       squash.speed = -5
       proud = 1
@@ -319,6 +418,30 @@ export function createDesk() {
         brow.rotation.z = -side * mix(0.12, 0.42, Math.max(tickle, proud)) + Math.sin(time * 23 + i) * 0.07 * wriggle
       })
       for (const cheek of cheeks) cheek.material.opacity = ease(cheek.material.opacity, 0.75 * Math.max(tickle, proud), 6, dt)
+
+      finding = Math.max(0, finding - dt)
+      uniforms.uFind.value = smooth(0, 0.5, finding) * smooth(3.2, 3, finding)
+      uniforms.uTime.value = calm ? 0 : time
+
+      const here = body.worldToLocal(camera.position.clone())
+      for (const germ of germs) {
+        if (germ.gone) {
+          germ.gone += dt * 6
+          germ.body.scale.setScalar(Math.max(0.001, germ.size * (1 + germ.gone * 0.9) * (1 - smooth(0.4, 1, germ.gone))))
+          germ.body.visible = germ.gone < 1
+          continue
+        }
+        germ.rude = Math.max(0, germ.rude - dt)
+        const fear = germ.scared ? 1 : 0
+        const bounce = calm ? 0 : germ.rude > 0 ? Math.abs(Math.sin(time * 17 + germ.phase)) : fear ? Math.abs(Math.sin(time * 23 + germ.phase)) * 0.5 : 0
+        const breathe = 1 + Math.sin(time * 3 + germ.phase) * 0.05 + bounce * 0.12
+        germ.body.scale.set(germ.size * (2 - breathe), germ.size * breathe, germ.size * (2 - breathe))
+        germ.body.position.y = TOP + 0.012 + bounce * 0.03
+        germ.body.position.x = germ.x - DESK.width / 2 + (calm ? 0 : Math.sin(time * 41 + germ.phase) * 0.003 * fear)
+        germ.body.rotation.y = Math.atan2(here.x - germ.body.position.x, here.z - germ.body.position.z)
+        germ.body.rotation.z = Math.sin(time * 2.2 + germ.phase) * 0.12
+        germ.mouth.scale.setScalar(fear ? 1.7 : germ.rude > 0 ? 1 + bounce * 0.6 : 0.7)
+      }
 
       topShader.uShift.value = camera.position.x * 0.35 + camera.rotation.y * 0.5
       topShader.uGlow.value = ease(topShader.uGlow.value, proud, 3, dt)

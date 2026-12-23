@@ -101,3 +101,50 @@ test('a living table says each of its lines once, in order, as it gets cleaner',
     { type: 'said', surface: 'table', text: 'I feel naked.' },
   ])
 })
+
+// The left half of this table is dusty, the right half is covered in sticky jam.
+const jammy = { ...table, dirt: () => 1, sticky: (x) => x >= 1 }
+const spray = (game, x, y, seconds = 1) =>
+  game.stroke({ surface: 'table', tool: 'spray', from: [x, y], to: [x, y], dt: seconds })
+
+test('a dry rag cannot shift sticky jam, but wipes it once it has been sprayed', () => {
+  const game = newGame(jammy)
+  scrub(game, 1.5, 0.5)
+  assert.equal(game.dirtAt('table', 1.5, 0.5), 1)
+  spray(game, 1.5, 0.5)
+  scrub(game, 1.5, 0.5)
+  assert.equal(game.dirtAt('table', 1.5, 0.5), 0)
+})
+
+test('the rag gets stuck on dry jam, but not on dust or on foamy jam', () => {
+  const game = newGame(jammy)
+  assert.equal(scrub(game, 0.4, 0.5, 0.01).stuck, false)
+  assert.equal(scrub(game, 1.5, 0.5, 0.01).stuck, true)
+  spray(game, 1.5, 0.5)
+  assert.equal(scrub(game, 1.5, 0.5, 0.01).stuck, false)
+})
+
+test('spraying leaves foam but cleans nothing by itself', () => {
+  const game = newGame(jammy)
+  spray(game, 1.5, 0.5)
+  assert.equal(game.foamAt('table', 1.5, 0.5), 1)
+  assert.equal(game.foamAt('table', 0.5, 0.5), 0)
+  assert.equal(game.cleanliness('table'), 0)
+})
+
+test('wiping the dirt away mops up the foam too', () => {
+  const game = newGame(jammy)
+  spray(game, 1.5, 0.5)
+  scrub(game, 1.5, 0.5)
+  assert.equal(game.foamAt('table', 1.5, 0.5), 0)
+})
+
+test('a table never finishes itself while its sticky dirt has not been sprayed, even a small patch', () => {
+  const spot = (x, y) => Math.hypot(x - 1.5, y - 0.5) < 0.06
+  const game = newGame({ ...table, dirt: () => 1, sticky: spot })
+  cleanUntil(game, 1)
+  assert.ok(game.cleanliness('table') > 0.95 && game.cleanliness('table') < 1, `was ${game.cleanliness('table')}`)
+  spray(game, 1.5, 0.5)
+  cleanUntil(game, 1)
+  assert.equal(game.cleanliness('table'), 1)
+})

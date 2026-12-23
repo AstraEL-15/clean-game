@@ -88,7 +88,10 @@ export function createParticles(scene) {
   const stars = new Pool(starGeometry(), new THREE.MeshBasicMaterial({ color: 0xfff6b0, side: THREE.DoubleSide, toneMapped: false }), 90, {
     drag: 2.4, faceCamera: true, shape: (t) => Math.sin(Math.min(1, t) * Math.PI),
   })
-  const pools = [bubbles, dust, stars]
+  const mist = new Pool(new THREE.SphereGeometry(1, 8, 6), new THREE.MeshBasicMaterial({ color: 0xe4faff, transparent: true, opacity: 0.8, depthWrite: false }), 220, {
+    gravity: -1.2, shape: (t) => 0.5 + t,
+  })
+  const pools = [bubbles, dust, stars, mist]
   for (const pool of pools) scene.add(pool.mesh)
   bubbles.mesh.renderOrder = 3
 
@@ -102,6 +105,14 @@ export function createParticles(scene) {
     },
     stars(at, count, spread = 1) {
       for (let i = 0; i < count; i++) stars.add(at.clone().add(scatter(spread, 0.1, spread * 0.5)), scatter(1, 1.5, 1), 0.4 + Math.random() * 0.7, 0.025 + Math.random() * 0.05)
+    },
+    // A cone of droplets that lands on the target.
+    mist(from, to, count = 26) {
+      const flight = Math.max(0.06, from.distanceTo(to) / 9)
+      for (let i = 0; i < count; i++) {
+        const spot = to.clone().add(scatter(0.26, 0.1, 0.26))
+        mist.add(from, spot.sub(from).divideScalar(flight), flight * (0.75 + Math.random() * 0.4), 0.004 + Math.random() * 0.006)
+      }
     },
     update: (dt, camera) => pools.forEach((pool) => pool.update(dt, camera)),
   }

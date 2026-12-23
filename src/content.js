@@ -115,7 +115,18 @@ export function makeMess(seed) {
     return 1 - smooth(0.012, 0.024, nearest)
   }
 
+  // Germs live where it's sticky.
+  const germ = (home, reach, color) => {
+    const angle = between(0, 6.28)
+    return { x: home.x + Math.cos(angle) * home.radius * reach, y: home.y + Math.sin(angle) * home.radius * reach, size: between(0.8, 1.25), color }
+  }
+  const GREEN = 0x3f9e12
+  const RED = 0xa3123f
+  const germs = [germ(slime[0], 0.1, GREEN), germ(slime[0], 0.42, GREEN), germ(slime[1], 0.1, GREEN), germ(jam[0], 0.15, RED)]
+
   return {
+    germs,
+    sticky: (x, y) => inBlob(slime, x, y) > 0.3 || inBlob(jam, x, y) > 0.36,
     dirt(x, y) {
       const dust = 0.62 + 0.34 * cloudy(x * 9 + seed, y * 9) + 0.12 * cloudy(x * 40, y * 40)
       const written = dust * (1 - 0.94 * inWriting(x, y))
@@ -149,12 +160,19 @@ export const DESKMOND = {
     "Take your time. I'm furniture.",
     "I'd come to you, but, you know. Desk.",
   ],
+  stuck: [
+    "That's not dust. That's been there since Thursday. Spray it!",
+    "You're stuck to me now. This is awkward.",
+    'The germs are laughing at you. I can hear them.',
+  ],
+  sprayed: ['COLD! Cold cold cold!', 'Ooh. Minty.', "It's in my EYE! No it isn't. I just like drama."],
   poked: ['HA! Personal space!', "That's my good side. They're all my good side."],
 }
 
 export const WASHINGTON = {
   name: 'Washington',
   pitch: 96,
+  sprayed: ['Joke is on you. I drink that.'],
   poked: [
     'BLORP. Excuse me.',
     "I've eaten 41 socks. No regrets.",
@@ -166,13 +184,15 @@ export const WASHINGTON = {
 export const SOCK = {
   name: 'Lost sock',
   pitch: 420,
+  sprayed: ["NO! I've been dirty since 2009! It's who I AM!"],
   poked: ["You can't prove anything!", "I'm not lost. I'm free!", 'Tell the other one I moved on.'],
 }
 
 export const POSTER = {
   name: "Cleaner's poster",
   pitch: 150,
+  sprayed: ['UNHAND MY COUSIN!', 'Is that spray? On ME? I invented spray.'],
   poked: ['HEY! I CAN DO THIS JOB, CLEANER!', "Don't touch the nozzle. The nozzle is insured."],
 }
 
-export const DUCK = { name: 'Duck', pitch: 620, poked: ['Quack. Professionally.'] }
+export const DUCK = { name: 'Duck', pitch: 620, poked: ['Quack. Professionally.'], sprayed: ['Finally. Weather.'] }

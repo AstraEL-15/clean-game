@@ -29,11 +29,15 @@ export function createScreen({ onStart, onSpeed, onVolume, onLetter }) {
     menu(open, paused) {
       find('menu').hidden = !open
       aim.toggleAttribute('hidden', open)
+      find('tools').hidden = open
       if (paused) {
         find('title').textContent = 'Tea break'
         find('blurb').textContent = 'The dirt will wait. It has nowhere to be.'
         find('go').textContent = 'Back to work'
       }
+    },
+    tool(name) {
+      for (const slot of document.querySelectorAll('#tools li')) slot.toggleAttribute('data-held', slot.dataset.tool === name)
     },
     // Shows a line, typed out letter by letter. Urgent lines interrupt; others wait for the current one to end.
     say(speaker, text, urgent = true) {
@@ -51,6 +55,7 @@ export function createScreen({ onStart, onSpeed, onVolume, onLetter }) {
     aim(near, cleanliness, [x, y] = []) {
       aim.classList.toggle('near', near)
       ring.style.strokeDashoffset = 100 - cleanliness * 100
+      ring.style.opacity = cleanliness > 0.005 ? 1 : 0 // the round end would show as a dot
       aim.style.left = x === undefined ? '' : `${x}px`
       aim.style.top = y === undefined ? '' : `${y}px`
     },

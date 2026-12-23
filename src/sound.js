@@ -144,6 +144,33 @@ export function createSound() {
       for (const after of [0, 0.17]) tone({ from: 560, to: 380, type: 'sawtooth', after, length: 0.14, loud: 0.34, vowel: [[1100, 1.7], [2400, 1]] })
     },
 
+    squirt() {
+      hiss({ hz: 5200, length: 0.16, loud: 0.2, q: 0.7 })
+      hiss({ hz: 2300, length: 0.07, loud: 0.12, q: 1.4 })
+      tone({ from: 240, to: 130, length: 0.05, loud: 0.09, type: 'square' })
+    },
+    // The rag gluing itself to slime.
+    schlup() {
+      tone({ from: 420, to: 90, length: 0.2, loud: 0.24, vowel: [[500, 1.6], [1300, 0.9]], type: 'sawtooth' })
+      hiss({ hz: 900, length: 0.12, loud: 0.12, q: 3 })
+    },
+    eek() {
+      const hz = 1500 + Math.random() * 500
+      tone({ from: hz, to: hz * 1.35, length: 0.2, loud: 0.07, type: 'square', vowel: [[2400, 1.4], [3400, 0.8]] })
+    },
+    germPop() {
+      tone({ from: 1500, to: 300, length: 0.13, loud: 0.12, type: 'triangle' })
+      hiss({ hz: 3200, length: 0.04, loud: 0.12 })
+    },
+    // Tiny voices going "nyeh nyeh nyeh".
+    jeer() {
+      for (let i = 0; i < 6; i++) {
+        const hz = (i % 2 ? 760 : 950) * (0.97 + Math.random() * 0.06)
+        tone({ from: hz, to: hz * 0.94, after: 0.12 + i * 0.13, length: 0.11, loud: 0.09, type: 'sawtooth', vowel: [[900, 1.4], [2700, 1.2]] })
+      }
+    },
+    chime: () => [7, 12, 16].forEach((n, i) => tone({ from: note(n, 523.3), after: i * 0.06, length: 0.35, loud: 0.09 })),
+
     pop: () => tone({ from: 420, to: 1100, length: 0.07, loud: 0.12 }),
     boing: () => tone({ from: 170, to: 420, length: 0.2, loud: 0.13, type: 'triangle' }),
     thud(loud = 0.2) {
