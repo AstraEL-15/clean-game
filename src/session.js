@@ -17,6 +17,7 @@ const WHEN_FULL = 0.2 // a full tool never stops cleaning, but it only works thi
 const WHEN_FULL_ON_DAY_ONE = 0.5 // kinder to a beginner, who has little strength to lose
 const LASTS = 45 // seconds of solid cleaning in a full tank of energy
 const GOLDEN = 1.5 // how much longer that is with the golden soap
+const ROOMY = 1.5 // how much more every tool holds with the pearl
 const FED = 1.25 // and after breakfast
 const LOW = 0.25 // energy left when Clean starts to slow down
 const HARDLY = 0.003 // square meters a second: polishing this little isn't tiring
@@ -30,6 +31,11 @@ const RINGS_AFTER = 4
 const RINGS_FOR = 14
 const TRIES_AGAIN_AFTER = 35
 const STUCK_AT = 0.3 // how much of the rag must be on dry stickiness before it won't budge
+// Under water, soap does some of the work by itself, and a rag never stays dirty for long.
+const SCRUBS = 0.17 // how much dirt a spot full of soap eats in a second
+const SOAP_LASTS = 8 // seconds
+const CLINGS = 3 // on anything sticky it takes this many times as long over everything
+const RINSES_IN = 9 // seconds from filthy to clean
 
 // Clean gets promoted after finishing this many chores, ever.
 const PROMOTED_AT = [0, 3, 7, 12, 20] // a room is five chores
@@ -47,6 +53,9 @@ const TOOLS = {
   // Water leaves a stripe with sharp edges, and it never gets full.
   washer: { suits: 'grime', reachesUp: 5, radius: 0.27, crisp: 9, perSecond: 3, perMeter: 6.2, touch: wipe, firstDay: 0.5 },
 }
+
+// What a very good friend teaches him: a whole floor's worth of anything, in one go. It isn't a tool, so it never gets full.
+const BELLY = { reachesUp: 0.1, radius: 0.36, perMeter: 3.4, touch: wipe }
 
 const LYING_AROUND = Object.keys(TOOLS).filter((tool) => tool !== 'washer') // nobody leaves a knight lying around
 
@@ -127,6 +136,24 @@ function wipeOut(grid) {
   grid.note = null
 }
 
+// Soap at work without anybody rubbing. Says whether there's any left.
+function fizz(grid, dt) {
+  const [eats, fades] = [SCRUBS * dt, dt / SOAP_LASTS]
+  let left = false
+  grid.note = null
+  for (let i = 0; i < grid.foam.length; i++) {
+    if (!grid.foam[i]) continue
+    const slow = grid.glued[i] && grid.cells[i] > 0 ? CLINGS : 1
+    const removed = Math.min(grid.cells[i], (eats / slow) * grid.foam[i])
+    grid.cells[i] -= removed
+    grid.left -= removed
+    if (grid.glued[i]) grid.gluedLeft -= removed
+    grid.foam[i] = Math.max(0, grid.foam[i] - fades / slow)
+    left ||= grid.foam[i] > 0
+  }
+  return left
+}
+
 function restore(grid, was) {
   unpackLines(grid, was?.lines)
   if (was?.finished === true) wipeOut(grid)
@@ -163,6 +190,7 @@ function cellAt(grid, x, y) {
 // houses: what's in it for him once everything in a house is solved: { house: { bonus, treasure } }.
 // folks: who might become a friend, by the name of their house: see friendship.js.
 // emergency: { task, starts, grows } if it gets bigger by itself. Surfaces that come after it say so: after: the task. turned: what's different about them if it got as big as it gets.
+// room: the walls, the bin and the bed. water: whether it's full of that.
 // practice: how many chores Clean has ever finished.
 // saved: what save() gave last time, if there was a last time.
 // pockets: what pockets() gave in the place he just came from. It wins over anything saved here.
@@ -172,7 +200,7 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
   const own = { ...plain(saved), ...plain(pockets) }
   practice = Math.floor(recall(own.practice, practice))
   // Square meters of dirt in each tool.
-  const carried = Object.fromEntries(Object.entries(TOOLS).map(([tool, { holds }]) => [tool, recall(own.carried?.[tool], 0, holds)]))
+  const carried = Object.fromEntries(Object.entries(TOOLS).map(([tool, { holds }]) => [tool, recall(own.carried?.[tool], 0, holds && holds * ROOMY)]))
   let bare = false // his rag is in the wash. Never written down, so nobody ends up without one.
   let events = []
   let energy = recall(own.energy, 1, 1) // Clean's own, from 0 to 1
@@ -240,6 +268,23 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
   }
 
   const calmed = (task) => [...emergencies.values()].find((each) => each.task === task)?.look(day)
+  // Which surfaces have soap on them that's still scrubbing, which of them look different now, and the time since it last ate anything.
+  const underwater = room?.water === true
+  const soapy = new Set()
+  const changed = new Set()
+  let soaking = 0
+  function scrubAlone(dt) {
+    if ((soaking += dt) < 0.1) return
+    for (const id of soapy) {
+      const grid = grids.get(id)
+      if (!fizz(grid, soaking)) soapy.delete(id)
+      changed.add(id)
+      if (!grid.finished && nearlyDone(grid)) finish(grid)
+      speak(grid)
+    }
+    soaking = 0
+  }
+
   const howDone = (id) => (calmed(id) ? Number(calmed(id).over) : id === 'laundry' ? tossing.tidied('basket') : id === 'bed' ? tossing.made() : id === 'curb' ? Number(tookOut) : grids.has(id) ? howClean(grids.get(id)) : 0)
 
   // The same trouble as last time pays a little extra, and not all of it again.
@@ -275,7 +320,7 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
   let tookOut = plain(saved?.bin).out === true // whether he has been to the curb since the last mess
   // Until he goes out, everything that ever landed in him is still in there. Older saves never said how full he was.
   const trash = createTrash({ announce, full: Math.max(recall(plain(saved?.bin).full, 0, 1), swallows && tissues && !tookOut ? tossing.tidied('basket') : 0) })
-  const fullness = (tool) => Math.min(1, carried[tool] / (TOOLS[tool].holds ?? Infinity))
+  const fullness = (tool) => Math.min(1, carried[tool] / ((TOOLS[tool].holds ?? Infinity) * (perfection.owns('pearl') ? ROOMY : 1)))
 
   function perkUp(amount) {
     energy = Math.min(1, energy + amount)
@@ -350,16 +395,40 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
           events.push({ type: 'tired' })
         }
       }
+      if (underwater && tool === 'spray') soapy.add(surface)
       if (!wasFull && fullness(tool) === 1) events.push({ type: 'full', tool })
       if (!grid.finished && nearlyDone(grid)) finish(grid)
       speak(grid)
       return { problem: held > STUCK_AT ? 'sticky' : null }
     },
 
+    // Slides over a floor on his belly. Says whether that took anything off it.
+    slide({ surface, from, to }) {
+      const grid = grids.get(surface)
+      if (!grid || grid.finished || !friendship.can('slides') || trash.carried() || grid.up > BELLY.reachesUp) return false
+      if (grid.problem && ((!isOver(grid.problem) && today.over) || (underway() && underway() !== grid.problem))) return false
+      if (grid.problem) choose(grid.problem)
+      const before = grid.left
+      grid.note = null
+      const distance = Math.hypot(to[0] - from[0], to[1] - from[1])
+      const steps = Math.max(1, Math.ceil(distance / (BELLY.radius / 5)))
+      for (let step = 1; step <= steps; step++) press(grid, from[0] + ((to[0] - from[0]) * step) / steps, from[1] + ((to[1] - from[1]) * step) / steps, BELLY, (BELLY.perMeter * distance) / steps)
+      if (nearlyDone(grid)) finish(grid)
+      speak(grid)
+      return grid.left < before
+    },
+
     // The live dirt picture, for drawing only.
     dirtPicture(surface) {
       const { cols, rows, cells, foam, lines } = grids.get(surface)
       return { cols, rows, cells, foam, lines }
+    },
+
+    // The surfaces that soap has been scrubbing by itself since the last time you asked.
+    scrubbed() {
+      const some = [...changed]
+      changed.clear()
+      return some
     },
 
     // How far along a surface or a chore is, from 0 to 1.
@@ -384,7 +453,7 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
     // The vacuum and the duster go in the bin, unless he's full or in somebody's arms.
     empty(tool) {
       if (trash.carried() || trash.fullness() === 1) return false
-      trash.add(fullness(tool))
+      if (!room?.bottomless) trash.add(fullness(tool))
       carried[tool] = 0
       return true
     },
@@ -432,6 +501,8 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
       tossing.pass(dt)
       if (!paused) listen(dt)
       if (!paused && underway() && problems.some(({ id, house }) => id === underway() && house === job?.id) && emergencies.get(underway()).grow(dt, day)) events.push({ type: 'turned', problem: underway() })
+      if (underwater && !paused) scrubAlone(dt)
+      if (underwater && rested > 0.4) carried.rag = Math.max(0, carried.rag - (TOOLS.rag.holds * dt) / RINSES_IN)
       settleUp()
       rested += dt
       if (rested > BREATHER) perkUp(dt / RECOVERS_IN)

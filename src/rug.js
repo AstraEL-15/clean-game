@@ -257,6 +257,12 @@ export function createRug({ who, size, at, colors, bits }) {
       return [clamp(x, 0, width), clamp(y, 0, height)]
     },
 
+    // Where on it somebody's belly is, if he's right on top.
+    under({ x, y, z }) {
+      const spot = [x - CENTER.x + width / 2, z - CENTER.z + height / 2]
+      return Math.abs(y - CENTER.y) > 0.35 || across(size, ...spot) > 1 ? null : spot
+    },
+
     toWorld: ([x, y], lift = 0) => new THREE.Vector3(x - width / 2, FLOOR + PILE * 0.7 + lift, y - height / 2).add(CENTER),
 
     rub(dx, dy, dt) {

@@ -1,4 +1,6 @@
 // What everybody says at Mr. Floorunder's. Plain data, no rules.
+import { FLOUNDER_TEMPER } from './flounderchats.js'
+import { FLOORUNDER_AT_HOME } from './flounderhome.js'
 
 const who = (name, pitch, poked, more = {}) => ({ name, pitch, poked, ...more })
 
@@ -49,6 +51,13 @@ export const FLOORUNDER = who('Mr. Floorunder', 285, [
     'I lie here and think about the ceiling. Then I remember there is no ceiling. Then I think about THAT.',
     'Watch your step! ...Sorry. HABIT.',
   ],
+  // Something went wrong indoors, and Clean is still standing in the yard.
+  inside: [
+    'It is INSIDE! Something went wrong INSIDE! The red HATCH is open! Hold your BREATH!',
+    'Go on IN! I will take the LETTERBOX! It is much faster, if you are a LETTER!',
+    'Do not stand there being DRY! It is through the RED hatch!',
+  ],
+  sawOut: ['You are DRIPPING! On the CLEAN driveway! ...It is fine. It is only WATER. I am mostly WATER.', 'I came up through the LETTERBOX to wave at you! I am VERY fast when I am MAIL!'],
   taskDone: {
     drive: ['My SPOT! There it IS! It has my SHAPE! It has my WHOLE shape!'],
     glass: ['They can see OUT! Oh no. That means everybody can see IN.'],
@@ -71,6 +80,7 @@ export const FLOORUNDER = who('Mr. Floorunder', 285, [
   vacuumed: ['NO! I am not a RUG! I am NOT a RUG!'],
   dusted: ['HEE! That tickles BOTH my sides! There is only the ONE!'],
   thrown: ['A newspaper! On my FACE! At least READ it to me!'],
+  ...FLOORUNDER_AT_HOME, ...FLOUNDER_TEMPER,
 })
 
 export const CONNIE = who('Connie Crete', 135, [

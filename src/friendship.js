@@ -11,7 +11,7 @@ const turnOf = (list, turn) => list[turn % list.length]
 //   small talk is there once a day, and paid talk once after every job.
 //   boils: { from, every, over } on which days they wake up furious, and about what.
 //   words: lists of { replies: [{ say, back, right }] } to calm them down with, one list after the other.
-//   power: { name, lasts } what they share with their best friend. lasts: how much longer that makes his energy last.
+//   power: { name, lasts, slides } what they share with their best friend. lasts: how much longer that makes his energy last. slides: he can clean floors with his belly.
 // was: what save() gave last time.
 export function createFriendship(folks, was) {
   const known = Object.fromEntries(Object.keys(folks).map((id) => {
@@ -50,6 +50,7 @@ export function createFriendship(folks, was) {
     },
     // What his best friends gave him, by name, and how much longer that makes his energy last.
     powers: () => powers().map(({ name }) => name),
+    can: (what) => powers().some((power) => power[what] === true),
     lasts: () => powers().reduce((total, { lasts = 1 }) => total * lasts, 1),
     // What they'd like to talk about now, or null.
     chat(id, kind, day) {

@@ -186,7 +186,7 @@ export function createSmallTalk(game, { id, who, body, scene, best, out = () => 
       screen.dismissHint()
       // One good answer can be all it takes.
       const was = close()
-      screen.converse(steps, { onEnd: () => (!was && close() ? this.start(onEnd) : onEnd(boils())) })
+      screen.converse(steps, { onEnd: () => (was ? null : close() ? this.start(onEnd) : onEnd(boils())) }) // what a best friend shows him has a hint of its own
       return true
     },
     // Lines for whoever is boiling, whatever they were going to say.

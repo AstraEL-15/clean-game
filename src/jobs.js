@@ -7,7 +7,10 @@ import { HER_DAY } from './herlines.js'
 import { HER_PROBLEMS } from './herproblems.js'
 import { HER_SWIM } from './pooltrouble.js'
 import { DRIVEWAY, GLASS, makeAlgae, makeGrime, makePapers } from './driveway.js'
+import { AQUARIUM } from './aquariumhouse.js'
+import { FLOUNDER_FRIENDSHIP } from './flounderchats.js'
 import { CONNIE, FLOORUNDER, OPHELIA } from './flounderlines.js'
+import { FLOUNDER_PROBLEMS } from './flounderproblems.js'
 import { FLOUNDER_HOUSE } from './flounderhouse.js'
 import { across, blobs, cloudy, randomFrom, scratched, smooth, writeInDust } from './messes.js'
 
@@ -362,6 +365,7 @@ const surfaceOf = ({ id, size, mess, up, fine, problem, after, who, made: { dirt
 
 // Every job there is. problems: what else is wrong in that house. after: how many chores Clean has finished before they dare to call.
 // needs: a tool of his own that he can't do it without. perfect: what the list says once the whole house is.
+// inside: a second place, if everything else that's wrong is somewhere else than the first job. It has its own cash.
 export const JOBS = {
   germaphobe: {
     id: 'germaphobe',
@@ -432,7 +436,26 @@ export const JOBS = {
       { id: 'laundry', words: 'Recycle the soggy newspapers' },
     ],
     words: 'Gunk on the driveway',
-    problems: [],
+    problems: FLOUNDER_PROBLEMS,
+    friendship: FLOUNDER_FRIENDSHIP,
+    house: { bonus: 50, treasure: 'pearl' },
+    perfect: { party: 'Go to the parlor. Bring your knees', prize: 'See who is snoring in Treasure Chester', back: 'AGAIN', all: 'PERFECT' },
+    inside: {
+      place: 'aquarium',
+      cash: [{ id: 'in the castle', amount: 4 }, { id: 'behind the soup cans', amount: 3 }, { id: 'up his sleeve', amount: 5 }, { id: 'under Wayne', amount: 3 }],
+      open() {
+        const { floorunder } = JOBS
+        const more = trouble(floorunder)
+        return {
+          ...terms({ ...floorunder, cash: this.cash, tasks: [] }),
+          mess: Object.fromEntries(more.map(({ id, made }) => [id, made])),
+          grown: Object.fromEntries(more.filter(({ grown }) => grown).map(({ id, grown }) => [id, grown])),
+          room: AQUARIUM,
+          things: [],
+          surfaces: more.map(surfaceOf),
+        }
+      },
+    },
     cash: [{ id: 'in Clam-entine', amount: 4 }, { id: 'under Matt', amount: 2 }, { id: 'in Barry', amount: 3 }],
     walk: ["Mr. Floorunder's", 'Watch your step. No, really. Watch it.'],
     open(seed) {

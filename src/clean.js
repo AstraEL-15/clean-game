@@ -3,11 +3,14 @@ import * as THREE from 'three'
 import { COLORS, Spring, box, clamp, ease, group, mesh, mix, smooth, toon } from './look.js'
 import { NoodleArm } from './noodle.js'
 import { pushOut } from './bump.js'
+import { BODY } from './swim.js'
+import { createSlide } from './slide.js'
 import { createDuster, createLance, createSprayBottle, createVacuum } from './tools.js'
 import { createGood } from './goods.js'
 
 const EYES = 1.36
 const SITTING = 1.04 // the same, in a wagon
+const ON_BELLY = 0.36 // and on his belly
 const RADIUS = 0.26
 const WALK = 2.7 // meters a second
 const RUN = 4.5
@@ -130,6 +133,12 @@ export function createClean(scene, camera) {
   camera.rotation.order = 'YXZ'
   const body = V(0.1, 0, 1.35)
   const velocity = V()
+  let water = null // see swim.js: there is some, in a house full of it
+  const him = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 } // where his eyes are, in there
+  let rolling = 0 // how far he leans into a turn
+  let strokes = 0
+  const slide = createSlide()
+  const belly = { x: 0, z: -1 } // which way he slides
   const look = { yaw: 0, pitch: -0.2 }
   const skin = toon(COLORS.soap, { rim: 0.8, grain: 0.1 })
   const arms = [1, -1].map((side) => {
@@ -226,7 +235,8 @@ export function createClean(scene, camera) {
     // Walks into a new place. bounds: its walls. at: where he stands and looks.
     // blocks: what's in his way with his feet at some height. ground: how high the floor is there. Without them, it's one flat room.
     // within(body): moves him back inside, if the walls aren't straight.
-    enter({ bounds, colliders: solid, blocks = () => solid, ground: floor = () => 0, within = () => {}, at: { x, y = 0, z, yaw, pitch } }) {
+    // water: from createWater(), if he has to swim in there. Then y is how high his eyes are.
+    enter({ bounds, colliders: solid, blocks = () => solid, ground: floor = () => 0, within = () => {}, water: pool = null, at: { x, y = 0, z, yaw, pitch } }) {
       room = bounds
       ground = floor
       edge = within
@@ -236,8 +246,12 @@ export function createClean(scene, camera) {
         if (Math.abs(feet - last) > 0.02 || Number.isNaN(last)) list = blocks(last = feet)
         return list
       }
-      body.set(x, y, z)
+      water = pool
+      Object.assign(him, { x, y, z, vx: 0, vy: 0, vz: 0 })
+      body.set(x, water ? y - BODY.below : y, z)
       velocity.set(0, 0, 0)
+      slide.bump()
+      rolling = 0
       Object.assign(look, { yaw, pitch })
       fresh = true
       errand = null
@@ -246,6 +260,22 @@ export function createClean(scene, camera) {
     },
     get contact() { return contact },
     get running() { return rushing },
+    get swims() { return Boolean(water) },
+    get speed() { return velocity.length() },
+    // Lying on his belly, on his way somewhere.
+    get sliding() { return slide.on },
+    // Throws himself on his belly, if he's quick enough. Says whether he did.
+    slide() {
+      const going = Math.hypot(velocity.x, velocity.z)
+      if (water || riding || !grounded || !slide.start(going)) return false
+      Object.assign(belly, { x: velocity.x / going, z: velocity.z / going })
+      dip.speed -= 1
+      return true
+    },
+    // The water takes him along.
+    drift(way, hard) {
+      if (water) water.push(him, way.x * hard, way.y * hard, way.z * hard)
+    },
     tip,
     gulp: () => longTools.vacuum.gulp(),
     // The tools that are his own look different from the ones that belong to the laundromat.
@@ -292,7 +322,7 @@ export function createClean(scene, camera) {
       stretch = null
     },
     hop() {
-      if (!grounded) return false
+      if (!grounded || water || slide.on) return false
       velocity.y = 3.5
       grounded = false
       dip.speed += 0.5
@@ -300,6 +330,7 @@ export function createClean(scene, camera) {
     },
     // Something throws him up in the air. up: how fast.
     toss(up) {
+      if (water) return water.push(him, 0, up * 0.5, 0)
       velocity.y = up
       grounded = false
       dip.speed += 0.6
@@ -316,7 +347,7 @@ export function createClean(scene, camera) {
     // show: he's looking at something on his left palm.
     // ride: { at, speed, lean, rattle, grip } while he sits in something that moves by itself. grip: what his right hand holds on to.
     // hug(): asked every frame while he has something big in his arms. Says where on it each hand goes, and which way it faces.
-    update(dt, { walk, wipe, aimAt, reach, running, hosing, buddy: speaking = null, full, bare, hug, carry, show, ride, weary, scrubbing, calm, wobble, onStep, onLand }) {
+    update(dt, { walk, wipe, aimAt, reach, running, hosing, buddy: speaking = null, full, bare, hug, carry, show, ride, weary, scrubbing, calm, wobble, onStep, onLand, onBump }) {
       time += dt
       if (errand) {
         errand.left -= dt
@@ -342,10 +373,29 @@ export function createClean(scene, camera) {
         velocity.set(0, 0, 0)
         grounded = true
       }
-      for (let i = 0; i < steps && !ride; i++) {
+      const swims = Boolean(water) && !ride
+      if (swims) {
+        water.step(him, { walk, look }, dt)
+        body.set(him.x, him.y - BODY.below, him.z)
+        velocity.set(him.vx, him.vy, him.vz)
+        grounded = true
+      }
+      if (ride) slide.bump()
+      const slippery = slide.update(dt)
+      if (slippery) {
+        // He can lean a bit. That's all.
+        const lean = -walk.x * dt * 0.8
+        ;[belly.x, belly.z] = [belly.x * Math.cos(lean) + belly.z * Math.sin(lean), belly.z * Math.cos(lean) - belly.x * Math.sin(lean)]
+        velocity.x = belly.x * slippery
+        velocity.z = belly.z * slippery
+      }
+      const [wasX, wasZ] = [body.x, body.z]
+      for (let i = 0; i < steps && !ride && !swims; i++) {
         const h = dt / steps
-        velocity.x = ease(velocity.x, wx, grounded ? 13 : 4, h)
-        velocity.z = ease(velocity.z, wz, grounded ? 13 : 4, h)
+        if (!slippery) {
+          velocity.x = ease(velocity.x, wx, grounded ? 13 : 4, h)
+          velocity.z = ease(velocity.z, wz, grounded ? 13 : 4, h)
+        }
         body.x += velocity.x * h
         body.z += velocity.z * h
         keepOutOfThings()
@@ -364,14 +414,20 @@ export function createClean(scene, camera) {
           }
         }
       }
-      const pace = grounded && !ride ? Math.hypot(velocity.x, velocity.z) : 0
+      if (slippery && (body.x - wasX) * belly.x + (body.z - wasZ) * belly.z < slippery * dt * 0.35) {
+        slide.bump()
+        dip.speed -= 1.2
+        onBump?.(slippery)
+      }
+      const pace = grounded && !ride && !swims && !slippery ? Math.hypot(velocity.x, velocity.z) : 0
+      const swimming = swims ? velocity.length() : 0
       const before = Math.floor(stride / Math.PI)
       stride += pace * dt * 4.3
       if (Math.floor(stride / Math.PI) !== before && pace > 0.6) onStep()
       bob = ease(bob, clamp(pace / WALK), 9, dt)
-      rushing = pace > WALK + 0.6
+      rushing = pace > WALK + 0.6 || swimming > 3.1
       // The world stretches a little when he runs.
-      const lens = LENS + (calm ? 0 : ride ? 15 * wobble * clamp((ride.speed - 4) / 8) : rushing ? 5 * wobble : 0)
+      const lens = LENS + (calm ? 0 : ride ? 15 * wobble * clamp((ride.speed - 4) / 8) : slippery ? 9 * wobble : rushing ? 5 * wobble : 0)
       if (Math.abs(camera.fov - lens) > 0.01) {
         camera.fov = ease(camera.fov, lens, 7, dt)
         camera.updateProjectionMatrix()
@@ -379,8 +435,12 @@ export function createClean(scene, camera) {
       const sway = calm ? 0 : bob
 
       const breath = calm ? 0 : Math.sin(time * 3.4) * 0.011 * droop // puffing a bit
-      const tall = ride ? SITTING : EYES
-      camera.position.set(body.x, body.y + tall + (breath - 0.03 * droop + dip.update(dt) * 0.6 + Math.abs(Math.sin(stride)) * 0.032 * bob + (ride && !calm ? ride.rattle : 0)) * wobble, body.z)
+      const tall = ride ? SITTING : swims ? BODY.below : mix(EYES, ON_BELLY, slide.low)
+      // The water never quite leaves him alone.
+      strokes += swimming * dt * 1.7
+      const float = swims && !calm ? Math.sin(time * 1.05) * 0.016 + Math.sin(time * 0.62 + 1) * 0.009 : 0
+      rolling = ease(rolling, swims && !calm ? clamp((velocity.x * cos - velocity.z * sin) * -0.022, -0.07, 0.07) + Math.sin(time * 0.7) * 0.007 : 0, 3, dt)
+      camera.position.set(body.x, body.y + tall + (float + breath - 0.03 * droop + dip.update(dt) * 0.6 + Math.abs(Math.sin(stride)) * 0.032 * bob + (ride && !calm ? ride.rattle : 0)) * wobble, body.z)
       // Hops on and off in one big leap, instead of just being there.
       if (Boolean(ride) !== riding) {
         riding = !riding
@@ -395,7 +455,7 @@ export function createClean(scene, camera) {
         camera.position.y += Math.sin(leaping * Math.PI) * 0.22 * wobble
       }
       eye.copy(camera.position)
-      camera.rotation.set(look.pitch, look.yaw, Math.sin(stride) * 0.006 * bob * wobble + (ride && !calm ? ride.lean * wobble : 0))
+      camera.rotation.set(look.pitch, look.yaw, Math.sin(stride) * 0.006 * bob * wobble + (ride && !calm ? ride.lean * wobble : 0) + rolling * wobble)
       camera.updateMatrixWorld()
       right.set(1, 0, 0).applyQuaternion(camera.quaternion)
       forward.set(0, 0, -1).applyQuaternion(camera.quaternion)
@@ -447,6 +507,19 @@ export function createClean(scene, camera) {
           -0.31 - 0.085 * droop - breath * 1.6 + step + lifting + Math.sin(time * 1.6 + side) * 0.006 + joy * (0.27 + 0.05 * Math.sin(time * 13 + side)),
           -0.68 - Math.abs(step) - joy * 0.05,
         )
+        // Big, slow scoops of water, with whatever isn't busy. On his belly, both arms go out in front.
+        const paddles = clamp(swimming / 2.2) * (1 - contact) * (main && tool !== 'rag' ? 0.25 : 1)
+        if (paddles > 0.01) {
+          const scoop = Math.sin(strokes)
+          goal.x += side * (0.03 + 0.11 * Math.max(0, -Math.cos(strokes))) * paddles
+          goal.y += (0.04 + 0.035 * scoop) * paddles
+          goal.z += (0.16 * scoop - 0.06) * paddles
+        }
+        if (slide.low > 0.01) {
+          goal.x -= side * 0.1 * slide.low
+          goal.y += 0.1 * slide.low
+          goal.z -= 0.2 * slide.low
+        }
         if (!main) {
           goal.y -= 0.05 * contact
           goal.x -= 0.03 * Math.sin(time * 9) * contact * (scrubbing ? 1 : 0)
@@ -541,7 +614,7 @@ export function createClean(scene, camera) {
         tip.set(ease(tip.x, reachGoal.x, quick, dt), ease(tip.y, reachGoal.y, quick, dt), ease(tip.z, reachGoal.z, quick, dt))
         hand.updateMatrixWorld()
         hand.localToWorld(grip.set(0, -0.052, -0.02))
-        long.place(dt, { hand: grip, tip, camera, running, calm, full, drag, pressed: contact, grounded: reach.grounded && joy < 0.01 })
+        long.place(dt, { hand: grip, tip, camera, running, calm, full, drag, pressed: contact, grounded: reach.grounded && joy < 0.01, above: reach.above })
         if (tool === 'vacuum') {
           const away = camera.position.clone().addScaledVector(right, 0.5).addScaledVector(forward, -0.35)
           away.y -= 0.95

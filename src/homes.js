@@ -6,16 +6,25 @@ export const homeOf = (jobs) => (Object.values(jobs).includes('done') ? 'family'
 // Whoever called last, if anybody ever did.
 export const lastCaller = (jobs) => Object.keys(jobs).at(-1) ?? null
 
+// Some houses are two places: the outside, and an inside you can only get to from there.
+const INSIDE = { floorunder: 'aquarium' }
+// Whose house a place belongs to. Everywhere else is just itself.
+export const houseOf = (place) => Object.keys(INSIDE).find((house) => INSIDE[house] === place) ?? place
+// Every place a house is made of.
+export const placesOf = (house) => (INSIDE[house] ? [house, INSIDE[house]] : [house])
+
 // Where you end up if you leave a place. way: which way out, if there's more than one. Null: that way is shut.
 // Everything leads into town, once somebody out there needs him.
 export function leadsTo(from, jobs, way) {
   if (way === 'side') return 'room'
+  if (way === 'hatch') return letsIn(INSIDE[from], jobs) ? INSIDE[from] : null
+  if (houseOf(from) !== from) return houseOf(from)
   return lastCaller(jobs) ? 'town' : null
 }
 // These never call. They open once there's money to be made, and wait for him to walk in.
 const JUST_OPEN = ['shop', 'floorunder']
-// Whose door opens for him when he's in town: his own, and everybody's he ever worked for.
-export const letsIn = (id, jobs) => id === 'room' || id === homeOf(jobs) || Boolean(jobs[id]) || (JUST_OPEN.includes(id) && Object.values(jobs).includes('done'))
+// Whose door opens for him when he's in town: his own, and everybody's he ever worked for. An inside opens once the outside is paid for.
+export const letsIn = (id, jobs) => houseOf(id) !== id ? jobs[houseOf(id)] === 'done' : id === 'room' || id === homeOf(jobs) || Boolean(jobs[id]) || (JUST_OPEN.includes(id) && Object.values(jobs).includes('done'))
 // Whether they still have something for him there: a job, a problem, a party or a present.
 export const wantedBy = (session, id) => session.jobs()[id] === 'accepted' || session.problems(id).some(({ solved }) => !solved)
   || (session.perfect(id) && (!session.celebrated(id) || session.treasure(id) === 'open'))

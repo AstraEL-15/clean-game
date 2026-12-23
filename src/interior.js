@@ -93,6 +93,7 @@ export function createInterior(game, { scene, house, roots, rooms, looks, style,
     // The way to a spot in another room starts at a door.
     wayTo(at) {
       const door = house.way(here(), house.roomAt(at.x, at.z, at.y) ?? 'outside')
+      if (door?.round) return new THREE.Vector3(door.x, door.floor + door.height / 2, door.z)
       return door ? new THREE.Vector3(door.x, door.floor + 1.75, door.z).lerp(new THREE.Vector3(clean.body.x, clean.body.y + 1.75, clean.body.z), 0.14) : at
     },
     nookAt: (ray, far) => nooks.at(ray, far, ({ room }) => roots[room].visible),

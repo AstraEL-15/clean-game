@@ -6,6 +6,9 @@ import { CALLS, HOUSES, JOBS, PROBLEMS } from '../src/jobs.js'
 import { freshen, takeOut } from './hands.js'
 
 const wait = (game, seconds) => { for (let i = 0; i < seconds * 60; i++) game.pass(1 / 60) }
+// Where everything but the first job is.
+const within = (job) => ({ ...job, ...job.inside })
+const toolsFor = (job) => [...job.lends, ...(job.inside ? ['spray', 'vacuum', job.needs] : [])]
 const open = (job, seed, more) => createSession({ practice: 3, problems: PROBLEMS, houses: HOUSES, ...job.open(seed), ...more })
 
 // Goes over a whole surface in rows with one tool.
@@ -64,11 +67,11 @@ for (const [name, job] of Object.entries(JOBS)) {
   })
 
   test(`${name}: every other problem in the house can be solved with the same tools, one a day, and each pays once`, () => {
-    const { surfaces } = job.open(0)
-    let pockets = { jobs: { [name]: 'done' }, kept: job.lends }
+    const { surfaces } = within(job).open(0)
+    let pockets = { jobs: { [name]: 'done' }, kept: toolsFor(job) }
     let earned = 0
     for (const { id, pays, tasks } of job.problems) {
-      const game = open(job, 0, { pockets })
+      const game = open(within(job), 0, { pockets })
       for (const { id: task } of tasks) assert.equal(game.cleanliness(task), 0, `${task} is not dirty yet`)
       assert.ok(game.choose(id), id)
       if (game.emergency(id)) {
@@ -84,14 +87,14 @@ for (const [name, job] of Object.entries(JOBS)) {
       assert.ok(home.sleep())
       pockets = home.pockets()
     }
-    assert.ok(open(job, 0, { pockets }).problems(name).every(({ solved }) => solved))
+    assert.ok(open(within(job), 0, { pockets }).problems(name).every(({ solved }) => solved))
   })
 
   test(`${name}: an emergency that grows can be left until it is as big as it gets, and pays the same`, () => {
     for (const { id, pays, tasks, patches, emergency } of job.problems.filter((problem) => problem.emergency?.grows)) {
-      const { surfaces } = job.open(0)
+      const { surfaces } = within(job).open(0)
       const mess = (late) => {
-        const game = open(job, 0, { pockets: { jobs: { [name]: 'done' }, kept: job.lends } })
+        const game = open(within(job), 0, { pockets: { jobs: { [name]: 'done' }, kept: toolsFor(job) } })
         game.begin(id)
         if (late) wait(game, emergency.grows + 5)
         assert.equal(game.emergency(id).turned, late)
@@ -132,7 +135,7 @@ for (const [name, job] of Object.entries(JOBS)) {
   })
 
   test(`${name}: hidden cash is a small extra, never needed`, () => {
-    const hidden = job.cash.reduce((sum, { amount }) => sum + amount, 0)
+    const hidden = [...job.cash, ...(job.inside?.cash ?? [])].reduce((sum, { amount }) => sum + amount, 0)
     assert.ok(hidden > 0 && hidden < job.pays / 2, `$${hidden} hidden`)
   })
 }

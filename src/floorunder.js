@@ -16,8 +16,9 @@ import { createNooks, inReach } from './nooks.js'
 import { createPatch } from './patch.js'
 import { createScoot } from './scoot.js'
 import { createWords } from './townland.js'
-import { leadsTo } from './homes.js'
+import { leadsTo, wantedBy } from './homes.js'
 import { melt } from './melt.js'
+import { sign } from './sterile.js'
 import { sunshine } from './walls.js'
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
@@ -26,6 +27,7 @@ const UNDERFOOT = { x: 0.25, z: 3.2 } // where he lies the first time, right in 
 const SPOT = { x: (PARKING.minX + PARKING.maxX) / 2, z: (PARKING.minZ + PARKING.maxZ) / 2 + 0.05 }
 const TOO_CLOSE = 0.85 // meters between a boot and his face
 const FALLS = 0.75 // seconds for tomorrow's paper to come down
+const HATCH = V(0, 1.22, FRONT + 0.3) // the way in, for anybody who can hold his breath
 
 // Three arrows that chase each other around his lid.
 const arrows = () => Array.from({ length: 3 }, (_, i) => {
@@ -117,6 +119,8 @@ export function createFloorunderPlace(game) {
   const sun = sunshine(V(-0.42, -0.8, -0.44).normalize(), { middle: V(0, 0.5, 0), wide: 10, tall: 8 })
   scene.add(new THREE.HemisphereLight(0xe8f8ff, 0xb8e0a0, 2.1), sun, sun.target)
   const nooks = createNooks(game, household.nooks)
+  const hatchBox = new THREE.Box3(HATCH.clone().subScalar(0.9), HATCH.clone().addScalar(0.9)).expandByVector(V(0, 0, -0.5))
+  const hatchTop = V(0, 2.95, FRONT + 0.7)
 
   const drive = createPatch({ who: CONNIE, size: DRIVEWAY, at: [DRIVEWAY.x, 0.022, DRIVEWAY.z], faces: 'up', mess: 'grime', bits: leaves() })
   const glass = createPatch({ who: OPHELIA, size: GLASS, at: [GLASS.x, GLASS.y, FRONT + 0.03], faces: 0, mess: 'grime' })
@@ -142,10 +146,16 @@ export function createFloorunderPlace(game) {
   paper.visible = news.visible = false
   scene.add(paper, news)
   let falling = null // { t, on: 'air', 'face' or 'bin' }
+  // Once he has a friend, the sign has to go.
+  const welcome = mesh(new THREE.PlaneGeometry(1.36, 0.5), toon(0xffffff, { rim: 0, map: sign(680, 250, '#fff3a8', '#d1286a', [['ONE VISITOR', 92], ['bring your own breath', 46]]) }), [0, 2.62, FRONT + 0.085], [0, 0, 0.04], { cast: false })
+  welcome.visible = false
+  scene.add(welcome)
 
   const accepted = () => Boolean(session().jobs()[JOB.id])
   const done = () => session().jobs()[JOB.id] === 'done'
   const equipped = () => game.equipped(JOB.id)
+  // Whether he needs Clean indoors: a problem, a party or a present.
+  const inside = () => done() && wantedBy(session(), JOB.id) && (session().perfect(JOB.id) || !session().doneForToday())
   const ready = accepted
   const line = (text, speaker = FLOORUNDER) => ({ speaker, text })
   const distance = () => Math.hypot(clean.body.x - fish.at.x, clean.body.z - fish.at.z)
@@ -266,11 +276,11 @@ export function createFloorunderPlace(game) {
     scoot.stop()
     settled = false
     standing = 5
-    say(FLOORUNDER, done() ? 'chat' : equipped() ? 'waiting' : 'noWater')
-    if (!done()) screen.hint(whatNow(), 9)
+    say(FLOORUNDER, inside() ? 'inside' : done() ? 'chat' : equipped() ? 'waiting' : 'noWater')
+    if (!done() || inside()) screen.hint(whatNow(), 9)
   }
   const next = () => JOB.tasks.find(({ id }) => session().cleanliness(id) < 1)?.id
-  const whatNow = () => words.next[next()] ?? words.allDone
+  const whatNow = () => (inside() ? words.inside : words.next[next()] ?? words.allDone)
   const withWater = (hint) => (equipped() ? hint : words.noWater)
   const words = {
     fresh: { title: "Mr. Floorunder's", blurb: '', go: 'Go in' },
@@ -291,10 +301,11 @@ export function createFloorunderPlace(game) {
       glass: '<b style="color:#4df2ff">Blue</b>: power washer.',
       laundry: '<b style="color:#ff9d52">Orange</b>: press E.',
     },
-    pick: 'Everything is done here. For now',
+    get pick() { return inside() ? words.inside : 'Everything is done here. For now' },
+    inside: 'Something is wrong INSIDE the house. Follow the arrow to the <b>red hatch</b> and press <kbd>E</kbd> to swim in',
     tomorrow: 'That is enough for one day. Go home and get some sleep',
     get nothing() { return this.allDone },
-    allDone: 'You can see his spot from SPACE. Follow the arrow to the gate, or press <kbd>R</kbd> to get everything dirty again for fun',
+    get allDone() { return inside() ? words.inside : 'You can see his spot from SPACE. Follow the arrow to the gate, or press <kbd>R</kbd> to get everything dirty again for fun' },
     full: { rag: 'Your rag is FILTHY. Wash it at the next house', vacuum: 'The vacuum is STUFFED. Empty it at the next house', duster: 'The duster is all cobweb. Shake it out at the next house' },
     takeRag: 'Your rag is still in the wash. There are clean ones in every house',
     goes: { basket: 'toss it in Ricky Cycle' },
@@ -429,6 +440,11 @@ export function createFloorunderPlace(game) {
     blocks: (y) => [...FLOUNDER_HOUSE.blocks(y), ricky.collider],
     start: { x: 0, z: 5.5, yaw: 0, pitch: -0.12 },
     arrive: { x: 0, z: 5.5, yaw: 0, pitch: -0.12 },
+    // Out of the hatch, or in by the gate.
+    arriveFrom: (from) => (from === JOB.inside.place ? { x: 0, z: FRONT + 1.5, yaw: Math.PI, pitch: 0 } : { x: 0, z: 5.5, yaw: 0, pitch: -0.12 }),
+    get ways() {
+      return [{ box: this.door.box, to: this.leadsTo }, { box: hatchBox, to: () => leadsTo(JOB.id, session().jobs(), 'hatch') }]
+    },
     door: { box: new THREE.Box3(V(-1.3, 0, OUTSIDE.maxZ - 0.1), V(1.3, 1.4, OUTSIDE.maxZ + 0.25)), top: V(0, 1.45, OUTSIDE.maxZ - 0.1) },
     chores: {
       ...game.choresFrom(places),
@@ -440,9 +456,13 @@ export function createFloorunderPlace(game) {
     showAll() {
       drive.showAll()
       glass.showAll()
+      welcome.visible = true
       paper.visible = news.visible = true
     },
-    hideAgain: () => (paper.visible = news.visible = false),
+    hideAgain() {
+      paper.visible = news.visible = false
+      welcome.visible = done()
+    },
 
     open(seed) {
       const { mess, grown, ...setup } = JOB.open(seed)
@@ -465,10 +485,19 @@ export function createFloorunderPlace(game) {
             scoot.put(x, z, Math.random() * 6)
           }
           settle(true)
+          welcome.visible = done()
         },
       }
     },
-    arrived() {
+    arrived(from) {
+      if (from === JOB.inside.place) {
+        particles.bubbles(clean.body.clone().setY(1), 40, 1.1)
+        sound.sploort()
+        leaving = !inside()
+        say(FLOORUNDER, 'sawOut')
+        return screen.hint(inside() ? words.inside : 'Phew, AIR! Follow the arrow to the gate', 9)
+      }
+      if (inside()) return (say(FLOORUNDER, 'inside'), screen.hint(words.inside, 14))
       if (!accepted()) return screen.hint('Hello? There is nobody home. Or IS there? Watch your step', 9)
       say(FLOORUNDER, done() ? 'chat' : equipped() ? 'waiting' : 'noWater')
       if (!done()) screen.hint(whatNow(), 12)
@@ -502,6 +531,7 @@ export function createFloorunderPlace(game) {
         onEnd() {
           meeting = false
           leaving = true
+          welcome.visible = true
           if (falling) falling = { t: 0, on: 'bin' }
           paper.visible = false
           news.visible = Boolean(falling)
@@ -556,6 +586,7 @@ export function createFloorunderPlace(game) {
     guide() {
       if (screen.talking) return null
       if (!accepted()) return waited > 24 ? V(fish.at.x, 0.75, fish.at.z) : null
+      if (inside() && !leaving) return hatchTop
       if (seeking > 0 && next() === 'glass') return V(GLASS.x, GLASS.y + 0.4, FRONT + 0.4)
       if (Math.hypot(clean.body.x, clean.body.z - OUTSIDE.maxZ) < 1.8) leaving = false
       return leaving || (!equipped() && waited > 6) ? this.door.top : null

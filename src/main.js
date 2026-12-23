@@ -5,16 +5,18 @@ import { DREAMS, MORNINGS, POSTER, RANKS } from './content.js'
 import { createPointer } from './bin.js'
 import { memory } from './memory.js'
 import { FOLKS, HOUSES, JOBS, PROBLEMS } from './jobs.js'
+import { FLOUNDER_FRIENDSHIP } from './flounderchats.js'
 import { GOSSIP } from './gossip.js'
 import { SECOND_WIND } from './herchats.js'
 import { createBackRoom } from './backroom.js'
 import { createFamilyPlace } from './family.js'
 import { createGermaphobePlace } from './germaphobe.js'
 import { createFloorunderPlace } from './floorunder.js'
+import { createAquariumPlace } from './aquarium.js'
 import { createTownPlace } from './town.js'
 import { createShopPlace } from './shop.js'
 import { CAR, howFar } from './wares.js'
-import { homeOf, letsIn, wakesUpAt, worksFor } from './homes.js'
+import { homeOf, houseOf, letsIn, placesOf, wakesUpAt, worksFor } from './homes.js'
 import { createCash } from './cash.js'
 import { createHaul } from './haul.js'
 import { LENS, createClean } from './clean.js'
@@ -40,12 +42,14 @@ const reaction = (who) => (tool === 'washer' && !who.washed ? 'sprayed' : REACTI
 const FAR = 5.2 // meters that the water still has some strength left
 const FULL_WORD = { rag: 'dirty', vacuum: 'full', duster: 'full' }
 // Every place there is, by the name it's saved under. He starts in the first one.
-const PLACES = { room: createBackRoom, family: createFamilyPlace, germaphobe: createGermaphobePlace, floorunder: createFloorunderPlace, town: createTownPlace, shop: createShopPlace }
+const PLACES = { room: createBackRoom, family: createFamilyPlace, germaphobe: createGermaphobePlace, floorunder: createFloorunderPlace, aquarium: createAquariumPlace, town: createTownPlace, shop: createShopPlace }
 // What the way to somewhere looks like, if nobody there is paying him.
 const WALKS = {
   home: ['Home', "You didn't touch a single railing. She'd be proud."],
   family: ['Home', 'It smells like lemons. It gets fizzier. Somebody is at the window.'],
   room: ['The laundromat', 'You can hear Bin-jamin complaining through the door.'],
+  aquarium: ["Inside Mr. Floorunder's", 'Breathe in. Hold it. No, longer than that.'],
+  out: ['Up you go', 'Shake yourself off. Not on HIM.'],
   shop: ["Sir Plus's shop", 'A bell rings. Then nine more bells ring. He bought a lot of bells.'],
 }
 // Going out for a walk. Muckingham has a few things to say about itself.
@@ -258,7 +262,8 @@ function enter(name, { through = false, pockets } = {}) {
   home.scene.add(crew)
   camera.far = home.far ?? 110
   camera.updateProjectionMatrix()
-  clean.enter({ bounds: home.plan.bounds, colliders: home.colliders, blocks: home.blocks, ground: home.plan.ground, within: home.within, at: through ? home.arriveFrom?.(from) ?? home.arrive : home.startsAt?.(records[name]) ?? home.start })
+  clean.enter({ bounds: home.plan.bounds, colliders: home.colliders, blocks: home.blocks, ground: home.plan.ground, within: home.within, water: home.water, at: through ? home.arriveFrom?.(from) ?? home.arrive : home.startsAt?.(records[name]) ?? home.start })
+  sound.dive(Boolean(home.water))
   begin({ mess: messOf(records[name]), saved: records[name].room, pockets })
   warmUp()
 }
@@ -296,6 +301,7 @@ function begin(setup) {
   toldToWipe = false
   screen.rank(RANKS[session.rank()])
   screen.golden(session.treasures().includes('golden soap'))
+  screen.wise(session.treasures().includes('pearl'))
   screen.longer(session.powers().includes(SECOND_WIND.name))
   if (!session.tools().includes(tool)) choose('rag')
   game.showTools()
@@ -440,7 +446,7 @@ function answer() {
     onEnd() {
       onCall = null
       sound.hangup()
-      screen.hint(`${back ? 'She needs you again' : 'Your first job'}! ${home.words.wayOut} and press <kbd>E</kbd>`, 12)
+      screen.hint(`${back ? `${job.who.name} needs you again` : 'Your first job'}! ${home.words.wayOut} and press <kbd>E</kbd>`, 12)
     },
   })
   save()
@@ -451,12 +457,12 @@ let settling = false // whether they're still talking about the job he just did
 function jobList() {
   // The house he's in. Anywhere else, the one that needs him most.
   const jobs = session.jobs()
-  const id = jobs[at] ? at : worksFor(session, game.equipped) ?? Object.keys(jobs).at(-1)
+  const id = jobs[houseOf(at)] ? houseOf(at) : worksFor(session, game.equipped) ?? Object.keys(jobs).at(-1)
   const state = jobs[id]
   const job = JOBS[id]
   if (!job || onCall) return null
-  const here = at === id
-  const did = here ? (task) => session.cleanliness(task) === 1 : (task) => Boolean(records[id].done?.includes?.(task))
+  const here = houseOf(at) === id
+  const did = (task) => (here && Object.hasOwn(home.chores, task) ? session.cleanliness(task) === 1 : placesOf(id).some((place) => records[place]?.done?.includes?.(task)))
   const paid = state === 'done'
   if (!screen.talking) settling = false
   if (paid && !wages && !owed && !(here && settling)) {
@@ -486,7 +492,7 @@ function jobList() {
       }
     }
   }
-  if (paid && (!here || mess || !job.tasks.every((task) => did(task.id)))) return null
+  if (paid && (at !== id || mess || !job.tasks.every((task) => did(task.id)))) return null
   return { title: job.list, pays: job.pays, paid: paid && !wages, tasks: job.tasks.map(({ id: task, words }) => ({ words, done: did(task) })), note: game.equipped(id) ? '' : job.lacking }
 }
 
@@ -499,7 +505,7 @@ function setOff(to) {
   stopScrubbing()
   keys.clear()
   sound.door()
-  const words = to === 'town' ? [TOWN, pick(OUTINGS, outings++)] : JOBS[to]?.walk ?? WALKS[to === 'room' && homeOf(session.jobs()) === 'room' ? 'home' : to]
+  const words = houseOf(at) === to && at !== to ? WALKS.out : to === 'town' ? [TOWN, pick(OUTINGS, outings++)] : JOBS[to]?.walk ?? WALKS[to === 'room' && homeOf(session.jobs()) === 'room' ? 'home' : to]
   trip = { to, from: at, time: 0, there: false, words }
 }
 function travel(dt) {
@@ -531,7 +537,7 @@ function travel(dt) {
 // Picks the next problem on the list.
 function nextProblem() {
   // In a house, that's what is wrong there. Anywhere else, it's everybody's.
-  const houses = session.jobs()[at] ? [at] : Object.keys(session.jobs())
+  const houses = session.jobs()[houseOf(at)] ? [houseOf(at)] : Object.keys(session.jobs())
   const left = houses.flatMap((house) => session.problems(house)).filter(({ solved }) => !solved)
   if (!left.length || screen.talking) return
   if (session.doneForToday()) return home.tomorrow()
@@ -588,7 +594,7 @@ function doorJob(ray) {
   for (const { box, to: leads } of home.ways ?? [{ box: home.door.box, to: home.leadsTo }]) {
     const to = leads()
     if (!to || !ray.intersectBox(box, doorway) || doorway.distanceTo(ray.origin) > Math.min(2.4, sight(ray) + 0.2)) continue
-    return { words: to === 'town' ? 'go out into town' : to === homeOf(session.jobs()) ? 'go home' : to === 'room' ? 'go to the laundromat' : `go into ${JOBS[to]?.place ?? WALKS[to][0]}`, run: () => setOff(to) }
+    return { words: houseOf(to) !== to ? 'swim inside' : houseOf(at) === to ? 'swim out' : to === 'town' ? 'go out into town' : to === homeOf(session.jobs()) ? 'go home' : to === 'room' ? 'go to the laundromat' : `go into ${JOBS[to]?.place ?? WALKS[to][0]}`, run: () => setOff(to) }
   }
   return null
 }
@@ -976,6 +982,7 @@ addEventListener('keydown', (event) => {
     if (home.armful?.holding) home.armful.leave()
     choose(TOOLS[event.code.at(-1) - 1])
   }
+  if (event.code === 'KeyC') bellySlide()
   if (event.code === 'KeyE') useHand()
   if (event.code === 'KeyF') treats.use()
   if (event.code === 'Tab') nextProblem()
@@ -1050,6 +1057,33 @@ function bother({ thing, along }, ray) {
   } else say(thing.who, tool === 'rag' ? 'poked' : reaction(thing.who))
 }
 
+// --- The belly-slide ---
+
+let slid = {} // where he was on every floor he's sliding over
+function bellySlide() {
+  if (home.water || !session.powers().includes(FLOUNDER_FRIENDSHIP.power.name) || armful() || session.carryingBin()) return
+  if (!clean.slide()) return clean.sliding || screen.hint('For a belly-slide, run first: hold <kbd>Shift</kbd> and then press <kbd>C</kbd>', 5)
+  stopScrubbing()
+  slid = {}
+  sound.squeaky()
+  sound.whee(0.9)
+}
+// Whatever is under his belly comes along with it.
+function swab(dt) {
+  const now = {}
+  for (const [id, place] of Object.entries(home.places)) {
+    const spot = place.under?.(clean.body)
+    if (!spot) continue
+    now[id] = spot
+    if (!slid[id] || !home.ready() || !session.slide({ surface: id, from: slid[id], to: spot })) continue
+    place.show(session.dirtPicture(id))
+    particles.dust(place.toWorld(spot, 0.05), new THREE.Vector3(), 2)
+  }
+  slid = now
+  if (Math.random() < dt * 55) particles.bubbles(nearby.copy(clean.body).setY(clean.body.y + 0.1), 2, 0.7)
+}
+const nearby = new THREE.Vector3()
+
 // --- The power washer ---
 
 const water = { to: new THREE.Vector3(), normal: new THREE.Vector3(), hits: false, someone: null }
@@ -1105,6 +1139,7 @@ function hose(ray, hit, someone, spot) {
   }
   water.to.copy(ray.origin).addScaledVector(ray.direction, far)
 }
+const overhead = (place) => place.normal?.([0, 0]).y < -0.5
 // Pierre can't keep quiet while he's working.
 let hosed = 0 // seconds of it
 let nextWord = 2 // and when he has something to say again
@@ -1132,6 +1167,18 @@ function soak(dt, hit) {
   lastSoaking = time
 }
 
+// Under water, a long tool just floats along in front of him, until it bumps into something.
+function floats(ray) {
+  const at = camera.position.clone().addScaledVector(ray.direction, 0.5)
+  const step = ray.direction.clone().multiplyScalar(0.07)
+  for (let i = 0; i < 12; i++) {
+    at.add(step)
+    if (!layout.furniture.some((solid) => solid.containsPoint(at))) continue
+    at.sub(step)
+    break
+  }
+  return at.addScaledVector(nearby.set(Math.cos(clean.look.yaw), 0, -Math.sin(clean.look.yaw)), 0.16).setY(at.y - 0.16)
+}
 // Where the end of a long tool goes when it isn't cleaning.
 function restingReach(ray, hit, fits) {
   const inTheWay = home.blocks?.(clean.body.y) ?? home.colliders
@@ -1141,11 +1188,12 @@ function restingReach(ray, hit, fits) {
     Math.min(bounds.height - 0.06, Math.max((bounds.floor ?? 0) + 0.01, at.y)),
     Math.min(bounds.maxZ - 0.1, Math.max(bounds.minZ + 0.1, at.z)),
   )
-  if (fits) return { at: home.places[hit.id].toWorld(hit.spot, tool === 'duster' ? 0.24 : 0), grounded: true }
+  if (fits) return { at: home.places[hit.id].toWorld(hit.spot, tool === 'duster' ? 0.24 : 0), grounded: true, above: overhead(home.places[hit.id]) }
   const someone = scrub.on && someoneBefore(hit, ray)
   if (someone) return { at: inRoom(ray.origin.clone().addScaledVector(ray.direction, someone.along * 0.85)), grounded: false }
   if (scrub.on && hit && home.places[hit.id].mess !== 'cobwebs' && home.places[hit.id].mess !== 'crumbs') return { at: home.places[hit.id].toWorld(hit.spot, 0.06), grounded: false }
   const ahead = new THREE.Vector3(-Math.sin(clean.look.yaw), 0, -Math.cos(clean.look.yaw))
+  if (home.water && tool !== 'duster') return { at: inRoom(floats(ray)), grounded: false }
   if (tool === 'duster') {
     const at = camera.position.clone().addScaledVector(ray.direction, 1.05).addScaledVector(new THREE.Vector3(-ahead.z, 0, ahead.x), 0.34)
     at.y += 0.27
@@ -1189,6 +1237,7 @@ function tick(dt) {
   const walk = {
     x: free() ? down('KeyD', 'ArrowRight') - down('KeyA', 'ArrowLeft') : 0,
     z: free() ? down('KeyS', 'ArrowDown') - down('KeyW', 'ArrowUp') : 0,
+    up: free() && home.water ? down('Space') - down('KeyC') : 0,
     run: !scrub.on && down('ShiftLeft', 'ShiftRight') > 0,
     drag: armful()?.drag, // some things don't want to come along
   }
@@ -1294,6 +1343,10 @@ function tick(dt) {
     if (hosing && jet.lands) soak(dt, hit)
     if (hosing && wipe) pierreWorks(dt)
   }
+  // Under water, everything pushes back.
+  if (hosing) clean.drift(ray.direction, -2.2 * dt)
+  if (running) clean.drift(ray.direction, 0.9 * dt)
+  for (const id of session.scrubbed()) home.places[id]?.show(session.dirtPicture(id)) // soap that carries on by itself
   sound.washer(hosing, jet.lands && water.hits ? 1 : 0)
   sound.vacuum(running, wipe ? Math.min(1, 0.35 + speed * 0.5) : 0)
   if (free() && (squirts.on || squirts.owed) && (squirts.wait -= dt) <= 0) {
@@ -1313,7 +1366,7 @@ function tick(dt) {
       continue
     }
     if (event.type === 'missed') {
-      screen.hint('She hung up. She will try again. She always tries again', 5)
+      screen.hint('Too late, they hung up. They will try again. They always try again', 5)
       sound.hangup()
       continue
     }
@@ -1461,7 +1514,7 @@ function tick(dt) {
     walk, ride, wipe: hosing ? null : wipe, scrubbing: speed > 0.2, calm,
     hosing, buddy: mouth.speaker?.name === PIERRE.name && session.tools().includes('washer') ? mouth.open : null,
     aimAt: tool === 'washer' ? water.to : tool === 'spray' && free() ? (hit ? home.places[hit.id].toWorld(hit.spot) : ray.origin.clone().addScaledVector(ray.direction, 2.2)) : null,
-    reach: wipe ? { at: wipe.at, grounded: true }
+    reach: wipe ? { at: wipe.at, grounded: true, above: wipe.normal?.y < -0.5 }
       : emptying ? { at: emptying.into.mouth.clone().setY(emptying.into.mouth.y + 0.3 + (calm ? 0 : 0.05 * Math.sin(time * 38))), grounded: false }
         : restingReach(ray, hit, fits),
     running: running || Boolean(emptying && tool === 'vacuum'),
@@ -1481,13 +1534,21 @@ function tick(dt) {
       sound.thud(0.22)
       if (!calm) home.jolt()
     },
+    // On his belly, into something.
+    onBump() {
+      sound.thud(0.5)
+      sound.boing()
+      particles.stars(camera.localToWorld(new THREE.Vector3(0, -0.1, -0.7)), 12, 0.6)
+      if (!calm) home.jolt()
+    },
   })
+  if (clean.sliding) swab(dt)
   jet.update(dt, { on: hosing, from: clean.nozzle(), to: water.to, normal: water.hits ? water.normal : null, calm })
   haul.update(dt)
   treats.update(dt, { calm, lookAt: camera.position })
   camera.getWorldDirection(world.gaze)
   world.lookAt.copy(wipe ? wipe.at : running ? clean.tip : camera.position)
-  const nozzle = running && clean.tip.y - clean.body.y < 0.3 ? clean.tip : null
+  const nozzle = running && (home.water || clean.tip.y - clean.body.y < 0.3) ? clean.tip : null
   for (const place of Object.values(home.places)) {
     place.talking = mouth.speaker === place.who ? mouth.open : 0
     place.update(dt, { lookAt: world.lookAt, camera, calm, nozzle })

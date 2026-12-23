@@ -111,7 +111,7 @@ function guest(body, look, say, at, more = {}) {
   root.position.set(...at)
   return { root, look, say, at: V(...at), kick: 0, ...more }
 }
-function goldfish() {
+export function goldfish() {
   const gold = toon(0xff8c33, { rim: 0.6 })
   const light = toon(0xffc06b, { rim: 0.5, side: THREE.DoubleSide })
   const look = eyes(0.12, 0xff8c33, [[-0.13, 0.08, 0.2], [0.13, 0.08, 0.2]])
@@ -125,7 +125,7 @@ function goldfish() {
     },
   })
 }
-function pufferfish() {
+export function pufferfish() {
   const skin = toon(0xffdf7a, { rim: 0.5 })
   const spikes = moving(group())
   const spots = Array.from({ length: 46 }, (_, i) => {
@@ -158,7 +158,7 @@ function pufferfish() {
     },
   })
 }
-function octopus() {
+export function octopus() {
   const skin = toon(0xb86fe0, { rim: 0.6 })
   const look = eyes(0.1, 0xb86fe0, [[-0.11, 0.1, 0.2], [0.11, 0.1, 0.2]], { sleepy: 0.18 })
   const lips = mouth(0.045, [0, -0.05, 0.235], 0x4a1240, 1.5)

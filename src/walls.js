@@ -82,10 +82,11 @@ export function townView() {
   })
 }
 
-// A wall lying along x, from the floor up, with its near side at z = 0. Doors are gaps, windows are round holes. A door with a sill starts that high up.
-export function wallWith(length, height, thick, { doors = [], windows = [] } = {}) {
+// A wall lying along x, from the floor up, with its near side at z = 0. Doors are gaps, windows are round holes. A door with a sill starts that high up, and can be round.
+// past: how far it goes on around the corner, on the left and on the right.
+export function wallWith(length, height, thick, { doors = [], windows = [], past: [left, right] = [0, 0] } = {}) {
   const wall = new THREE.Shape()
-  wall.moveTo(-length / 2, 0)
+  wall.moveTo(-length / 2 - left, 0)
   for (const { x, width, height: up, sill } of [...doors].sort((a, b) => a.x - b.x)) {
     if (sill) continue
     wall.lineTo(x - width / 2, 0)
@@ -93,17 +94,21 @@ export function wallWith(length, height, thick, { doors = [], windows = [] } = {
     wall.lineTo(x + width / 2, up)
     wall.lineTo(x + width / 2, 0)
   }
-  wall.lineTo(length / 2, 0)
-  wall.lineTo(length / 2, height)
-  wall.lineTo(-length / 2, height)
-  for (const { x, width, height: up, sill } of doors) {
+  wall.lineTo(length / 2 + right, 0)
+  wall.lineTo(length / 2 + right, height)
+  wall.lineTo(-length / 2 - left, height)
+  for (const { x, width, height: up, sill, round } of doors) {
     if (!sill) continue
     const hole = new THREE.Path()
+    wall.holes.push(hole)
+    if (round) {
+      hole.absarc(x, sill + up / 2, width / 2, 0, Math.PI * 2)
+      continue
+    }
     hole.moveTo(x - width / 2, sill)
     hole.lineTo(x - width / 2, sill + up)
     hole.lineTo(x + width / 2, sill + up)
     hole.lineTo(x + width / 2, sill)
-    wall.holes.push(hole)
   }
   for (const { x, up, radius = 0.5 } of windows) {
     const hole = new THREE.Path()
@@ -121,7 +126,7 @@ const SIDES = {
   west: { turn: Math.PI / 2, along: -1, runs: 'z', at: ({ minX }) => minX },
 }
 // A whole empty room: floor, ceiling, walls with holes in them, and the trim.
-// house: doors come from here. thin: the sides it shares with other rooms. windows: { side: [{ at, up, radius }] }. gaps: { side: [{ at, width, height }] }.
+// house: doors come from here. thin: the sides it shares with other rooms. windows: { side: [{ at, up, radius }] }. gaps: { side: [{ at, width, height, floor, round }] }.
 // wall, floor: textures that repeat every 1.5 m and every so many tiles.
 export function shell(room, storey, { house, thin = [], windows = {}, gaps = {}, wall, floor, tile = 1.95, ceiling = 0xfff3fb, board = 0xffffff, rail = 0xff5f93, post = 0xe3d3ff }) {
   const { minX, maxX, minZ, maxZ, floor: level = 0, tall: height = storey } = room
@@ -142,8 +147,10 @@ export function shell(room, storey, { house, thin = [], windows = {}, gaps = {},
     const doors = [
       ...house.doors.filter((door) => door.across === across && Math.abs(door[across] - spot) < 0.15 && door.at > from && door.at < to && door.floor >= level && door.floor < level + height),
       ...(gaps[name] ?? []),
-    ].map((door) => ({ x: local(door.at), width: door.width, height: door.height, sill: (door.floor ?? level) - level }))
-    const side = group(mesh(wallWith(length + (runs === 'x' ? 0.4 : 0), height, out(name), { doors, windows: (windows[name] ?? []).map((each) => ({ ...each, x: local(each.at) })) }), paper))
+    ].map((door) => ({ x: local(door.at), width: door.width, height: door.height, sill: (door.floor ?? level) - level, round: door.round }))
+    // Never as far as the room next door: two walls in the same spot flicker.
+    const past = runs === 'z' ? [0, 0] : along > 0 ? [out('west'), out('east')] : [out('east'), out('west')]
+    const side = group(mesh(wallWith(length, height, out(name), { past, doors, windows: (windows[name] ?? []).map((each) => ({ ...each, x: local(each.at) })) }), paper))
     side.position.set(runs === 'x' ? middle : spot, 0, runs === 'x' ? spot : middle)
     side.rotation.y = turn
     // The trim stops at doorways.

@@ -1,6 +1,7 @@
 // Every sound is made here, in code. Scrubbing back and forth plays a little tune.
 import { CHORDS, createMoods, note } from './music.js'
 
+const [OVER, UNDER] = [20000, 2300] // how high sounds still get through, in air and in water
 const SCALE = [0, 2, 4, 7, 9] // five friendly notes that never clash
 
 export function createSound() {
@@ -13,6 +14,8 @@ export function createSound() {
   let wheels
   let lastRattle = 0
   let volume = 0.7
+  let depth = null
+  let diving = false
   let step = 0
   let beat = 0
   let nextBeat = 0
@@ -26,7 +29,12 @@ export function createSound() {
     const limiter = audio.createDynamicsCompressor()
     master = audio.createGain()
     master.gain.value = volume
-    master.connect(limiter).connect(audio.destination)
+    // Everything sounds further away under water.
+    depth = audio.createBiquadFilter()
+    depth.type = 'lowpass'
+    depth.Q.value = 0.4
+    depth.frequency.value = diving ? UNDER : OVER
+    master.connect(depth).connect(limiter).connect(audio.destination)
     noise = audio.createBuffer(1, audio.sampleRate * 2, audio.sampleRate)
     const data = noise.getChannelData(0)
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
@@ -178,6 +186,12 @@ export function createSound() {
       if (master) master.gain.setTargetAtTime(value, audio.currentTime, 0.03)
     },
 
+    // Whether his ears are full of water.
+    dive(on) {
+      diving = on
+      depth?.frequency.setTargetAtTime(on ? UNDER : OVER, audio.currentTime, 0.12)
+    },
+
     // Spins up and winds down. load: 0 to 1, how much it is working.
     vacuum(running, load) {
       if (!vacuum) return
@@ -272,6 +286,12 @@ export function createSound() {
       const hz = 88 + Math.random() * 34
       for (let i = 0; i < 11; i++) tone({ from: hz * (1.5 - i * 0.03 + Math.random() * 0.1), to: hz * (1.1 - i * 0.03), after: i * 0.052, length: 0.06, loud: 0.42 - i * 0.024, type: 'sawtooth', vowel: [[430, 1.7], [980, 1]] })
       tone({ from: hz * 1.1, to: hz * 2.3, after: 0.58, length: 0.12, loud: 0.12, type: 'sawtooth', vowel: [[700, 1.6], [1500, 1]] })
+    },
+    // Air on its way out of somebody, one flutter at a time. empty: from 0 to 1, and it only gets higher.
+    raspberry(empty) {
+      const hz = 105 + empty * 210 + Math.random() * 26
+      tone({ from: hz * 1.12, to: hz * 0.86, length: 0.09, loud: 0.75, type: 'sawtooth', vowel: [[620 + empty * 700, 1.5], [1600 + empty * 900, 0.8]] })
+      hiss({ hz: 1500 + empty * 2200, length: 0.09, loud: 0.2, q: 0.6 })
     },
     // A sad, stuffed little parp: this tool is full.
     stuffed() {

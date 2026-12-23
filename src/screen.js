@@ -184,6 +184,8 @@ export function createScreen({ settings, onStart, onStartOver, onSetting, onLett
     },
     // Whether that soap is made of gold.
     golden: (on) => soap.classList.toggle('golden', on),
+    // Whether a pearl keeps an eye on his tools.
+    wise: (on) => find('tools').classList.toggle('wise', on),
     // Whether somebody gave him some of theirs, which makes it a longer piece of soap.
     longer: (on) => find('energy').classList.toggle('longer', on),
     // What the name badge says about Clean.

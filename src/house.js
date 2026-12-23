@@ -12,9 +12,9 @@ const HEAD = 1.5 // from someone's feet to the top of their head
 // hollow: there's room underneath. A solid that is low is only in the way of who could walk into it, not of who stands above it.
 // doors: [{ id, between: [room, room], at, width, height }]. at: how far along the wall, in x or z, whichever way the wall runs.
 // outside: the box of ground all around the house, if you can go there. A door to it says which side of its room it's on.
-// arch: a doorway without a door in it.
+// arch: a doorway without a door in it. round: a hole you can look through from anywhere. sill: how high up it starts, for those who don't need the floor.
 export function createHouse({ height, rooms: indoors, outside, doors, solids = [], ...more }) {
-  const rooms = { ...indoors, ...(outside && { outside: { ...outside, tall: OVERHEAD } }) } // last, because it's everywhere the others aren't
+  const rooms = { ...Object.fromEntries(Object.entries(indoors).map(([name, room]) => [name, { tall: height, ...room }])), ...(outside && { outside: { ...outside, tall: OVERHEAD } }) } // last, because it's everywhere the others aren't
   const names = Object.keys(rooms)
   const all = Object.values(rooms)
   const base = ({ floor = 0 }) => floor
@@ -26,7 +26,7 @@ export function createHouse({ height, rooms: indoors, outside, doors, solids = [
   // across: the way you walk through it.
   const placed = doors.map((door) => {
     const [a, b] = door.between.map((name) => rooms[name])
-    const floor = Math.max(base(a), base(b))
+    const floor = Math.max(base(a), base(b)) + (door.sill ?? 0)
     if (door.side) {
       const [across, edge, out] = { east: ['x', 'maxX', 1], west: ['x', 'minX', -1], south: ['z', 'maxZ', 1], north: ['z', 'minZ', -1] }[door.side]
       const middle = a[edge] + (out * THICK) / 2
@@ -143,9 +143,10 @@ export function createHouse({ height, rooms: indoors, outside, doors, solids = [
       const bent = new Set() // the ones behind an archway: that's as far as you can look
       for (const room of rooms) {
         for (const next of nextTo(room)) {
-          if (rooms.includes(next.room) || !inView(next.door) || (next.door.arch ? bent.has(room) : !open.includes(next.door.id))) continue
+          const { arch, round } = next.door
+          if (rooms.includes(next.room) || !inView(next.door) || (arch ? !round && bent.has(room) : !open.includes(next.door.id))) continue
           rooms.push(next.room)
-          if (next.door.arch || bent.has(room)) bent.add(next.room)
+          if ((arch && !round) || bent.has(room)) bent.add(next.room)
         }
       }
       return rooms

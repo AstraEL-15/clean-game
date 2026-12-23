@@ -127,7 +127,7 @@ export function createVacuum() {
       shell.color.set(fancy ? 0x5b3a94 : COLORS.teal)
     },
     gulp: () => (gulp.speed = 3.4),
-    place(dt, { hand, tip, camera, running, grounded, calm, full }) {
+    place(dt, { hand, tip, camera, running, grounded, above, calm, full }) {
       time += dt
       flat.set(tip.x - hand.x, 0, tip.z - hand.z)
       if (flat.lengthSq() > 0.01) {
@@ -137,7 +137,7 @@ export function createVacuum() {
       const buzz = running && !calm ? 1 : 0
       head.position.copy(tip)
       head.position.y += Math.sin(time * 71) * 0.0025 * buzz
-      head.rotation.set(grounded ? 0 : 0.5, yaw, Math.sin(time * 63) * 0.012 * buzz, 'YXZ')
+      head.rotation.set(grounded ? 0 : 0.5, yaw, (above ? Math.PI : 0) + Math.sin(time * 63) * 0.012 * buzz, 'YXZ') // above: on a ceiling
       const tall = clamp(gulp.update(dt), 0.6, 1.5)
       head.scale.set(1 + (tall - 1) * 0.35, tall, 1 + (tall - 1) * 0.35)
       head.updateMatrixWorld()

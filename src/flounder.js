@@ -1,13 +1,15 @@
 // Mr. Floorunder's body: as flat as a doormat, with both eyes on top, and a skin that turns into whatever he's lying on.
 import * as THREE from 'three'
-import { GooglyEye, Spring, clamp, ease, group, mesh, smooth, toon } from './look.js'
+import { GooglyEye, Spring, clamp, ease, group, mesh, mix, smooth, toon } from './look.js'
 import { moving } from './melt.js'
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
 const TALL = 1.12 // from his tail to the top of his head
 const MIDDLE = 0.62 // how far up that his middle is
 // What he can look like, in the order the paint below knows them.
-const SKINS = ['himself', 'grime', 'driveway', 'lawn', 'panic', 'yellow']
+const SKINS = ['himself', 'grime', 'driveway', 'lawn', 'panic', 'yellow', 'waves', 'sand']
+const FLAT = [0.4, 0.45, 0.05] // half of him, each way
+const ROUND = 0.94 // the same, any way, once there's far too much air in him
 
 // His outline, tail down. grow: how much wider. wavy: for the frill around the edge.
 function outline(grow, wavy = 0) {
@@ -55,7 +57,12 @@ export function createFlounder() {
               float flash = step(.5, fract(uTime * 5.));
               return mix(mix(vec3(.02, .01, .05), vec3(1.), check), mix(vec3(1., .85, .05), vec3(.95, .08, .3), check), flash);
             }
-            return vec3(1., .72, .02) * (.92 + .1 * fine);
+            if (kind < 5.5) return vec3(1., .72, .02) * (.92 + .1 * fine);
+            if (kind < 6.5) { // the wallpaper, more or less
+              float wave = abs(fract(p.y * 5. + sin(p.x * 17.) * .09) - .5);
+              return mix(vec3(.02, .28, .31), mix(vec3(.05, .45, .43), vec3(.28, .86, .73), smoothstep(.09, .05, wave)), smoothstep(.24, .2, wave));
+            }
+            return mix(vec3(1., .72, .32), vec3(.86, .53, .2), smoothstep(.45, .7, fine)) * (.92 + .16 * big);
           }
           void main() {`)
         .replace('#include <color_fragment>', `#include <color_fragment>
@@ -96,7 +103,11 @@ export function createFlounder() {
     hand.position.set(side * 0.36, 0.58, 0.05)
     return hand
   })
-  const inner = group(body, ...eyes, ...brows, mouth, lip, tie, ...hands)
+  // Everything he is when he's full of air.
+  const ball = moving(mesh(new THREE.SphereGeometry(FLAT[1], 44, 30), scales))
+  ball.visible = false
+  const face = [...eyes, ...brows, mouth, lip, tie].map((part) => ({ part, y: part.position.y, z: part.position.z }))
+  const inner = group(body, ...eyes, ...brows, mouth, lip, tie, ...hands, ball)
   const root = group(inner)
   const squash = new Spring(1, 230, 9)
   const wave = new Spring(0, 90, 6)
@@ -117,6 +128,11 @@ export function createFlounder() {
     talking: 0,
     look: null,
     shut: 0, // from 0 to 1: how tightly he keeps his eyes closed, hoping nobody sees him
+    pitch: 0, // how steeply he swims up
+    roll: 0,
+    puff: 0, // from 0 to 1: how round he is
+    // How far it is from the middle of him to the outside.
+    get wide() { return mix(FLAT[1], ROUND, smooth(0, 1, this.puff)) },
     wriggling: 0,
     // Turns into something. at once: he already was.
     wear(name, atOnce = false) {
@@ -151,7 +167,7 @@ export function createFlounder() {
       root.position.set(at.x, at.y + 0.06 * (1 - k) + 0.02 * k + air, at.z)
       root.rotation.set(0, at.yaw, 0)
       // Lying down, his head points the way he faces.
-      inner.rotation.set(-(Math.PI / 2) * (1 - k) + spin + wag * 0.03 * k, 0, wag * 0.05 * k + Math.sin(time * 17) * 0.13 * wriggle)
+      inner.rotation.set(-(Math.PI / 2) * (1 - k) + spin + this.pitch + wag * 0.03 * k, 0, this.roll + wag * 0.05 * k + Math.sin(time * 17) * 0.13 * wriggle)
       inner.scale.set((1 + (1 - tall) * 0.4) * (1 - 0.05 * wriggle), tall, 1 + (tall - 1) * 0.6 + breath * 4 * (1 - k))
       // He turns around his middle, not around his tail.
       const [y, z] = [MIDDLE * (1 - k), 0]
@@ -159,7 +175,19 @@ export function createFlounder() {
       inner.position.sub(V(0, y, z).applyEuler(inner.rotation))
       if (spin) inner.position.y += MIDDLE * k * (1 - Math.cos(spin))
       root.updateMatrixWorld()
-      center.set(0, MIDDLE + 0.12, 0.05).applyMatrix4(inner.matrixWorld)
+      const fat = smooth(0, 1, this.puff)
+      const lifts = (ROUND + 0.1 - MIDDLE - 0.04) * fat // so his tail stays on the outside
+      center.set(0, MIDDLE + 0.12 * (1 - fat) + lifts, 0.05 * (1 - fat)).applyMatrix4(inner.matrixWorld)
+      ball.visible = fat > 0.01
+      const [rx, ry, rz] = FLAT.map((half) => mix(half, ROUND, fat))
+      ball.scale.set(rx / FLAT[1], ry / FLAT[1], rz / FLAT[1])
+      ball.position.y = MIDDLE + 0.04 + lifts
+      // His face stays on the outside.
+      for (const { part, y, z: usual } of face) {
+        part.position.y = y + lifts * 0.95
+        const [fx, fy] = [part.position.x / rx, (part.position.y - ball.position.y) / ry]
+        part.position.z = usual + (rz * Math.sqrt(Math.max(0, 1 - fx * fx - fy * fy)) - FLAT[2]) * (fat ? 1 : 0)
+      }
       const gasp = Math.max(this.talking, scared)
       mouth.scale.set(1 - 0.2 * gasp, 0.16 + gasp * 1.15, 1)
       lip.scale.set(1 - 0.16 * gasp, 0.3 + gasp * 1.02, 1)
@@ -169,8 +197,9 @@ export function createFlounder() {
         const side = i ? 1 : -1
         const fret = calm ? 0 : Math.sin(time * (5 + 9 * scared) + i) * (0.12 + 0.5 * scared) // wringing what he has instead of hands
         hand.rotation.set(0, 0, side * (-0.5 * k + fret - 0.7 * scared))
+        hand.position.set(side * mix(0.36, ROUND * 0.95, fat), 0.58 + lifts, 0.05)
       })
-      brows.forEach((brow, i) => (brow.position.y = (i ? 0.985 : 1.035) + 0.05 * scared + 0.012 * this.talking))
+      brows.forEach((brow, i) => (brow.position.y += 0.05 * scared + 0.012 * this.talking))
       for (const eye of eyes) {
         eye.squint = ease(eye.squint, scared ? 0 : this.shut, 9, dt)
         eye.scale.setScalar(1 + 0.35 * scared)

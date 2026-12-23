@@ -60,6 +60,16 @@ export const createMoods = ({ tone, hiss }) => ({
     if (n !== _) tone({ from: note(n, 1030), to: note(n, 1046.5), after, length: 0.26, loud: 0.026, attack: 0.03 })
   } },
 
+  // Somebody left a radio on, at the bottom of a pool.
+  aquarium: { beat: 0.31, play(i, after) {
+    const chord = [[0, 4, 7, 11], [9, 12, 16, 19], [5, 9, 12, 16], [7, 11, 14, 17]][Math.floor(i / 8) % 4]
+    if (i % 8 === 0) tone({ from: note(chord[0], 63), to: note(chord[0], 65.4), after, length: 2.3, loud: 0.15, attack: 0.12, type: 'triangle' })
+    if (i % 8 === 5) tone({ from: note(chord[2], 65.4), after, length: 0.9, loud: 0.08, attack: 0.05, type: 'triangle' })
+    const n = [0, null, 2, 1, null, 3, null, 2, 1, null, 3, null, 2, null, null, 0][i % 16]
+    if (n !== null) tone({ from: note(chord[n], 540), to: note(chord[n], 523.3), after, length: 0.6, loud: 0.036, attack: 0.012 })
+    if (i % 16 === 14) for (let b = 0; b < 3; b++) tone({ from: 420 + b * 140, to: 900 + b * 190, after: after + b * 0.09, length: 0.07, loud: 0.022 })
+  } },
+
   // The best summer anybody ever had.
   friends: { beat: 0.182, play(i, after) {
     const chord = chordAt(i)
