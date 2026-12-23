@@ -13,12 +13,13 @@ export function leadsTo(from, jobs, way) {
   return lastCaller(jobs) ? 'town' : null
 }
 // Whose door opens for him when he's in town: his own, and everybody's who ever called.
-export const letsIn = (id, jobs) => id === 'room' || id === homeOf(jobs) || Boolean(jobs[id])
+// Sir Plus opens once there's money to be made.
+export const letsIn = (id, jobs) => id === 'room' || id === homeOf(jobs) || Boolean(jobs[id]) || (id === 'shop' && Object.values(jobs).includes('done'))
 // Whether they still have something for him there: a job, a problem, a party or a present.
 export const wantedBy = (session, id) => session.jobs()[id] === 'accepted' || session.problems(id).some(({ solved }) => !solved)
   || (session.perfect(id) && (!session.celebrated(id) || session.treasure(id) === 'open'))
-// Where he should be going, if anywhere. tired: he's done for today. wanted: whoever called last still has something for him.
-export const nextStop = (jobs, { tired, wanted }) => (tired ? homeOf(jobs) : wanted ? lastCaller(jobs) : null)
+// Where he should be going, if anywhere. tired: he's done for today. wanted: whoever called last still has something for him. shopping: there's a tool he can pay for. curious: he has never been in there.
+export const nextStop = (jobs, { tired, wanted, shopping, curious }) => (tired ? homeOf(jobs) : shopping && curious ? 'shop' : wanted ? lastCaller(jobs) : shopping ? 'shop' : null)
 
 // Where he carries on, if this is where he was. A damaged save could say anything.
 export const wakesUpAt = (was, jobs, places) => (places.includes(was) && (was === 'town' ? lastCaller(jobs) : letsIn(was, jobs)) ? was : 'room')

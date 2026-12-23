@@ -209,6 +209,12 @@ export function createSound() {
       }
       hiss({ hz: 5200, length: 0.7, loud: 0.07, after: 1.02, type: 'highpass' })
     },
+    // A whoopee cushion. There's no other word for it.
+    toot() {
+      const hz = 88 + Math.random() * 34
+      for (let i = 0; i < 11; i++) tone({ from: hz * (1.5 - i * 0.03 + Math.random() * 0.1), to: hz * (1.1 - i * 0.03), after: i * 0.052, length: 0.06, loud: 0.42 - i * 0.024, type: 'sawtooth', vowel: [[430, 1.7], [980, 1]] })
+      tone({ from: hz * 1.1, to: hz * 2.3, after: 0.58, length: 0.12, loud: 0.12, type: 'sawtooth', vowel: [[700, 1.6], [1500, 1]] })
+    },
     // A sad, stuffed little parp: this tool is full.
     stuffed() {
       tone({ from: 260, to: 150, length: 0.22, loud: 0.2, type: 'sawtooth', vowel: VOWELS[2] })

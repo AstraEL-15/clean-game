@@ -18,7 +18,7 @@ import { melt, still } from './melt.js'
 import { sunshine } from './walls.js'
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
-const NAMES = { room: 'The laundromat', family: 'Home' }
+const NAMES = { room: 'The laundromat', family: 'Home', shop: "Sir Plus's shop" }
 const nameOf = (id) => JOBS[id]?.place ?? NAMES[id]
 const DOORS = 2.4 // how close he has to be to a door
 const SEAT = 0.17 // how far back he sits in the wagon
@@ -63,6 +63,7 @@ export function createTownPlace(game) {
   const front = laundromat(words3d)
   settle(front.root, PLACES.room)
   const busy = [] // fronts with something going on
+  const shutters = [] // fronts that look different once they let him in
   for (const [id, build] of Object.entries(FRONTS)) {
     const place = PLACES[id]
     // How far the lot goes to either side of the gate, for somebody looking at it.
@@ -74,6 +75,7 @@ export function createTownPlace(game) {
     settle(melt(made.still === false ? made.root : still(made.root)), place)
     for (const fence of made.fences ?? []) settle(fence, place)
     if (made.update) busy.push({ ...made, id })
+    if (made.open) shutters.push({ id, open: settle(melt(still(made.open)), place), shut: settle(melt(still(made.shut)), place) })
   }
 
   createRamps(words3d).forEach((ramp) => add(ramp))
@@ -126,7 +128,7 @@ export function createTownPlace(game) {
     const all = jobs()
     const id = Object.keys(all).at(-1)
     const tired = session().doneForToday() || (homeOf(all) === 'family' && !game.visited('family'))
-    return nextStop(all, { tired, wanted: Boolean(id) && wantedBy(session(), id) })
+    return nextStop(all, { tired, wanted: Boolean(id) && wantedBy(session(), id), shopping: Boolean(session().needs()) && session().offer(session().needs()).state === 'yours to buy', curious: !game.toldBefore('met Sir Plus') })
   }
   function setGoal(next) {
     if (next === goal) return
@@ -134,6 +136,12 @@ export function createTownPlace(game) {
     guide = goal && createGuide(goal)
     arrived = false
     if (goal) door.copy(knocks.find(({ id }) => id === goal).top)
+  }
+  function openUp() {
+    for (const { id, open, shut } of shutters) {
+      open.visible = letsIn(id, jobs())
+      shut.visible = !open.visible
+    }
   }
   const plainly = () => (goal ? `${nameOf(goal)}: ${Math.max(1, Math.round(guide.left(clean.body.x, clean.body.z)))} meters. ${met ? 'Follow the pink arrow' : 'Follow the street'}` : `Nobody needs you right now. Have a look around ${TOWN}!`)
 
@@ -366,8 +374,12 @@ export function createTownPlace(game) {
     showAll() {
       gadget.root.visible = true
       for (const { faces = [] } of folk.pokeables) faces.forEach((eye) => (eye.visible = true))
+      for (const { open, shut } of shutters) open.visible = shut.visible = true
     },
-    hideAgain: () => (gadget.root.visible = met),
+    hideAgain() {
+      gadget.root.visible = met
+      openUp()
+    },
     leave() {
       gadget.root.visible = false
       sound.wheels(0)
@@ -383,7 +395,7 @@ export function createTownPlace(game) {
     belongs: () => false,
 
     open: () => ({
-      room: plan, things: [], surfaces: [], calls: CALLS, cash: [], snacks: [],
+      room: plan, things: [], surfaces: [], tools: [], calls: CALLS, cash: [], snacks: [],
       show() {
         met = game.toldBefore('met Gee P.S.')
         if (!met && cameFrom && cameFrom !== 'room' && !game.toldBefore('Litterally by room')) game.firstTime(`Litterally by ${cameFrom}`)
@@ -414,6 +426,7 @@ export function createTownPlace(game) {
         grass = checked = 0
         seen.set(999, 0, 999)
         evening = session().doneForToday() ? 1 : 0
+        openUp()
         paint()
       },
     }),
@@ -529,7 +542,10 @@ export function createTownPlace(game) {
         }
         if (hello > 0 && (hello -= dt) <= 0) {
           const kind = arrived ? 'justThere' : goal ? `to ${goal}` : 'nowhere'
-          if (game.firstTime(`hello on day ${session().day()}`)) {
+          if (goal === 'shop' && game.firstTime('the shop opened')) {
+            say(GEE_PS, 'shop open')
+            screen.hint(`<b>${NAMES.shop}</b> is open! You can buy your own tools there. Follow the pink arrow`, 10)
+          } else if (game.firstTime(`hello on day ${session().day()}`)) {
             say(GEE_PS, 'hello')
             game.add(GEE_PS, kind)
           } else say(GEE_PS, kind)

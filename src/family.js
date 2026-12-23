@@ -10,6 +10,7 @@ import { createFamilyKitchen, createFamilyLiving } from './familyrooms.js'
 import { createFamilyYard } from './familyyard.js'
 import { createBoysRoom, createParentsRoom } from './familyup.js'
 import { createInterior } from './interior.js'
+import { createKeepsakes } from './keepsakes.js'
 import { createMirror } from './mirror.js'
 import { createParents } from './familyday.js'
 import { box, group, mesh, toon } from './look.js'
@@ -82,7 +83,9 @@ export function createFamilyPlace(game) {
     },
   })
   roots.kitchen.add(breakfast.root)
-  const pokeables = [...inside.pokeables, bin, breakfast.pokeable, ...folks.both]
+  const keepsakes = createKeepsakes(game, roots)
+  const pokeables = [...inside.pokeables, bin, breakfast.pokeable, ...folks.both, ...keepsakes.pokeables]
+  const ground = (x, z, y) => Math.max(FAMILY_HOUSE.ground(x, z, y), y < 2 || !FAMILY_HOUSE.ground(x, z, y) ? keepsakes.ground(x, z, y) : 0)
 
   const jobs = () => session().jobs()
   const caller = () => lastCaller(jobs())
@@ -175,6 +178,8 @@ export function createFamilyPlace(game) {
   function news() {
     const fresh = fixed(session().pockets()).filter((name) => game.firstTime(`Soda Pop ${name}`))
     if (fresh.length) screen.add(SODA_POP, SODA_POP[fresh.at(-1)])
+    const moved = keepsakes.news((id) => game.firstTime(`${id} moved in`))
+    if (moved) screen.add(moved.who === LEMOM.name ? LEMOM : SODA_POP, moved.text)
   }
   function greet() {
     greeted = true
@@ -216,7 +221,7 @@ export function createFamilyPlace(game) {
 
   return {
     scene, places: {}, pokeables, words, bin, binRoom: roots.laundry, curb, pile,
-    plan: FAMILY_HOUSE,
+    plan: { ...FAMILY_HOUSE, ground },
     start: { x: 1, z: 1.5, yaw: 0.35, pitch: 0 },
     arriveFrom: (from) => (from === 'room' ? { x: OUTSIDE.minX + 1.3, z: OUTSIDE.side.z, yaw: -Math.PI / 2, pitch: 0.02 } : { x: OUTSIDE.gate.x, z: OUTSIDE.maxZ - 1.3, yaw: 0, pitch: 0.06 }),
     // Every way out: into town, and the back way to the laundromat.
@@ -224,15 +229,17 @@ export function createFamilyPlace(game) {
       { box: new THREE.Box3(V(OUTSIDE.gate.x - 0.7, 0, OUTSIDE.maxZ - 0.15), V(OUTSIDE.gate.x + 0.7, 1.6, OUTSIDE.maxZ + 0.25)), to: () => leadsTo('family', jobs()) },
       { box: new THREE.Box3(V(OUTSIDE.minX - 0.25, 0, OUTSIDE.side.z - 0.7), V(OUTSIDE.minX + 0.15, 1.6, OUTSIDE.side.z + 0.7)), to: () => leadsTo('family', jobs(), 'side') },
     ],
-    blocks: (y) => [drawing, bin.collider, ...FAMILY_HOUSE.blocks(y)].filter((solid) => solid !== drawing || y < 2),
+    blocks: (y) => [drawing, bin.collider, ...keepsakes.blocks(y), ...FAMILY_HOUSE.blocks(y)].filter((solid) => solid !== drawing || y < 2),
     chores: {},
     shut: doors.shut, sees: inside.sees, wayTo: inside.wayTo,
     showAll() {
       inside.showAll()
       folks.showAll()
+      keepsakes.showAll()
       gold.visible = true
       mirror.warm()
     },
+    hideAgain: () => keepsakes.show(session().bought()),
     ready: () => true,
     hello() {}, nag() {}, notYet() {}, landed({ in: where }) {
       if (where !== 'basket') return
@@ -249,12 +256,13 @@ export function createFamilyPlace(game) {
     mood: (who, kind) => (dry && who === PHIL && kind === 'poked' ? PHIL.dry : undefined),
 
     open: () => ({
-      room: FAMILY_HOUSE, things: [], surfaces: [], calls: CALLS, cash: FAMILY_CASH, snacks: BREAKFAST,
+      room: FAMILY_HOUSE, things: [], surfaces: [], tools: [], calls: CALLS, cash: FAMILY_CASH, snacks: BREAKFAST,
       show() {
         welcomed = game.toldBefore('Lemom welcome')
         greeted = false
         morning = upAndAbout = sure = 0
         spruceUp()
+        keepsakes.show(session().bought())
         // Once the tin is empty, everybody knows about the door.
         const known = !session().hidden().includes('in the tin')
         known ? hatch.open(true) : hatch.shut()
@@ -270,7 +278,8 @@ export function createFamilyPlace(game) {
     },
     // While his eyes are still closed. The first thing he sees is himself.
     wake() {
-      clean.enter({ bounds: FAMILY_HOUSE.bounds, blocks: this.blocks, ground: FAMILY_HOUSE.ground, at: { x: bedAt.x + 0.98, y: UPSTAIRS, z: glass.z, yaw: -Math.PI / 2, pitch: 0.75 } })
+      keepsakes.hush()
+      clean.enter({ bounds: FAMILY_HOUSE.bounds, blocks: this.blocks, ground, at: { x: bedAt.x + 0.98, y: UPSTAIRS, z: glass.z, yaw: -Math.PI / 2, pitch: 0.75 } })
       breakfast.restock(session().snacks())
       folks.settle(['flip', 'peek'])
       greeted = true
@@ -333,14 +342,15 @@ export function createFamilyPlace(game) {
         held: folks.both.map((_, i) => chatted[i] > 0 || talks || (screen.talking && !welcomed)),
         stay: !welcomed ? folks.both.map(({ welcome: spot }) => spot) : morning && room !== 'outside' ? ['flip', 'peek'] : [],
       })
+      keepsakes.update(dt, time, world, { drawn, mouth, calm, room, reading: folks.him.life.there && folks.him.life.doing === 'paper' })
       rooms.kitchen.savings.level = 1 - Math.exp(-session().money() / 320)
       breakfast.talking = mouth.speaker === PANCAKES ? mouth.open : 0
       if (drawn.includes('kitchen') || breakfast.busy) breakfast.update(dt, { hand: clean.freeHandAt, yaw: clean.look.yaw, lookAt, eager: morning > 0 || weary > 0, calm })
       bin.talking = mouth.speaker === BINDERELLA ? mouth.open : 0
       bin.update(dt, { lookAt, calm, hungry: stuffed && helper === bin, onMunch: () => sound.munch() })
       pile.update(dt, { lookAt, calm, wanted: session().bare(), time })
-      inside.glow(dt)
+      inside.glow(dt, keepsakes.dim)
     },
-    parts: { inside, rooms, folks, breakfast, mirror, hatch, roots, bin, doors },
+    parts: { inside, rooms, folks, breakfast, mirror, hatch, roots, bin, doors, keepsakes },
   }
 }

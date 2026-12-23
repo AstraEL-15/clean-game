@@ -20,7 +20,7 @@ export const poseAt = (id) => {
   pose(x, z, yaw)
 }
 // Out of whatever place he's in. How depends on where that is.
-const GATES = { room: [-0.9, 1.2, 2.5, 0.8], family: [1.3, 7.2, 8.6, 0.8], germaphobe: [11.6, 4, 4, 0.8, 12.9] }
+const GATES = { room: [-0.9, 1.2, 2.5, 0.8], family: [1.3, 7.2, 8.6, 0.8], germaphobe: [11.6, 4, 4, 0.8, 12.9], shop: [0, 1.6, 3, 1] }
 export function leave() {
   const [x, z, toZ, up, toX = x] = GATES[T.at]
   body().set(x, 0, z)

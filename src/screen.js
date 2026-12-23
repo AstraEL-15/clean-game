@@ -23,6 +23,7 @@ export function createScreen({ settings, onStart, onStartOver, onSetting, onLett
   const phone = find('phone')
   const list = find('list')
   const money = find('money')
+  const road = find('road')
   const trip = find('trip')
   let talk = null // { steps, wait, onEnd } a conversation: nobody else gets a word in
   let later = null // what somebody tried to say in the meantime
@@ -127,7 +128,7 @@ export function createScreen({ settings, onStart, onStartOver, onSetting, onLett
       says.hidden = hint.hidden = verb.hidden = promotion.hidden = paused = open // speech waits, so nobody's joke gets lost
       aim.toggleAttribute('hidden', open)
       find('tools').hidden = soap.hidden = open
-      for (const thing of [phone, list, money]) thing.classList.toggle('away', open)
+      for (const thing of [phone, list, money, road]) thing.classList.toggle('away', open)
     },
     // Clears the screen for the story, and afterwards puts back whoever was in the middle of a sentence.
     story(on) {
@@ -338,6 +339,14 @@ export function createScreen({ settings, onStart, onStartOver, onSetting, onLett
         money.classList.add('more')
       }
       purse.real = amount
+    },
+    // The road to the sports car, under his money. far: how much of it he's done, from 0 to 1. left: dollars to go. null: he hasn't started.
+    road(way) {
+      road.classList.toggle('on', Boolean(way))
+      const words = way && (way.left ? `$${way.left.toLocaleString('en-US')} to go` : 'Go and get her!')
+      if (!way || words === find('togo').textContent) return
+      find('togo').textContent = words
+      road.style.setProperty('--far', way.far.toFixed(4))
     },
     // Which tools there are to pick from, and which of those are his to keep.
     tools(there, kept) {

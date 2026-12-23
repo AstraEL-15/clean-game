@@ -145,6 +145,24 @@ export const FAMILY_HOUSE = createHouse({
 })
 export const FAMILY_CASH = [{ id: 'in the tin', amount: 20 }, { id: 'in the sofa', amount: 1 }, { id: 'in Boxwell', amount: 4 }, { id: 'under the lemon tree', amount: 5 }]
 
+// Where everything goes that he can buy. wide, tall: how much of a spot it takes up. hangs: it's never in his way.
+export const GOODS = {
+  'power washer': { room: 'garage', x: 6.08, z: 2.02, turn: -Math.PI / 2, wide: 0.5, tall: 1.05 }, // waiting for a filthy driveway
+  'whoopee cushion': { room: 'living', x: LIVING.sofa.x + 0.42, z: 1.88, y: 0.47, wide: 0.3, tall: 0.1, hangs: true },
+  'garden gnome': { room: 'outside', x: 0.1, z: 3.5, turn: 0.35, wide: 0.36, tall: 0.95 },
+  'lawn flamingo': { room: 'outside', x: -1.3, z: 6.7, turn: 0.5, wide: 0.4, tall: 1.5 },
+  'magic plant': { room: 'living', x: 2.36, z: 2.2, turn: -2.3, wide: 0.5, tall: 1.3 },
+  toaster: { room: 'kitchen', x: 2.5, z: -5.66, y: KITCHEN.counter, wide: 0.36, tall: 0.4, hangs: true },
+  'bubble lamp': { room: 'bedroom', x: 1.2, z: -2.7, y: UPSTAIRS, floor: UPSTAIRS, turn: Math.PI, wide: 0.36, tall: 1.2 },
+  'mirror ball': { room: 'living', x: -0.95, z: 0.3, y: 2.35, wide: 0.5, tall: 0.5, hangs: true },
+  trampoline: { room: 'outside', x: 2.5, z: -8.7, wide: 2.1, tall: 0.3, hangs: true }, // he goes on it, not around it
+}
+// What's in his way because of it.
+export const goodsBox = (id) => {
+  const { x, z, y = 0, wide, tall } = GOODS[id]
+  return { ...around({ x, z }, wide, wide, y + tall), bottom: y }
+}
+
 // --- What his parents do all day ---
 
 const [NORTH, EAST, WEST] = [Math.PI, Math.PI / 2, -Math.PI / 2]

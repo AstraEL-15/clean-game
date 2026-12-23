@@ -15,6 +15,8 @@ export const GEE_PS = {
   'to family': ['Take me home! YOUR home. P.S. Do I have a home?', 'Homeward! Follow the lemons. P.S. Your mother polished my screen once. I think about it.', 'In a little while, turn into BED. P.S. I do not sleep. I just buffer.'],
   'to germaphobe': ['Next stop: Ms. Germaphobe. P.S. She once disinfected my VOICE.', 'Follow me to the house with the shower cap. P.S. Do not let her boil me.', 'To work! Straight on, gently down, and wipe your feet. P.S. Wipe mine too. I have a suction cup.'],
   'to shop': ['To the shop! He sells everything. Twice. P.S. Do not let him price me.', 'Destination: Sir Plus. P.S. I am not for sale. How much is he offering?'],
+  // The day the shutter went up.
+  'shop open': ['NEWS! The shutter went UP! After five MINUTES! P.S. It was four YEARS. He cannot read a clock, and he owns ninety.', 'Recalculating! Sir Plus is OPEN! P.S. Do not spend it ALL. I have seen kids like you.'],
   'to market': ['To the market stall! P.S. The fruit is nervous. So am I.', 'Follow the arrow to the fruit. P.S. Do not say the word "smoothie".'],
   'to floorunder': ['Somewhere flat. Somewhere damp. P.S. Watch where you step when we get there.', 'To the driveway. P.S. If it screams, that is normal.'],
   'to septic': ['To the temple house. Walk softly. P.S. She blesses electronics.', 'Uphill for the soul, downhill for the feet. P.S. I made that up.'],

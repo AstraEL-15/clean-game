@@ -11,7 +11,9 @@ import { createBackRoom } from './backroom.js'
 import { createFamilyPlace } from './family.js'
 import { createGermaphobePlace } from './germaphobe.js'
 import { createTownPlace } from './town.js'
-import { homeOf, wakesUpAt } from './homes.js'
+import { createShopPlace } from './shop.js'
+import { CAR, howFar } from './wares.js'
+import { homeOf, letsIn, wakesUpAt } from './homes.js'
 import { createCash } from './cash.js'
 import { createHaul } from './haul.js'
 import { LENS, createClean } from './clean.js'
@@ -32,12 +34,13 @@ const FOLLOW = { rag: 34, vacuum: 15, duster: 13 } // how closely each tool keep
 const REACTION = { rag: 'wiped', spray: 'sprayed', vacuum: 'vacuumed', duster: 'dusted' }
 const FULL_WORD = { rag: 'dirty', vacuum: 'full', duster: 'full' }
 // Every place there is, by the name it's saved under. He starts in the first one.
-const PLACES = { room: createBackRoom, family: createFamilyPlace, germaphobe: createGermaphobePlace, town: createTownPlace }
+const PLACES = { room: createBackRoom, family: createFamilyPlace, germaphobe: createGermaphobePlace, town: createTownPlace, shop: createShopPlace }
 // What the way to somewhere looks like, if nobody there is paying him.
 const WALKS = {
   home: ['Home', "You didn't touch a single railing. She'd be proud."],
   family: ['Home', 'It smells like lemons. It gets fizzier. Somebody is at the window.'],
   room: ['The laundromat', 'You can hear Bin-jamin complaining through the door.'],
+  shop: ["Sir Plus's shop", 'A bell rings. Then nine more bells ring. He bought a lot of bells.'],
 }
 // Going out for a walk. Muckingham has a few things to say about itself.
 const OUTINGS = ['Population: a lot, if you count the ducks.', 'Please keep off the ring. It is historical.', 'Twinned with a sink in Belgium.', 'Mind the plug.', 'Best kept bathtub, three years in a row. There was one bathtub.', 'Now with one (1) street.']
@@ -566,7 +569,7 @@ function doorJob(ray) {
   for (const { box, to: leads } of home.ways ?? [{ box: home.door.box, to: home.leadsTo }]) {
     const to = leads()
     if (!to || !ray.intersectBox(box, doorway) || doorway.distanceTo(ray.origin) > Math.min(2.4, sight(ray) + 0.2)) continue
-    return { words: to === 'town' ? 'go out into town' : to === homeOf(session.jobs()) ? 'go home' : to === 'room' ? 'go to the laundromat' : `go into ${JOBS[to].place}`, run: () => setOff(to) }
+    return { words: to === 'town' ? 'go out into town' : to === homeOf(session.jobs()) ? 'go home' : to === 'room' ? 'go to the laundromat' : `go into ${JOBS[to]?.place ?? WALKS[to][0]}`, run: () => setOff(to) }
   }
   return null
 }
@@ -1391,7 +1394,9 @@ function tick(dt) {
   }
   screen.phone(caller || onCall ? { name: (caller ?? onCall).who.name, ringing: Boolean(caller), talking: Boolean(onCall) && mouth.open > 0 } : null)
   screen.list(jobList())
-  screen.money(session.money() || Object.keys(session.jobs()).length ? session.money() - owed - wages : null)
+  const purse = session.money() || Object.keys(session.jobs()).length ? session.money() - owed - wages : null
+  screen.money(purse)
+  screen.road(purse !== null && letsIn('shop', session.jobs()) ? { far: howFar(purse), left: Math.max(0, CAR - purse) } : null)
   screen.aim(Boolean(hit) || Boolean(free() && pokeTarget(ray)), hit ? session.cleanliness(hit.id) : 0, locked ? undefined : [cursor.x, cursor.y])
   sound.update()
 }

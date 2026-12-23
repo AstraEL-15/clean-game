@@ -1,7 +1,7 @@
 // The front gates of everybody Clean can visit, now or one day, as you see them from the street.
 // Everything is built with the gate at 0, 0 and the street on the +z side.
 import * as THREE from 'three'
-import { COLORS, box as rounded, group, lumpy, mesh, toon } from './look.js'
+import { COLORS, box as rounded, group, lumpy, mesh, painting, toon } from './look.js'
 import { facade as familyFront } from './familyyard.js'
 import { facade as herFront, pump } from './garden.js'
 import { FAMILY_HOUSE, OUTSIDE as FAMILY } from './familyhouse.js'
@@ -66,7 +66,84 @@ const shutDoors = ({ doors }, colors) => doors.filter(({ between }) => between.i
   return leaf
 })
 
-// words: from createWords(). Each says what to draw, and what of it moves.
+// What you see of Sir Plus's shop from the street, once it's open: shelves, umbrellas, and him, waving.
+const fullShop = () => painting(1024, 620, (g) => {
+  const warm = g.createRadialGradient(512, 260, 60, 512, 300, 660)
+  warm.addColorStop(0, '#9a6be0')
+  warm.addColorStop(1, '#3a2360')
+  g.fillStyle = warm
+  g.fillRect(0, 0, 1024, 620)
+  g.fillStyle = '#e8b04a'
+  g.beginPath()
+  g.moveTo(0, 620)
+  g.lineTo(150, 470)
+  g.lineTo(874, 470)
+  g.lineTo(1024, 620)
+  g.fill()
+  const blob = (x, y, w, h, color, turn = 0) => {
+    g.fillStyle = color
+    g.beginPath()
+    g.ellipse(x, y, w, h, turn, 0, 7)
+    g.fill()
+  }
+  const slab = (x, y, w, h, color, round = 8) => {
+    g.fillStyle = color
+    g.beginPath()
+    g.roundRect(x, y, w, h, round)
+    g.fill()
+  }
+  const colors = ['#ff5f93', '#37b6ff', '#ffd21f', '#57d46a', '#ff8c33', '#8fe3cf', '#ffffff']
+  // Umbrellas, for a town without rain.
+  for (let i = 0; i < 8; i++) {
+    g.fillStyle = colors[i % 7]
+    g.beginPath()
+    g.arc(70 + i * 128, 88 + (i % 2) * 22, 74, Math.PI, 0)
+    g.fill()
+    slab(66 + i * 128, 88 + (i % 2) * 22, 8, 46, '#c9722e', 3)
+  }
+  // Shelves on both sides, and a lot of ducks.
+  for (const left of [24, 716]) for (let row = 0; row < 3; row++) {
+    const y = 262 + row * 92
+    slab(left, y, 284, 14, '#ffd99a', 4)
+    for (let i = 0; i < 7; i++) {
+      const [x, color] = [left + 24 + i * 39, colors[(i * 3 + row * 2) % 7]]
+      if ((i + row) % 3 === 0) {
+        blob(x, y - 15, 18, 14, '#ffd21f')
+        blob(x + 6, y - 33, 11, 11, '#ffd21f')
+        blob(x + 18, y - 31, 7, 4, '#ff8c33')
+      } else if ((i + row) % 3 === 1) slab(x - 15, y - 46, 30, 46, color, 6)
+      else blob(x, y - 21, 17, 21, color)
+    }
+  }
+  // Him, behind his counter. He saw you.
+  blob(512, 352, 62, 84, '#c9dbe8')
+  slab(500, 326, 24, 66, '#e0345f', 4)
+  slab(479, 347, 66, 24, '#e0345f', 4)
+  blob(512, 236, 50, 54, '#c9dbe8')
+  blob(512, 206, 58, 34, '#ffb04a')
+  blob(512, 150, 24, 40, '#ff5f93')
+  slab(474, 228, 76, 24, '#2b1745', 9)
+  for (const x of [494, 530]) {
+    blob(x, 238, 15, 16, '#ffffff')
+    blob(x, 242, 7, 8, '#2b1745')
+  }
+  blob(512, 272, 36, 11, '#ffd98a')
+  g.lineCap = 'round'
+  g.lineWidth = 22
+  g.strokeStyle = '#8fa3c0'
+  for (const side of [-1, 1]) {
+    g.beginPath()
+    g.moveTo(512 + side * 56, 316)
+    g.lineTo(512 + side * 112, 262)
+    g.lineTo(512 + side * 104, 186)
+    g.stroke()
+    blob(512 + side * 103, 170, 22, 24, '#e0345f')
+  }
+  slab(330, 408, 364, 96, '#e0345f', 12)
+  slab(316, 394, 392, 26, '#ffd99a', 10)
+})
+
+// words: from createWords(). Each says what to draw, and what of it moves. open, shut: a part that's only there while somebody lets you in, or doesn't.
 export const FRONTS = {
   family(words, { left, right, deep }) {
     const lemon = () => mesh(ball(0.17, 1, 1.25, 1), paint(0xffe233, { rim: 0.6 }))
@@ -90,10 +167,21 @@ export const FRONTS = {
   shop(words, { left, right }) {
     const wide = left + right - 0.6
     const slats = group(...Array.from({ length: 9 }, (_, i) => mesh(box(wide - 3.4, 0.24, 0.07, 0.03), paint(0xb9cbd8, { rim: 0.6 }), [1.1, 0.32 + i * 0.25, 0.02])))
-    return { root: group(
+    const board = (lines, paper, ink, x, y, z, lean = 0) => words.board(0.86, 0.52, lines, paper, ink).translateX(x).translateY(y).translateZ(z).rotateZ(lean)
+    // Once somebody can afford something, the shutter goes up. Behind it: more.
+    const open = group(
+      mesh(new THREE.PlaneGeometry(wide - 3.4, 2.42), new THREE.MeshBasicMaterial({ map: fullShop() }), [1.1, 1.2, 0.03], NONE, { cast: false }), mesh(tube(0.13, 0.13, wide - 3.3).rotateZ(Math.PI / 2), paint(0xb9cbd8, { rim: 0.6 }), [1.1, 2.56, 0.08]),
+      ...[-1, 1].map((side) => mesh(box(0.14, 2.6, 0.2, 0.05), paint(0xe0345f), [1.1 + side * (wide / 2 - 1.7), 1.25, 0.05])), mesh(box(1.5, 0.04, 0.8, 0.02), paint(0xe0345f, { grain: 0.6 }), [0.2, 0.03, 0.55], NONE, { cast: false }),
+      ...Array.from({ length: 9 }, (_, i) => mesh(ball(0.07), paint([0xffd21f, 0xff5f93, 0x8fe3ff][i % 3], { emissive: [0xffd21f, 0xff5f93, 0x8fe3ff][i % 3], emissiveIntensity: 0.4 }), [-0.75 + i * 0.46, 2.36 - Math.sin((i / 8) * Math.PI) * 0.13, 0.16], NONE, { cast: false })),
+      board([['OPEN!', 100], ['finally', 60]], '#ffd21f', '#e0345f', -2.3, 1.5, 0.075, -0.06),
+      // A sign for the street, in case somebody walks by. Nobody ever walks by.
+      mesh(box(0.95, 1.05, 0.05, 0.02), paint(COLORS.wood), [-1.05, 0.52, 1.25], [-0.16, 0.2, 0]), at(group(words.board(0.86, 0.9, [['BUY ONE', 62], ['get another one', 34], ['PLEASE', 72]], '#fff6e0', '#3a2360')), -1.06, 0.55, 1.29, 0.2).rotateX(-0.16),
+    )
+    const shut = group(slats, board([['BACK IN', 74], ['5 MINUTES', 74]], '#fffaf0', '#2b1745', -2.3, 1.5, 0.075, 0.05))
+    return { open, shut, root: group(
       mesh(box(wide, 4.6, 5.6, 0.2), paint(0xffc93c), [0, 2.1, -2.9]), mesh(box(wide + 0.3, 0.4, 5.9, 0.16), paint(0xe0345f), [0, 4.5, -2.9]), mesh(box(wide - 0.4, 1.1, 0.24, 0.1), paint(0x3a2360), [0, 3.55, 0]),
-      words.board(wide - 0.8, 0.95, [['SIR PLUS', 100], ['we have too much', 42]], '#3a2360', '#ffd21f').translateY(3.55).translateZ(0.13), slats, mesh(new THREE.BoxGeometry(wide - 0.2, 0.08, 1.2), toon(WHITE, { map: stripes('#ffffff', '#e0345f', 12) }), [0, 2.86, 0.5], [0.32, 0, 0]),
-      mesh(box(1.1, 2.1, 0.12, 0.05), paint(0xe0345f), [-2.3, 1.02, 0]), mesh(ball(0.07), paint(0xffc21a, { rim: 0.8 }), [-1.95, 1, 0.09]), words.board(0.86, 0.52, [['BACK IN', 74], ['5 MINUTES', 74]], '#fffaf0', '#2b1745').translateX(-2.3).translateY(1.5).translateZ(0.075).rotateZ(0.05),
+      words.board(wide - 0.8, 0.95, [['SIR PLUS', 100], ['we have too much', 42]], '#3a2360', '#ffd21f').translateY(3.55).translateZ(0.13), mesh(new THREE.BoxGeometry(wide - 0.2, 0.08, 1.2), toon(WHITE, { map: stripes('#ffffff', '#e0345f', 12) }), [0, 2.86, 0.5], [0.32, 0, 0]),
+      mesh(box(1.1, 2.1, 0.12, 0.05), paint(0xe0345f), [-2.3, 1.02, 0]), mesh(ball(0.07), paint(0xffc21a, { rim: 0.8 }), [-1.95, 1, 0.09]),
       // What didn't fit inside.
       ...[[2.9, 0.42, 0.5, 0.8, 0x37b6ff, 0.2], [2.6, 1.12, 0.45, 0.6, 0xff8c33, -0.15], [3.3, 0.3, 1.1, 0.55, 0x57d46a, 0.5]].map(([x, y, z, size, color, turn]) => mesh(box(size, size, size, 0.05, 0.01), paint(color), [x, y - 0.05, z], [0, turn, 0])),
       mesh(new THREE.TorusGeometry(0.4, 0.16, 12, 26), paint(0x3a2360), [1.7, 0.45, 0.35], [-0.2, 0, 0]), mesh(ball(1.1, 1, 0.5, 1), paint(0xffa0c0), [-1.6, 4.9, -2.5]), mesh(ball(0.6, 1, 0.9, 1), paint(0x8fe3cf), [1.5, 5.1, -3.2]), mesh(new THREE.ConeGeometry(0.7, 1.6, 5), paint(0x8c5bd6), [0.3, 5.4, -1.8]),

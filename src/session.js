@@ -6,6 +6,7 @@ import { packDirt, packLines, unpackDirt, unpackLines } from './packing.js'
 import { createPerfection } from './perfection.js'
 import { TREATS, createPocket } from './pocket.js'
 import { createTossing } from './tossing.js'
+import { createTrade } from './trade.js'
 import { createTrash } from './trash.js'
 
 const FINE = 160 // cells of dirt per meter, unless a surface says otherwise
@@ -186,7 +187,8 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
   let money = Math.floor(recall(own.money, 0, 1e9))
   // Anyone with an older save has been here before, even if that save never heard of the story.
   let knowsStory = typeof own.story === 'boolean' ? own.story : Object.keys(own).length > 0
-  const kept = new Set(Object.keys(TOOLS).filter((tool) => Array.isArray(own.kept) && own.kept.includes(tool)))
+  const trade = createTrade(own.bought)
+  const kept = new Set(Object.keys(TOOLS).filter((tool) => (Array.isArray(own.kept) && own.kept.includes(tool)) || trade.tools().includes(tool)))
   const jobs = Object.fromEntries(Object.entries(plain(own.jobs)).filter(([, state]) => state === 'accepted' || state === 'done'))
   let day = Math.max(1, Math.floor(recall(own.day, 1, 1e6)))
   // One problem a day. today: the one Clean picked, and whether it's solved already. Then the rest wait until he has slept.
@@ -298,7 +300,7 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
     }
   }
 
-  const inPockets = () => ({ practice, energy, carried: { ...carried }, money, kept: [...kept], found: [...found], jobs: { ...jobs }, story: knowsStory, day, solved: [...solved], today: { ...today }, trouble: Object.fromEntries([...emergencies].map(([id, each]) => [id, each.save()])), friends: friendship.save(), pocket: pocket.save(), ...perfection.save() })
+  const inPockets = () => ({ practice, energy, carried: { ...carried }, money, kept: [...kept], found: [...found], jobs: { ...jobs }, story: knowsStory, day, solved: [...solved], today: { ...today }, trouble: Object.fromEntries([...emergencies].map(([id, each]) => [id, each.save()])), friends: friendship.save(), pocket: pocket.save(), bought: trade.save(), ...perfection.save() })
   const remembered = (some) => Object.fromEntries(some.map(([id, grid]) => [id, remember(grid)]))
 
   return {
@@ -507,6 +509,21 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
       fresh.forEach((tool) => kept.add(tool))
       return fresh
     },
+
+    // What Sir Plus says about one of his things, for the money Clean has: { price, state }. See trade.js.
+    offer: (id) => trade.offer(id, money),
+    // Buys it. Says what it cost, or 0.
+    buy(id) {
+      const ware = trade.buy(id, money)
+      if (!ware) return 0
+      money -= ware.price
+      for (const treat of [ware.gives, ware.plus]) if (treat) pocket.put(treat)
+      if (TOOLS[ware.tool]) kept.add(ware.tool)
+      return ware.price
+    },
+    bought: trade.save,
+    // The tool he'll need next and hasn't got, or null.
+    needs: trade.next,
 
     // Hidden cash nobody found yet, and what is in one of those places.
     hidden: () => cash.map(({ id }) => id).filter((id) => !found.has(id)),

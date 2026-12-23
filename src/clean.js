@@ -282,6 +282,13 @@ export function createClean(scene, camera) {
       dip.speed += 0.5
       return true
     },
+    // Something throws him up in the air. up: how fast.
+    toss(up) {
+      velocity.y = up
+      grounded = false
+      dip.speed += 0.6
+    },
+    get grounded() { return grounded },
 
     // wipe: { at: world point, drag: [dx, dz], normal } while scrubbing, otherwise null. normal: which way the surface faces, if it isn't level.
     // aimAt: the point the spray bottle should face, if any.
