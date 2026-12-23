@@ -9,7 +9,7 @@ const SETTLED = 0.35 // meters per second
 const TUGS = 2 // pulls it takes to straighten the sheet, and again for the blanket
 const NEAR_MISS = 0.55 // meters from where it belongs that still count
 
-// bounds, solids, basket and bed are plain boxes and circles, in meters.
+// bounds, solids, basket and bed are plain boxes and circles, in meters. Solids stand on the floor, unless they have a bottom.
 // saved: what save() gave last time, if there was a last time.
 export function createTossing({ things = [], bounds, solids = [], basket, bed, announce, saved }) {
   // Where each kind of thing belongs: aim for the middle, let go of it inside the box.
@@ -79,7 +79,7 @@ export function createTossing({ things = [], bounds, solids = [], basket, bed, a
   function blocked({ x, y, z, vx, vy, vz }, time) {
     for (let t = 0; t < time; t += 0.02) {
       const at = [x + vx * t, y + vy * t - (GRAVITY * t * t) / 2, z + vz * t]
-      if (solids.some((solid) => outside(solid, at[0], at[2]) === 0 && at[1] < solid.top)) return true
+      if (solids.some((solid) => outside(solid, at[0], at[2]) === 0 && at[1] < solid.top && at[1] > (solid.bottom ?? 0))) return true
     }
     return false
   }
@@ -133,18 +133,19 @@ export function createTossing({ things = [], bounds, solids = [], basket, bed, a
   }
 
   // Leaves a solid box through whichever side is nearest, but never into a wall.
-  function pushOut(thing, { minX, maxX, minZ, maxZ, top }) {
+  function pushOut(thing, { minX, maxX, minZ, maxZ, top, bottom = -Infinity }) {
     const { x, y, z } = thing
-    if (x <= minX - WIDE || x >= maxX + WIDE || z <= minZ - WIDE || z >= maxZ + WIDE || y >= top + THICK) return
+    if (x <= minX - WIDE || x >= maxX + WIDE || z <= minZ - WIDE || z >= maxZ + WIDE || y >= top + THICK || y <= bottom - THICK) return
     const ways = [
       ['x', minX - WIDE, -1, minX - 2 * WIDE > bounds.minX],
       ['x', maxX + WIDE, 1, maxX + 2 * WIDE < bounds.maxX],
       ['z', minZ - WIDE, -1, minZ - 2 * WIDE > bounds.minZ],
       ['z', maxZ + WIDE, 1, maxZ + 2 * WIDE < bounds.maxZ],
       ['y', top + THICK, 1, true],
+      ['y', bottom - THICK, -1, true],
     ].filter((way) => way[3]).sort((a, b) => Math.abs(a[1] - thing[a[0]]) - Math.abs(b[1] - thing[b[0]]))
     const [axis, edge, push] = ways[0]
-    if (axis === 'y') return land(thing, edge)
+    if (axis === 'y' && push > 0) return land(thing, edge)
     thing[axis] = edge
     hit(thing, axis, push)
   }

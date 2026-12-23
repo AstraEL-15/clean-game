@@ -357,6 +357,31 @@ export function createSound() {
       hiss({ hz: 500, length: 0.08, loud: 0.18, after: 0.3 })
     },
 
+    // A door that opens by itself, and is proud of it.
+    swing(open) {
+      hiss({ hz: open ? 1500 : 800, length: 0.16, loud: 0.07, q: 0.8 })
+      ;(open ? [[392, 0], [587, 0.07]] : [[494, 0.05], [330, 0.14]]).forEach(([hz, after]) => tone({ from: hz, to: hz * 1.02, after, length: 0.12, loud: 0.045, type: 'triangle' }))
+      if (!open) tone({ from: 120, to: 60, after: 0.32, length: 0.1, loud: 0.12 })
+    },
+    // Misty, doing her job.
+    spritz: () => [0, 0.09, 0.18].forEach((after) => hiss({ hz: 4200, length: 0.34, loud: 0.09, after, q: 0.5, type: 'highpass' })),
+    // Something with a clock in it. Or a jar with a lid.
+    tick: () => tone({ from: 1900, to: 1500, length: 0.025, loud: 0.05, type: 'square', vowel: [[1800, 1.4], [3200, 0.6]] }),
+    bong: () => [1, 2.02, 2.97].forEach((times, i) => tone({ from: 131 * times, length: 1.5 - i * 0.4, loud: 0.13 - i * 0.04 })),
+    // Water from a tap, or down a drain.
+    trickle(seconds = 1) {
+      hiss({ hz: 1500, length: seconds, loud: 0.06, q: 0.7 })
+      for (let i = 0; i < seconds * 14; i++) {
+        const hz = 420 + Math.random() * 700
+        tone({ from: hz, to: hz * 1.5, after: Math.random() * seconds, length: 0.05, loud: 0.05 })
+      }
+    },
+    // Two rubber gloves, meeting halfway.
+    clap: () => [900, 2300].forEach((hz) => hiss({ hz, length: 0.06, loud: 0.3, q: 0.8 })),
+    // A washing machine thinking hard.
+    tumble: () => [0, 0.16, 0.34, 0.54, 0.78].forEach((after, i) => tone({ from: 105 - i * 6, to: 58, after, length: 0.12, loud: 0.2 - i * 0.025 })),
+    steam: () => hiss({ hz: 3300, length: 0.7, loud: 0.12, q: 0.4, type: 'highpass' }),
+
     pop: () => tone({ from: 420, to: 1100, length: 0.07, loud: 0.12 }),
     boing: () => tone({ from: 170, to: 420, length: 0.2, loud: 0.13, type: 'triangle' }),
     thud(loud = 0.2) {

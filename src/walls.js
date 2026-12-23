@@ -1,6 +1,6 @@
 // What every room in town is built from: tiles, a round window with the town behind it, and sunshine.
 import * as THREE from 'three'
-import { painting } from './look.js'
+import { box, group, mesh, painting, toon } from './look.js'
 
 export function tiles(colors, line) {
   const texture = painting(512, 512, (g) => {
@@ -81,17 +81,88 @@ export function townView() {
   })
 }
 
-// A thick wall lying along x, from the floor up, with a round hole for a window.
-export function wallWithHole(length, height, along, up, radius = 0.5) {
+// A wall lying along x, from the floor up, with its near side at z = 0. Doors are gaps, windows are round holes.
+export function wallWith(length, height, thick, { doors = [], windows = [] } = {}) {
   const wall = new THREE.Shape()
   wall.moveTo(-length / 2, 0)
+  for (const { x, width, height: up } of [...doors].sort((a, b) => a.x - b.x)) {
+    wall.lineTo(x - width / 2, 0)
+    wall.lineTo(x - width / 2, up)
+    wall.lineTo(x + width / 2, up)
+    wall.lineTo(x + width / 2, 0)
+  }
   wall.lineTo(length / 2, 0)
   wall.lineTo(length / 2, height)
   wall.lineTo(-length / 2, height)
-  const hole = new THREE.Path()
-  hole.absarc(along, up, radius, 0, Math.PI * 2)
-  wall.holes.push(hole)
-  return new THREE.ExtrudeGeometry(wall, { depth: 0.2, bevelEnabled: false, curveSegments: 40 })
+  for (const { x, up, radius = 0.5 } of windows) {
+    const hole = new THREE.Path()
+    hole.absarc(x, up, radius, 0, Math.PI * 2)
+    wall.holes.push(hole)
+  }
+  return new THREE.ExtrudeGeometry(wall, { depth: thick, bevelEnabled: false, curveSegments: 40 }).translate(0, 0, -thick)
+}
+
+// The four walls of a room as seen from inside: where each one is, which way it turns, and which way is along.
+const SIDES = {
+  north: { turn: 0, along: 1, runs: 'x', at: ({ minZ }) => minZ },
+  south: { turn: Math.PI, along: -1, runs: 'x', at: ({ maxZ }) => maxZ },
+  east: { turn: -Math.PI / 2, along: 1, runs: 'z', at: ({ maxX }) => maxX },
+  west: { turn: Math.PI / 2, along: -1, runs: 'z', at: ({ minX }) => minX },
+}
+// A whole empty room: floor, ceiling, walls with holes in them, and the trim.
+// house: doors come from here. thin: the sides it shares with other rooms. windows: { side: [{ at, up, radius }] }. gaps: { side: [{ at, width, height }] }.
+// wall, floor: textures that repeat every 1.5 m and every so many tiles.
+export function shell(room, height, { house, thin = [], windows = {}, gaps = {}, wall, floor, tile = 1.95, ceiling = 0xfff3fb, board = 0xffffff, rail = 0xff5f93, post = 0xe3d3ff }) {
+  const { minX, maxX, minZ, maxZ } = room
+  const out = (side) => (thin.includes(side) ? 0.1 : 0.2)
+  const [low, high] = [[minX - out('west'), minZ - out('north')], [maxX + out('east'), maxZ + out('south')]]
+  const [w, d] = [high[0] - low[0], high[1] - low[1]]
+  const flat = (y, material) => mesh(new THREE.BoxGeometry(w, 0.2, d), material, [low[0] + w / 2, y, low[1] + d / 2])
+  const paper = toon(0xffffff, { map: repeat(wall, 1 / 1.5, 1 / 1.5), grain: 0.05, rim: 0 })
+  const boards = toon(board, { rim: 0.4 })
+  const rails = toon(rail, { rim: 0.5 })
+  const root = group(flat(-0.1, toon(0xffffff, { map: repeat(floor, w / tile, d / tile), grain: 0.05, rim: 0 })), flat(height + 0.1, toon(ceiling, { rim: 0 })))
+  for (const [name, { turn, along, runs, at }] of Object.entries(SIDES)) {
+    const spot = at(room)
+    const [from, to] = runs === 'x' ? [minX, maxX] : [minZ, maxZ]
+    const [length, middle] = [to - from, (from + to) / 2]
+    const local = (value) => (value - middle) * along
+    const across = runs === 'x' ? 'z' : 'x'
+    const doors = [
+      ...house.doors.filter((door) => door.across === across && Math.abs(door[across] - spot) < 0.15 && door.at > from && door.at < to),
+      ...(gaps[name] ?? []),
+    ].map((door) => ({ x: local(door.at), width: door.width, height: door.height }))
+    const side = group(mesh(wallWith(length + (runs === 'x' ? 0.4 : 0), height, out(name), { doors, windows: (windows[name] ?? []).map((each) => ({ ...each, x: local(each.at) })) }), paper))
+    side.position.set(runs === 'x' ? middle : spot, 0, runs === 'x' ? spot : middle)
+    side.rotation.y = turn
+    // The trim stops at doorways.
+    let start = -length / 2
+    for (const { x, width } of [...doors.sort((a, b) => a.x - b.x), { x: length / 2, width: 0 }]) {
+      const long = x - width / 2 - (width && 0.06) - start
+      if (long > 0.05) side.add(
+        mesh(box(long, 0.2, 0.07, 0.03, 0.003), boards, [start + long / 2, 0.1, 0.02]),
+        mesh(box(long, 0.07, 0.1, 0.034, 0.004), rails, [start + long / 2, 0.22, 0.02]),
+      )
+      start = x + width / 2 + 0.06
+    }
+    side.add(mesh(box(length, 0.1, 0.12, 0.045, 0.004), rails, [0, height - 0.05, 0.02]))
+    root.add(side)
+  }
+  const corner = new THREE.CylinderGeometry(0.08, 0.08, height, 16)
+  const posts = toon(post, { rim: 0.5 })
+  for (const x of [minX, maxX]) for (const z of [minZ, maxZ]) root.add(mesh(corner, posts, [x, height / 2, z]))
+  return root
+}
+
+// A round window frame with something to look at behind it. at: the middle of the hole, on the inside of the wall.
+export function porthole([x, y, z], turn, view, frame = 0xffffff) {
+  const made = group(
+    mesh(new THREE.TorusGeometry(0.54, 0.075, 14, 48), toon(frame, { rim: 0.5 }), [0, 0, 0.02]),
+    mesh(new THREE.PlaneGeometry(4.2, 4.2), new THREE.MeshBasicMaterial({ map: view }), [0, 0.1, -1.5], [0, 0, 0], { cast: false, receive: false }),
+  )
+  made.position.set(x, y, z)
+  made.rotation.y = turn
+  return made
 }
 
 // The soft glow around a lamp.
@@ -109,18 +180,27 @@ export function glowing() {
   }))
 }
 
-// Sun through a round window, with a beam you can see and dust drifting in it.
-export function sunlight({ from, toward, length: beamLength }) {
+// The sun itself. around: { middle, wide, tall } what it can cast shadows on.
+export function sunshine(toward, { middle = new THREE.Vector3(), wide = 6, tall = 5 } = {}) {
   const sun = new THREE.DirectionalLight(0xffdd9c, 4.2)
-  sun.position.copy(from).addScaledVector(toward, -7)
-  sun.target.position.copy(from).addScaledVector(toward, 2)
+  sun.position.copy(middle).addScaledVector(toward, -wide - 3)
+  sun.target.position.copy(middle).addScaledVector(toward, 2)
   sun.castShadow = true
   sun.shadow.mapSize.set(2048, 2048)
-  Object.assign(sun.shadow.camera, { left: -6, right: 6, top: 5, bottom: -5, near: 0.1, far: 16 })
+  Object.assign(sun.shadow.camera, { left: -wide, right: wide, top: tall, bottom: -tall, near: 0.1, far: wide * 2 + 6 })
   sun.shadow.bias = -0.0006
   sun.shadow.normalBias = 0.02
   sun.shadow.radius = 5
+  return sun
+}
 
+// Sun through a round window, with a beam you can see and dust drifting in it.
+export function sunlight(window) {
+  const sun = sunshine(window.toward, { middle: window.from.clone().addScaledVector(window.toward, 2) })
+  const { parts, update } = sunbeam(window)
+  return { parts: [sun, sun.target, ...parts], update }
+}
+export function sunbeam({ from, toward, length: beamLength }) {
   const beam = new THREE.Mesh(
     new THREE.CylinderGeometry(0.5, 0.56, beamLength, 40, 1, true),
     new THREE.ShaderMaterial({
@@ -147,7 +227,7 @@ export function sunlight({ from, toward, length: beamLength }) {
   const side = new THREE.Vector3().crossVectors(toward, new THREE.Vector3(0, 1, 0)).normalize()
   const up = new THREE.Vector3().crossVectors(side, toward)
   return {
-    parts: [sun, sun.target, beam, motes],
+    parts: [beam, motes],
     update(t) {
       const p = motes.geometry.attributes.position
       spots.forEach(([along, angle, r, phase], i) => {

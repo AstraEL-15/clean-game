@@ -21,7 +21,7 @@ const spine = (s) => {
 }
 const girth = (s) => 0.054 * Math.sin(Math.PI * (0.06 + 0.88 * s)) ** 0.42
 
-function bananaSkin() {
+export function bananaSkin() {
   const spots = []
   const index = []
   for (let row = 0; row <= ALONG; row++) {

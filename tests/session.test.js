@@ -357,6 +357,37 @@ test('a wild miss stays out of the basket and can be picked up again', () => {
   assert.ok(game.grab('sock'))
 })
 
+// Two rooms with a doorway between them: walls on both sides of it, and one hanging above it.
+const twoRooms = {
+  ...den, basket: undefined, bed: undefined,
+  solids: [
+    { minX: -3, maxX: -0.5, minZ: -0.1, maxZ: 0.1, top: 9 },
+    { minX: 0.5, maxX: 3, minZ: -0.1, maxZ: 0.1, top: 9 },
+    { minX: -0.5, maxX: 0.5, minZ: -0.1, maxZ: 0.1, top: 9, bottom: 2.1 },
+  ],
+}
+const thrownFrom = (from, to) => {
+  const game = createSession({ surfaces: [], things: [{ id: 'sock', goes: 'basket', at: from }], room: twoRooms })
+  game.grab('sock')
+  game.toss({ from, to })
+  wait(game, 4)
+  return game.things()[0]
+}
+
+test('a thing thrown through a doorway lands in the next room', () => {
+  assert.ok(thrownFrom([0, 1.3, 1.5], [0, 0, -1.5]).z < -0.5)
+})
+
+test('a thing thrown at the wall next to a doorway stays in this room', () => {
+  assert.ok(thrownFrom([1.5, 1.3, 1.5], [1.5, 1.2, -1.5]).z > 0)
+})
+
+test('a thing thrown at the wall above a doorway stays in this room', () => {
+  const sock = thrownFrom([0, 1.3, 1], [0, 2.6, -0.4])
+  assert.ok(sock.z > 0, `it went through the wall, to ${sock.z}`)
+  assert.ok(sock.y < 0.5, `it is stuck up there, at ${sock.y}`)
+})
+
 test('a pillow is not laundry: it bounces out of the basket and lands on the bed', () => {
   const game = denGame(pillow, sock)
   toss(game, 'pillow', [-2, 0.5, -2])

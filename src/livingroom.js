@@ -1,62 +1,14 @@
 // Ms. Germaphobe's living room, and everyone who is stuck in it with her. Everything is wrapped in something.
 import * as THREE from 'three'
 import { COLORS, GooglyEye, Spring, box, clamp, ease, group, lumpy, mesh, painting, toon } from './look.js'
-import { GRANDPA, LIVING_ROOM, PLANTHONY, PUMP, SHOES, SOFIA } from './jobs.js'
-import { glowing, repeat, sunlight, tiles, townView, wallWithHole } from './walls.js'
+import { HER_HOUSE, LIVING_ROOM } from './herhouse.js'
+import { GRANDPA, PLANTHONY, PUMP, SHOES, SOFIA } from './jobs.js'
+import { LOUD, bubbleWrap, cappedLamp, framed, plastic, sign, soapShelf } from './sterile.js'
+import { porthole, repeat, shell, sunbeam, tiles, townView } from './walls.js'
 
 const { minX, maxX, minZ, maxZ, height } = LIVING_ROOM.bounds
 const WINDOW = new THREE.Vector3(maxX, 1.78, 1.05)
-const SUN = new THREE.Vector3(-2.7, -1.12, -1.35).normalize()
-const LOUD = '"Darumadrop One", "Comic Sans MS", sans-serif'
-
-// Bubble wrap, on the walls, from the floor up. Popping it is not allowed.
-function bubbleWrap() {
-  const texture = painting(512, 512, (g) => {
-    g.fillStyle = '#cbb2ff'
-    g.fillRect(0, 0, 512, 512)
-    for (let i = 0; i < 64; i++) {
-      const row = Math.floor(i / 8)
-      const x = (i % 8) * 64 + (row % 2 ? 48 : 16)
-      const y = row * 64 + 32
-      const dome = g.createRadialGradient(x - 8, y - 9, 2, x, y, 27)
-      dome.addColorStop(0, '#f3eaff')
-      dome.addColorStop(0.55, '#d6c2ff')
-      dome.addColorStop(1, '#b497f2')
-      for (const wrap of [0, -512]) { // so nothing is cut off at the seam
-        g.save()
-        g.translate(wrap, 0)
-        g.fillStyle = dome
-        g.beginPath()
-        g.arc(x, y, 26, 0, 7)
-        g.fill()
-        g.fillStyle = 'rgba(255, 255, 255, .85)'
-        g.beginPath()
-        g.ellipse(x - 9, y - 11, 7, 4, -0.7, 0, 7)
-        g.fill()
-        g.restore()
-      }
-    }
-  })
-  texture.wrapS = texture.wrapT = THREE.RepeatWrapping
-  return texture
-}
-
-// Clear plastic you can only see by its shine.
-const plastic = () => new THREE.ShaderMaterial({
-  transparent: true,
-  depthWrite: false,
-  vertexShader: 'varying vec3 vN; varying vec3 vV; varying vec3 vP; void main() { vec4 at = modelViewMatrix * vec4(position, 1.); vN = normalMatrix * normal; vV = -at.xyz; vP = position; gl_Position = projectionMatrix * at; }',
-  fragmentShader: /* glsl */ `
-    varying vec3 vN; varying vec3 vV; varying vec3 vP;
-    void main() {
-      vec3 n = normalize(vN), v = normalize(vV);
-      float rim = pow(1. - abs(dot(n, v)), 2.2);
-      float crinkle = sin(vP.x * 23. + sin(vP.y * 17. + vP.z * 9.) * 2.4) * sin(vP.y * 19. + sin(vP.x * 13.) * 2.);
-      float shine = smoothstep(.82, .97, crinkle * .5 + .5 + dot(n, normalize(vec3(.3, .7, .5))) * .16);
-      gl_FragColor = vec4(vec3(1.), clamp(rim * .5 + shine * .42 + .05, 0., .8));
-      #include <colorspace_fragment>
-    }`,
-})
+export const SUN = new THREE.Vector3(-2.7, -1.12, -1.35).normalize()
 
 function portrait() {
   return painting(384, 480, (g, w, h) => {
@@ -139,53 +91,21 @@ function portrait() {
   })
 }
 
-const sign = (width, high, paper, ink, lines) => painting(width, high, (g) => {
-  g.fillStyle = paper
-  g.fillRect(0, 0, width, high)
-  g.strokeStyle = ink
-  g.lineWidth = 8
-  g.setLineDash([16, 11]) // stitched by hand, in gloves
-  g.strokeRect(16, 16, width - 32, high - 32)
-  g.fillStyle = ink
-  g.textAlign = 'center'
-  lines.forEach(([text, size], i) => {
-    g.font = `400 ${size}px ${LOUD}`
-    g.fillText(text, width / 2, (high * (i + 1)) / (lines.length + 1) + size * 0.34, width - 60)
-  })
-})
-
-export function createLivingRoom(scene) {
-  const width = maxX - minX
-  const depth = maxZ - minZ
+export function createLivingRoom(root) {
   const updates = []
   const pokeables = []
   const nooks = [] // places where something is hidden: { id, words, who, center, radius, open(), from }
   const talkers = [] // [who, set how open the mouth is]
-  const add = (...things) => (scene.add(...things), things[0])
+  const add = (...things) => (root.add(...things), things[0])
 
   // --- The room itself ---
-  const wrap = bubbleWrap()
-  const floorTile = tiles(['#ffffff', '#bdf0dd'], '#86d3bb')
-  const wall = (w, h = height) => toon(0xffffff, { map: repeat(wrap, w / 1.5, h / 1.5), grain: 0.05, rim: 0 })
-  add(mesh(new THREE.BoxGeometry(width + 0.4, 0.2, depth + 0.4), toon(0xffffff, { map: repeat(floorTile, 3.2, 2.9), grain: 0.05, rim: 0 }), [0, -0.1, 0]))
-  add(mesh(new THREE.BoxGeometry(width + 0.4, 0.2, depth + 0.4), toon(0xfff3fb, { rim: 0 }), [0, height + 0.1, 0]))
-  add(mesh(new THREE.BoxGeometry(width + 0.4, height, 0.2), wall(width), [0, height / 2, minZ - 0.1]))
-  add(mesh(new THREE.BoxGeometry(width + 0.4, height, 0.2), wall(width), [0, height / 2, maxZ + 0.1]))
-  add(mesh(new THREE.BoxGeometry(0.2, height, depth), wall(depth), [minX - 0.1, height / 2, 0]))
-  add(mesh(wallWithHole(depth, height, WINDOW.z, WINDOW.y), toon(0xffffff, { map: repeat(wrap, 1 / 1.5, 1 / 1.5), grain: 0.05, rim: 0 }), [maxX + 0.2, 0, 0], [0, -Math.PI / 2, 0]))
-  const rail = toon(COLORS.pink, { rim: 0.5 })
-  const board = toon(0xffffff, { rim: 0.4 })
-  for (const [w, [x, z], turn] of [[width, [0, minZ + 0.02], 0], [width, [0, maxZ - 0.02], 0], [depth, [maxX - 0.02, 0], Math.PI / 2], [depth, [minX + 0.02, 0], Math.PI / 2]]) {
-    add(mesh(box(w, 0.2, 0.07, 0.03, 0.003), board, [x, 0.1, z], [0, turn, 0]))
-    add(mesh(box(w, 0.07, 0.1, 0.034, 0.004), rail, [x, 0.22, z], [0, turn, 0]))
-    add(mesh(box(w, 0.1, 0.12, 0.045, 0.004), rail, [x, height - 0.05, z], [0, turn, 0]))
-  }
-  for (const x of [minX, maxX]) for (const z of [minZ, maxZ]) add(mesh(new THREE.CylinderGeometry(0.08, 0.08, height, 16), toon(0xe3d3ff, { rim: 0.5 }), [x, height / 2, z]))
+  add(shell(LIVING_ROOM.bounds, height, {
+    house: HER_HOUSE, thin: ['south'], windows: { east: [{ at: WINDOW.z, up: WINDOW.y }] },
+    wall: bubbleWrap(), floor: tiles(['#ffffff', '#bdf0dd'], '#86d3bb'), tile: 2,
+  }))
 
   // The window has five locks. The town is out there, and it's full of outside.
-  const frame = toon(0xffffff, { rim: 0.5 })
-  add(mesh(new THREE.TorusGeometry(0.54, 0.075, 14, 48), frame, [maxX - 0.02, WINDOW.y, WINDOW.z], [0, Math.PI / 2, 0]))
-  add(mesh(new THREE.PlaneGeometry(4.2, 4.2), new THREE.MeshBasicMaterial({ map: townView() }), [maxX + 1.5, WINDOW.y + 0.1, WINDOW.z], [0, -Math.PI / 2, 0], { cast: false, receive: false }))
+  add(porthole([maxX, WINDOW.y, WINDOW.z], -Math.PI / 2, townView()))
   const gold = toon(0xffc21a, { rim: 0.8 })
   for (let i = 0; i < 5; i++) {
     const a = -Math.PI / 2 + (i - 2) * 0.52
@@ -200,34 +120,16 @@ export function createLivingRoom(scene) {
     updates.push((dt, t) => (lock.rotation.x = Math.sin(t * 1.4 + i * 1.7) * 0.07))
   }
 
-  const daylight = sunlight({ from: WINDOW, toward: SUN, length: 3.4 })
+  const daylight = sunbeam({ from: WINDOW, toward: SUN, length: 3.4 })
   add(...daylight.parts)
   updates.push((dt, t) => daylight.update(t))
-  add(new THREE.HemisphereLight(0xf2ecff, 0xffb7c9, 2.2))
-  const glow = new THREE.PointLight(0xffd9f0, 3.4, 8, 1.6)
-  glow.position.set(-0.4, 2.2, 0.4)
-  add(glow)
-
-  // A lamp with its own shower cap.
-  const lamp = group(
-    mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.5, 6), toon(0xffffff), [0, -0.25, 0]),
-    mesh(new THREE.SphereGeometry(0.13, 24, 18), new THREE.MeshBasicMaterial({ color: 0xfff6dc }), [0, -0.6, 0], [0, 0, 0], { cast: false }),
-    mesh(new THREE.SphereGeometry(0.17, 26, 12, 0, Math.PI * 2, 0, Math.PI / 2), toon(0x8fe3cf, { rim: 0.6 }), [0, -0.59, 0]),
-    mesh(lumpy(new THREE.TorusGeometry(0.17, 0.022, 8, 34).rotateX(Math.PI / 2), 0.007, 40), toon(0xffffff), [0, -0.59, 0]),
-  )
-  const halo = glowing()
-  halo.position.y = -0.64
-  halo.scale.setScalar(0.7)
-  lamp.add(halo)
+  const { lamp, sway } = cappedLamp()
   lamp.position.set(-0.4, height, 0.4)
   add(lamp)
-  updates.push((dt, t) => lamp.rotation.set(Math.sin(t * 0.8) * 0.04, 0, Math.sin(t * 1.05) * 0.05))
+  updates.push((dt, t) => sway(t))
 
   const hang = (texture, w, h, [x, y, z], [tilt, turn] = [0, 0], edge = 0xffffff) => {
-    const picture = group(
-      mesh(box(w + 0.09, h + 0.09, 0.05, 0.022, 0.003), toon(edge, { rim: 0.5 })),
-      mesh(new THREE.PlaneGeometry(w, h), toon(0xffffff, { map: texture, grain: 0.05, rim: 0 }), [0, 0, 0.0265], [0, 0, 0], { cast: false }),
-    )
+    const picture = framed(texture, w, h, edge)
     picture.position.set(x, y, z)
     picture.rotation.set(0, turn, tilt)
     return add(picture)
@@ -235,25 +137,9 @@ export function createLivingRoom(scene) {
   hang(sign(512, 330, '#fff6fb', '#e0528a', [['HOME', 78], ['SWEET', 78], ['STERILE HOME', 62]]), 0.7, 0.45, [0.72, 1.98, minZ + 0.04], [-0.05, 0], 0x8fe3cf)
   hang(sign(420, 420, '#ffd21f', '#2b1745', [['CAUTION', 74], ['FLOOR', 112]]), 0.5, 0.5, [minX + 0.04, 1.75, 0.62], [0.06, Math.PI / 2], 0x2b1745)
 
-  // Every soap in town, on a shelf. In order of trust.
-  {
-    add(mesh(box(1.5, 0.055, 0.24, 0.024, 0.004), toon(0xffffff, { rim: 0.4 }), [2.05, 2.02, minZ + 0.14]))
-    const colors = [0xff5f93, 0x37b6ff, 0xffd21f, 0x7ed957, 0x8c5bd6, 0xff8c33, 0x22a39f]
-    for (let i = 0; i < 9; i++) {
-      const tall = 0.13 + 0.075 * Math.abs(Math.sin(i * 2.7))
-      const fat = 0.04 + 0.016 * Math.abs(Math.cos(i * 1.9))
-      const soap = toon(colors[i % 7], { rim: 0.7 })
-      const bottle = group(
-        mesh(new THREE.CylinderGeometry(fat, fat * 1.08, tall, 18), soap, [0, tall / 2, 0]),
-        mesh(new THREE.SphereGeometry(fat, 18, 8, 0, 6.3, 0, 1.6).scale(1, 0.55, 1), soap, [0, tall, 0]),
-        mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.05, 10), board, [0, tall + fat * 0.55 + 0.018, 0]),
-        mesh(box(0.06, 0.016, 0.022, 0.007), board, [0.014, tall + fat * 0.55 + 0.046, 0]),
-      )
-      bottle.position.set(1.43 + i * 0.155, 2.047, minZ + 0.13 + Math.sin(i * 5) * 0.02)
-      bottle.rotation.y = Math.sin(i * 3.3) * 0.8
-      add(bottle)
-    }
-  }
+  const soaps = soapShelf(9)
+  soaps.position.set(2.05, 2.02, minZ)
+  add(soaps)
 
   // --- Sofia, a sofa who has never been sat on ---
   {
@@ -583,22 +469,7 @@ export function createLivingRoom(scene) {
     })
   }
 
-  // --- The door you are not supposed to touch ---
-  {
-    const door = group(
-      mesh(box(1, 2.1, 0.08, 0.05, 0.01), toon(0xffffff, { rim: 0.4 }), [0, 1.05, 0]),
-      mesh(box(0.7, 0.62, 0.05, 0.05, 0.008), toon(0xffd3e3), [0, 0.55, 0.035]),
-      mesh(new THREE.SphereGeometry(0.055, 18, 14), gold, [0.38, 1.02, 0.09]),
-      mesh(box(0.62, 0.44, 0.02, 0.009), toon(0xffffff), [0, 1.52, 0.05], [0, 0, 0.05]),
-      mesh(new THREE.PlaneGeometry(0.58, 0.4), toon(0xffffff, { rim: 0, map: sign(512, 353, '#ff3b5c', '#ffffff', [['DO NOT', 96], ['TOUCH', 96]]) }), [0, 1.52, 0.0612], [0, 0, 0.05], { cast: false }),
-    )
-    // A knob in a glove. You can't be too careful.
-    for (const lean of [-0.5, 0, 0.5]) door.add(mesh(new THREE.CapsuleGeometry(0.018, 0.05, 4, 10), toon(COLORS.pink, { rim: 0.6 }), [0.38 + Math.sin(lean) * 0.07, 1.02 + Math.cos(lean) * 0.07, 0.1], [0, 0, -lean]))
-    door.position.set(0.9, 0, maxZ - 0.03)
-    door.rotation.y = Math.PI
-    add(door)
-    add(mesh(box(0.86, 0.03, 0.5, 0.014, 0.004), toon(0x8fe3cf, { rim: 0.4 }), [0.9, 0.012, maxZ - 0.36]))
-  }
+  add(mesh(box(0.86, 0.03, 0.5, 0.014, 0.004), toon(0x8fe3cf, { rim: 0.4 }), [0.9, 0.012, maxZ - 0.36]))
 
   return {
     pokeables,

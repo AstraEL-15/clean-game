@@ -1,5 +1,6 @@
 // The customers: who they are, what they say, what they want done and what it pays. Plain data, no rules.
 // A new customer means a new entry here and a place to clean.
+import { HER_HOUSE, NOSY } from './herhouse.js'
 import { across, blobs, cloudy, randomFrom, scratched, smooth, writeInDust } from './messes.js'
 
 // --- Ms. Germaphobe: a cotton swab who lives in a soap bubble ---
@@ -8,7 +9,7 @@ export const GERMAPHOBE = {
   name: 'Ms. Germaphobe',
   pitch: 395,
   hello: [
-    'STOP! Wipe your feet! Wipe your KNEES! Okay. Come in. Slowly. Like a nurse.',
+    'STOP! Wipe your feet! Wipe your KNEES! Now come to the living room! Follow my VOICE!',
     "You're back! You went OUTSIDE, didn't you. I can smell the outside on you.",
   ],
   nag: ['Over here! No, HERE! In the bubble! Come talk to me!', 'Is somebody there? Everything is fog. Say something clean!'],
@@ -37,6 +38,7 @@ export const GERMAPHOBE = {
     'I looked out of the window today. I waved at a pigeon. With GLOVES. But still!',
     "You're a very clean person, Clean. On the inside. The outside is a work in progress.",
   ],
+  ...NOSY,
   taskDone: {
     table: ['Tabletha! You are GLOWING! I could eat off you! I WON\'T! But I COULD!'],
     rug: ['The party is OVER. Nobody invited me anyway.'],
@@ -175,24 +177,6 @@ export const TABLE = { width: 1.3, height: 0.7 }
 export const PARTY_RUG = { width: 2.7, height: 1.7 }
 export const BUBBLE = { radius: 0.72, width: 1.6, height: 1.02 } // the part of it you can wipe
 
-// Where things stand in her living room, as plain boxes in meters.
-export const LIVING_ROOM = {
-  bounds: { minX: -3, maxX: 3, minZ: -2.7, maxZ: 2.7, height: 2.9 },
-  basket: { x: 2.55, z: 0.35, radius: 0.26, rim: 0.6, swallows: true }, // Dustin Bin
-  table: { x: -1, z: -1, top: 0.5 },
-  rug: { x: -0.35, z: 0.85 },
-  bubble: { x: 1.72, y: 0.76, z: -1.5, yaw: -0.34 },
-  solids: [
-    { minX: -2.1, maxX: 0.1, minZ: -2.7, maxZ: -1.8, top: 0.48 }, // Sofia
-    { minX: -2.1, maxX: 0.1, minZ: -2.7, maxZ: -2.4, top: 1.02 }, // and her back
-    { minX: -1.65, maxX: -0.35, minZ: -1.35, maxZ: -0.65, top: 0.5 }, // Tabletha
-    { minX: 1.12, maxX: 2.32, minZ: -2.1, maxZ: -0.9, top: 1.4 }, // Ms. Germaphobe
-    { minX: -3, maxX: -2.32, minZ: -0.52, maxZ: 0.12, top: 1.1 }, // Pump-ernickel
-    { minX: -3, maxX: -2.42, minZ: 1.1, maxZ: 1.86, top: 0.56 }, // the shoe jail
-    { minX: 2.36, maxX: 3, minZ: 2, maxZ: 2.7, top: 0.42 }, // Planthony
-  ],
-}
-
 // Tissues she only ever looked at. Now they are evidence.
 const HIDEOUTS = [
   [-1.6, 0.48, -2.1], [-0.4, 0.48, -2.1], // on Sofia
@@ -317,7 +301,10 @@ export const JOBS = {
       { id: 'laundry', words: 'Bin the suspicious tissues' },
       { id: 'bubble', words: "Wipe my bubble. I can't see OUT" },
     ],
-    cash: [{ id: 'under Sofia', amount: 2 }, { id: 'behind Grandpa', amount: 5 }, { id: 'in Planthony', amount: 3 }],
+    cash: [
+      { id: 'under Sofia', amount: 2 }, { id: 'behind Grandpa', amount: 5 }, { id: 'in Planthony', amount: 3 },
+      { id: 'in the clock', amount: 3 }, { id: 'in the cookie jar', amount: 4 }, { id: 'in the lint', amount: 5 },
+    ],
     call: [
       "HELLO?! Is this the cleaning kid? Don't breathe into the phone!",
       "This is Ms. Germaphobe. My living room is SPOTLESS. That's how I know they're HIDING.",
@@ -330,7 +317,7 @@ export const JOBS = {
       return {
         ...terms(this),
         mess,
-        room: LIVING_ROOM,
+        room: HER_HOUSE,
         things: makeTissues(seed),
         surfaces: [
           { id: 'table', ...TABLE, dirt: mess.table.dirt, sticky: mess.table.sticky, lines: TABLETHA.whileCleaning },

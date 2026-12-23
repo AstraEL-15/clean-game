@@ -82,7 +82,10 @@ const cash = createCash(crew, (worth) => {
   owed = Math.max(0, owed - worth)
   sound.coin(worth)
 })
-const world = { camera, particles, sound, calm, lookAt: new THREE.Vector3(), gaze: new THREE.Vector3(), session: () => session }
+const world = {
+  camera, particles, sound, calm, lookAt: new THREE.Vector3(), gaze: new THREE.Vector3(), session: () => session,
+  near: (spot, within = 2.8) => Math.hypot(clean.body.x - spot.x, clean.body.z - spot.z) < within,
+}
 
 // Everyone works through their own lines in order, and nobody forgets which ones they told you.
 const told = new Map()
@@ -137,6 +140,8 @@ const game = {
   },
   save: () => save(),
   visited: (name) => Boolean(records[name].room),
+  // For things people only say one time, ever.
+  once: (who, kind) => told.has(`${who.name} ${kind}`) || say(who, kind),
   // Every surface is a chore that belongs to whoever it is.
   choresFrom: (places) => Object.fromEntries(Object.entries(places).map(([id, place]) => {
     const middle = [place.size.width / 2, place.size.height / 2]
@@ -176,7 +181,20 @@ function enter(name, { through = false, pockets } = {}) {
   home.scene.add(crew)
   clean.enter({ bounds: home.plan.bounds, colliders: home.colliders, at: through ? home.arrive : home.start })
   begin({ mess: messOf(records[name]), saved: records[name].room, pockets })
-  renderer.compile(home.scene, camera) // get everything ready now, so nothing stutters when it's first seen
+  warmUp()
+}
+// Draws everything there is in a place, in one tiny dot, so nothing stutters when it's first seen.
+function warmUp() {
+  home.showAll?.()
+  const cautious = []
+  home.scene.traverse((thing) => {
+    if (thing.frustumCulled) cautious.push(thing)
+    thing.frustumCulled = false
+  })
+  renderer.setViewport(0, 0, 1, 1)
+  renderer.render(home.scene, camera)
+  renderer.setViewport(0, 0, innerWidth, innerHeight)
+  for (const thing of cautious) thing.frustumCulled = true
 }
 let mess = 0
 function begin(setup) {
@@ -380,7 +398,7 @@ const free = () => playing && !trip // whether Clean can do anything right now
 const doorway = new THREE.Vector3()
 function doorJob(ray) {
   const to = screen.talking ? null : home.leadsTo()
-  if (!to || !ray.intersectBox(home.door.box, doorway) || doorway.distanceTo(ray.origin) > 2.4) return null
+  if (!to || !ray.intersectBox(home.door.box, doorway) || doorway.distanceTo(ray.origin) > Math.min(2.4, sight(ray) + 0.2)) return null
   return { words: to === 'room' ? 'go home' : `go to ${JOBS[to].place}`, run: () => setOff(to) }
 }
 const SQUIRT = 0.17 // seconds between squirts while you hold the trigger
@@ -433,14 +451,23 @@ function choose(next) {
   sound.pop()
 }
 
+// How far you can see that way before there's a wall or a closed door. Nobody reaches through those.
+const wallAt = new THREE.Vector3()
+function sight(ray) {
+  let far = Infinity
+  for (const area of [...layout.partitions, ...(home.shut?.() ?? [])]) if (ray.intersectBox(area, wallAt)) far = Math.min(far, wallAt.distanceTo(ray.origin))
+  return far
+}
+
 // What you're pointing at: a cleanable surface, or someone in front of it.
 function lookedAt(ray, reach) {
   let best = null
+  const far = sight(ray)
   for (const [id, place] of Object.entries(home.places)) {
     const spot = ['dust', 'fog'].includes(place.mess) ? place.aim(ray, reach) : place.aim(ray)
     if (!spot) continue
     const along = place.toWorld(spot).distanceTo(ray.origin)
-    if (!best || along < best.along) best = { id, spot, along }
+    if (along < far && (!best || along < best.along)) best = { id, spot, along }
   }
   return best
 }
@@ -470,14 +497,15 @@ function cleanTool({ thing }) {
 
 // --- The free hand: grab, throw, and make the bed ---
 
-const cube = ({ minX, maxX, minZ, maxZ, top }) => new THREE.Box3(new THREE.Vector3(minX, 0, minZ), new THREE.Vector3(maxX, top, maxZ))
+const cube = ({ minX, maxX, minZ, maxZ, top, bottom = 0 }) => new THREE.Box3(new THREE.Vector3(minX, bottom, minZ), new THREE.Vector3(maxX, top, maxZ))
 // Where thrown things can come down in this place.
-function layOut({ basket, bed, bounds, solids }) {
+function layOut({ basket, bed, bounds, solids, walls = [] }) {
   const { x, z, radius, rim } = basket
   return {
     targets: { basket: cube({ minX: x - radius, maxX: x + radius, minZ: z - radius, maxZ: z + radius, top: rim }), ...(bed && { bed: cube(bed) }) },
     walls: cube({ ...bounds, top: bounds.height }),
     furniture: solids.map(cube),
+    partitions: walls.map(cube),
   }
 }
 let layout
@@ -495,7 +523,7 @@ function landing(ray) {
     best = { at, on }
   }
   for (const [on, area] of Object.entries(layout.targets)) consider(area, on)
-  for (const area of layout.furniture) consider(area, null)
+  for (const area of [...layout.furniture, ...(home.shut?.() ?? [])]) consider(area, null)
   return best
 }
 
@@ -503,12 +531,13 @@ function landing(ray) {
 const spot = new THREE.Vector3()
 function thingBefore(ray, things) {
   let best = null
+  const far = Math.min(3, sight(ray))
   for (const thing of things) {
     if (thing.state === 'away' || thing.state === 'held') continue
     spot.set(thing.x, thing.y, thing.z)
     const along = spot.clone().sub(ray.origin).dot(ray.direction)
     const miss = ray.distanceToPoint(spot)
-    if (along < 0 || along > 3 || miss > (thing.goes === 'bed' ? 0.3 : 0.24)) continue
+    if (along < 0 || along > far || miss > (thing.goes === 'bed' ? 0.3 : 0.24)) continue
     if (!best || miss + along * 0.1 < best.score) best = { thing, score: miss + along * 0.1 }
   }
   return best?.thing ?? null
@@ -525,15 +554,22 @@ function handJob(ray) {
   }
   const thing = home.ready() ? thingBefore(ray, things) : null
   if (thing) return { words: `grab the ${plainly(thing.id)}`, grabs: thing.id, run: () => grab(thing) }
-  return home.hand(ray) ?? doorJob(ray)
+  return home.hand(ray, sight(ray)) ?? doorJob(ray)
 }
 const plainly = (id) => id.replace(/ \d+$/, '') // nobody grabs "the tissue 3"
+
+// The walls around him right now. In a house, that's the room he's in.
+const roomBounds = () => {
+  const { bounds, height, rooms, roomAt } = home.plan
+  const room = rooms?.[roomAt(clean.body.x, clean.body.z)]
+  return room ? { ...room, height } : bounds
+}
 
 function useHand() {
   if (free()) handJob(gazeRay())?.run()
 }
 function toss(id, { at: where, on }) {
-  const { bounds } = home.plan
+  const bounds = roomBounds()
   const from = clean.freeHandAt
   const inside = (value, low, high) => Math.min(high - 0.12, Math.max(low + 0.12, value))
   session.toss({ from: [inside(from.x, bounds.minX, bounds.maxX), Math.max(0.12, from.y), inside(from.z, bounds.minZ, bounds.maxZ)], to: where.toArray() })
@@ -607,7 +643,7 @@ function squirt() {
     lastSoaking = time
     return
   }
-  const far = someone ? someone.along * 0.9 : Math.min(hit?.along ?? 2.2, 2.2)
+  const far = someone ? someone.along * 0.9 : Math.min(hit?.along ?? 2.2, 2.2, sight(ray))
   particles.mist(nozzle, ray.origin.clone().addScaledVector(ray.direction, far))
   if (time - lastSoaking < 1.2) return
   if (someone) {
@@ -691,6 +727,7 @@ addEventListener('keydown', (event) => {
     const left = unfinished()
     if (left.length) {
       for (const id of left) home.chores[id].find()
+      home.seek?.()
       sound.chime()
       screen.hint([...new Set(left.map((id) => home.words.legend[id]))].join(' '), 6)
     } else screen.hint('Nothing left to find. The whole room is spotless.', 4)
@@ -725,11 +762,12 @@ function gazeRay() {
 
 function pokeTarget(ray) {
   let best = null
+  const far = Math.min(2.9, sight(ray) + 0.25) // people stand right up against walls
   for (const thing of home.pokeables) {
     if (thing.gone) continue
     const center = thing.center
     const along = center.clone().sub(ray.origin).dot(ray.direction)
-    if (along < 0 || along > 2.9 || ray.distanceToPoint(center) > thing.radius) continue
+    if (along < 0 || along > far || ray.distanceToPoint(center) > thing.radius) continue
     if (!best || along < best.along) best = { thing, along, center }
   }
   return best
@@ -749,7 +787,8 @@ function bother({ thing, along }, ray) {
 
 // Where the end of a long tool goes when it isn't cleaning.
 function restingReach(ray, hit, fits) {
-  const { colliders, plan: { bounds } } = home
+  const { colliders } = home
+  const bounds = tool === 'vacuum' ? home.plan.bounds : roomBounds() // the vacuum rolls through doorways, and bumps into walls by itself
   const inRoom = (at) => at.set(
     Math.min(bounds.maxX - 0.1, Math.max(bounds.minX + 0.1, at.x)),
     Math.min(bounds.height - 0.06, Math.max(0.01, at.y)),
@@ -1011,7 +1050,8 @@ function tick(dt) {
   const dirty = unfinished()
   quiet = free() && !wipe && !screen.busy && dirty.length ? quiet + dt : 0
   if (quiet > (waits ? 16 : 7)) {
-    if (home.ready()) say(home.chores[pick(dirty, waits++)].who, 'waiting')
+    const { who } = home.chores[pick(dirty, waits++)]
+    if (home.ready()) say(home.earshot?.(who) ?? who, 'waiting')
     else home.nag()
     quiet = 0
   }
@@ -1052,7 +1092,7 @@ function tick(dt) {
   const pointing = !free() ? null
     : stuffed && !clean.lent && !emptying && helper ? pointAt.copy(helper.center).setY(helper.top)
       : (weary > 0 && home.snackSpot()) || home.guide()
-  pointer3d.update(dt, pointing, calm)
+  pointer3d.update(dt, pointing && (home.wayTo?.(pointing) ?? pointing), calm)
   particles.update(dt, camera)
   cash.update(dt, camera, calm)
 
@@ -1108,6 +1148,11 @@ if (['localhost', '127.0.0.1'].includes(location.hostname)) {
       }
     },
     records, answer, cash,
+    // What the crosshair is on right now.
+    aimed() {
+      const ray = gazeRay()
+      return { surface: lookedAt(ray)?.id, someone: pokeTarget(ray)?.thing.who.name, offer: handJob(ray)?.words }
+    },
     get scene() { return home.scene },
     get places() { return home.places },
     get pokeables() { return home.pokeables },

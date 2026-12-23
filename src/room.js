@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { COLORS, GooglyEye, Spring, box, clamp, group, lumpy, mesh, mix, painting, toon } from './look.js'
 import { DUCK, PLAN, POSTER, SOCK, WASHINGTON } from './content.js'
 import { PANTS, SOCK as SOCK_SHAPE } from './laundry.js'
-import { glowing, repeat, sunlight, tiles, townView, wallWithHole } from './walls.js'
+import { glowing, repeat, sunlight, tiles, townView, wallWith } from './walls.js'
 
 const ROOM = { left: -2.7, right: 2.7, back: -2.25, front: 2.5, height: 2.75 }
 const WINDOW = new THREE.Vector3(ROOM.left, 1.72, -0.35)
@@ -180,7 +180,7 @@ export function createRoom(scene) {
   add(mesh(new THREE.BoxGeometry(width + 0.4, height, 0.2), wall(width), [0, height / 2, front + 0.1]))
   add(mesh(new THREE.BoxGeometry(0.2, height, depth), wall(depth), [right + 0.1, height / 2, midZ]))
 
-  const holedGeometry = wallWithHole(depth, height, WINDOW.z - midZ, WINDOW.y)
+  const holedGeometry = wallWith(depth, height, 0.2, { windows: [{ x: WINDOW.z - midZ, up: WINDOW.y }] }).translate(0, 0, 0.2)
   const windowPaper = repeat(paper, 1 / 1.9, 1.4 / height)
   add(mesh(holedGeometry, toon(0xffffff, { map: windowPaper, grain: 0.16, rim: 0 }), [left, 0, midZ], [0, -Math.PI / 2, 0]))
 
