@@ -8,6 +8,8 @@ import { freshen, takeOut } from './hands.js'
 const wait = (game, seconds) => { for (let i = 0; i < seconds * 60; i++) game.pass(1 / 60) }
 // Where everything but the first job is.
 const within = (job) => ({ ...job, ...job.inside })
+// Who he has already worked for by the time this job comes up, and what they let him keep.
+const EARNED = { septic: ['spray', 'vacuum'] }
 const toolsFor = (job) => [...job.lends, ...(job.inside ? ['spray', 'vacuum', job.needs] : [])]
 const open = (job, seed, more) => createSession({ practice: 3, problems: PROBLEMS, houses: HOUSES, ...job.open(seed), ...more })
 
@@ -24,6 +26,7 @@ function cleanAll(game, surfaces) {
       if (game.cleanliness(surface.id) === 1) continue
       if (surface.mess === 'crumbs') goOver(game, surface, 'vacuum')
       else if (surface.mess === 'grime') goOver(game, surface, 'washer')
+      else if (surface.mess === 'cobwebs') goOver(game, surface, 'duster')
       else {
         goOver(game, surface, 'spray')
         goOver(game, surface, 'rag')
@@ -50,9 +53,10 @@ test('in a new game the phone rings once Clean has finished a few chores', () =>
 })
 
 for (const [name, job] of Object.entries(JOBS)) {
-  test(`${name}: the whole job can be done with a rag, what they lend and what they say it needs, and then it pays`, () => {
+  test(`${name}: the whole job can be done with a rag, what they lend, what they say it needs and what is hidden there, and then it pays`, () => {
     for (let seed = 0; seed < 3; seed++) {
-      const game = open(job, seed, { pockets: { jobs: { [name]: 'accepted' }, kept: job.needs ? [job.needs] : [] } })
+      const game = open(job, seed, { pockets: { jobs: { [name]: 'accepted' }, kept: [...(job.needs ? [job.needs] : []), ...(EARNED[name] ?? [])] } })
+      if (job.hides) game.uncover(job.hides)
       const { room, ...mess } = job.open(seed)
       const surfaces = mess.surfaces.filter(({ problem }) => !problem)
       game.borrow()

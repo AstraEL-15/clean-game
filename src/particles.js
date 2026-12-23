@@ -112,9 +112,13 @@ export function createParticles(scene) {
   const flat = (shape, color) => new Pool(new THREE.ShapeGeometry(shape, 8), new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, toneMapped: false }), 40, {
     gravity: 0.25, drag: 1.4, wobble: 0.35, faceCamera: true, upright: true, shape: (t) => popIn(t) * (1 - t ** 5),
   })
+  // One golden feather at a time, all the way down.
+  const feathers = new Pool(new THREE.SphereGeometry(1, 10, 6).scale(1, 0.12, 0.34), new THREE.MeshBasicMaterial({ color: 0xffd44f, toneMapped: false }), 24, {
+    gravity: -0.42, drag: 0.9, wobble: 0.9, shape: (t) => popIn(t * 6) * (1 - t ** 8),
+  })
   const hearts = flat(heartShape(), 0xff4f8b)
   const notes = flat(noteShapes(), 0x2b1745)
-  const pools = [bubbles, dust, stars, mist, fluff, steam, drops, hearts, notes]
+  const pools = [bubbles, dust, stars, mist, fluff, steam, drops, hearts, notes, feathers]
   for (const pool of pools) scene.add(pool.mesh)
   bubbles.mesh.renderOrder = 3
 
@@ -138,6 +142,7 @@ export function createParticles(scene) {
     hearts(at, count) {
       for (let i = 0; i < count; i++) hearts.add(at.clone().add(scatter(0.9, 0.3, 0.9)), scatter(0.7, 1.1, 0.7), 1.1 + Math.random() * 0.9, 0.035 + Math.random() * 0.04)
     },
+    feather: (at, push) => feathers.add(at, push, 7 + Math.random() * 2, 0.05 + Math.random() * 0.025),
     // push: which way the music goes.
     notes(at, push, count) {
       for (let i = 0; i < count; i++) notes.add(at.clone().add(scatter(0.3, 0.1, 0.3)), scatter(0.5, 0.7, 0.5).add(push), 1.2 + Math.random() * 0.6, 0.04 + Math.random() * 0.03)

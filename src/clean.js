@@ -5,6 +5,7 @@ import { NoodleArm } from './noodle.js'
 import { pushOut } from './bump.js'
 import { BODY } from './swim.js'
 import { createSlide } from './slide.js'
+import { createLightness } from './lightness.js'
 import { createDuster, createLance, createSprayBottle, createVacuum } from './tools.js'
 import { createGood } from './goods.js'
 
@@ -138,6 +139,9 @@ export function createClean(scene, camera) {
   let rolling = 0 // how far he leans into a turn
   let strokes = 0
   const slide = createSlide()
+  const light = createLightness() // how much he weighs
+  let top = null // how high his head goes before it hits something
+  let flapping = 0
   const belly = { x: 0, z: -1 } // which way he slides
   const look = { yaw: 0, pitch: -0.2 }
   const skin = toon(COLORS.soap, { rim: 0.8, grain: 0.1 })
@@ -236,7 +240,7 @@ export function createClean(scene, camera) {
     // blocks: what's in his way with his feet at some height. ground: how high the floor is there. Without them, it's one flat room.
     // within(body): moves him back inside, if the walls aren't straight.
     // water: from createWater(), if he has to swim in there. Then y is how high his eyes are.
-    enter({ bounds, colliders: solid, blocks = () => solid, ground: floor = () => 0, within = () => {}, water: pool = null, at: { x, y = 0, z, yaw, pitch } }) {
+    enter({ bounds, colliders: solid, blocks = () => solid, ground: floor = () => 0, within = () => {}, water: pool = null, highest = null, at: { x, y = 0, z, yaw, pitch } }) {
       room = bounds
       ground = floor
       edge = within
@@ -251,6 +255,8 @@ export function createClean(scene, camera) {
       body.set(x, water ? y - BODY.below : y, z)
       velocity.set(0, 0, 0)
       slide.bump()
+      light.reset()
+      top = highest
       rolling = 0
       Object.assign(look, { yaw, pitch })
       fresh = true
@@ -279,10 +285,14 @@ export function createClean(scene, camera) {
     tip,
     gulp: () => longTools.vacuum.gulp(),
     // The tools that are his own look different from the ones that belong to the laundromat.
-    owns(kept) {
+    // kind(tool): 'plain', or whatever is so special about the one he uses.
+    owns(kept, kind) {
       sprayBottle.dress(kept.includes('spray'))
       longTools.vacuum.dress(kept.includes('vacuum'))
+      longTools.duster.bless(kind('duster') === 'blessed')
     },
+    // The hand goes down and comes back with the other one of the same tool.
+    trade: () => (swap = 1),
     turn(dx, dy) {
       look.yaw -= dx
       look.pitch = clamp(look.pitch - dy, -1.35, 1.25)
@@ -321,13 +331,19 @@ export function createClean(scene, camera) {
       flick = 1
       stretch = null
     },
+    // Says what it was: a 'hop', or a 'flap' if he was in the air already and weighs next to nothing.
     hop() {
-      if (!grounded || water || slide.on) return false
-      velocity.y = 3.5
+      if (water || slide.on) return false
+      const up = light.hop(velocity.y, grounded)
+      if (up === null) return false
+      const flap = !grounded
+      if (flap) flapping = 1
+      velocity.y = up
       grounded = false
       dip.speed += 0.5
-      return true
+      return flap ? 'flap' : 'hop'
     },
+    light,
     // Something throws him up in the air. up: how fast.
     toss(up) {
       if (water) return water.push(him, 0, up * 0.5, 0)
@@ -399,13 +415,19 @@ export function createClean(scene, camera) {
         body.x += velocity.x * h
         body.z += velocity.z * h
         keepOutOfThings()
-        const floor = ground(body.x, body.z, body.y)
+        // Nobody who drifts up through a cloud should be yanked on top of it.
+        const floor = ground(body.x, body.z, light.on && !grounded ? body.y - 0.34 : body.y)
         if (grounded && body.y - floor < 0.4) body.y = floor // glides up and down stairs
         else {
           if (grounded) velocity.y = 0 // the floor ran out
           grounded = false
-          velocity.y -= 11 * h
+          velocity.y = light.fall(velocity.y, h)
           body.y = Math.max(floor, body.y + velocity.y * h)
+          const roof = light.on && top ? top(body.x, body.z) - EYES : Infinity
+          if (body.y > roof) {
+            body.y = roof
+            velocity.y = Math.min(0, velocity.y)
+          }
           if (body.y <= floor && velocity.y <= 0) {
             dip.speed -= 1.3
             grounded = true
@@ -465,6 +487,7 @@ export function createClean(scene, camera) {
       contact = ease(contact, wipe && arrived ? 1 : 0, wipe ? 26 : 12, dt)
       cheer = Math.max(0, cheer - dt * (wipe || running || hosing ? 14 : 1)) // back to work cuts the party short
       jab = Math.max(0, jab - dt * 3.4)
+      flapping = Math.max(0, flapping - dt * 2.7)
       swap = Math.max(0, swap - dt * 4.5)
       carrying = ease(carrying, carry ? 1 : 0, 16, dt)
       droop = ease(droop, weary, 3, dt)
@@ -514,6 +537,12 @@ export function createClean(scene, camera) {
           goal.x += side * (0.03 + 0.11 * Math.max(0, -Math.cos(strokes))) * paddles
           goal.y += (0.04 + 0.035 * scoop) * paddles
           goal.z += (0.16 * scoop - 0.06) * paddles
+        }
+        // Two rubber gloves are not much of a wing. It works anyway.
+        if (flapping) {
+          const beat = Math.sin(flapping * Math.PI) * (1 - contact) * (main && tool !== 'rag' ? 0.35 : 1)
+          goal.x += side * 0.17 * beat
+          goal.y += (0.3 * flapping - 0.12) * beat
         }
         if (slide.low > 0.01) {
           goal.x -= side * 0.1 * slide.low

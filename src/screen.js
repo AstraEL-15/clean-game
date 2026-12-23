@@ -351,12 +351,14 @@ export function createScreen({ settings, onStart, onStartOver, onSetting, onLett
       road.style.setProperty('--far', way.far.toFixed(4))
     },
     // Which tools there are to pick from, and which of those are his to keep.
-    tools(there, kept) {
+    // kind(tool): 'plain', or what's so special about the one he's using.
+    tools(there, kept, kind = () => 'plain') {
       for (const slot of document.querySelectorAll('#tools li')) {
         const { tool } = slot.dataset
         slot.classList.toggle('new', slot.hidden && there.includes(tool) && !paused)
         slot.hidden = !there.includes(tool)
         slot.toggleAttribute('data-kept', kept.includes(tool))
+        slot.dataset.kind = there.includes(tool) ? kind(tool) : 'plain'
       }
     },
     // Soapsuds over the whole screen, from 0 to 1, with a word about where he's going.

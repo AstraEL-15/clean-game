@@ -15,6 +15,7 @@ import { createFloorunderPlace } from './floorunder.js'
 import { createAquariumPlace } from './aquarium.js'
 import { createTownPlace } from './town.js'
 import { createShopPlace } from './shop.js'
+import { createTemplePlace } from './temple.js'
 import { CAR, howFar } from './wares.js'
 import { homeOf, houseOf, letsIn, placesOf, wakesUpAt, worksFor } from './homes.js'
 import { createCash } from './cash.js'
@@ -42,7 +43,7 @@ const reaction = (who) => (tool === 'washer' && !who.washed ? 'sprayed' : REACTI
 const FAR = 5.2 // meters that the water still has some strength left
 const FULL_WORD = { rag: 'dirty', vacuum: 'full', duster: 'full' }
 // Every place there is, by the name it's saved under. He starts in the first one.
-const PLACES = { room: createBackRoom, family: createFamilyPlace, germaphobe: createGermaphobePlace, floorunder: createFloorunderPlace, aquarium: createAquariumPlace, town: createTownPlace, shop: createShopPlace }
+const PLACES = { room: createBackRoom, family: createFamilyPlace, germaphobe: createGermaphobePlace, floorunder: createFloorunderPlace, aquarium: createAquariumPlace, septic: createTemplePlace, town: createTownPlace, shop: createShopPlace }
 // What the way to somewhere looks like, if nobody there is paying him.
 const WALKS = {
   home: ['Home', "You didn't touch a single railing. She'd be proud."],
@@ -182,9 +183,10 @@ const game = {
   // Shows the tools he can pick from here. some: only these, while the rest are still on their way.
   showTools(some = session.tools()) {
     const { kept } = session.pockets()
-    screen.tools(some, kept)
-    clean.owns(kept)
+    screen.tools(some, kept, session.kind)
+    clean.owns(kept, session.kind)
   },
+  choose: (next) => choose(next),
   // Clean can hold something else again.
   handsFree: () => clean.hold(tool),
   // Where something would hit that comes out of a hose: { ray, far, someone }. far: until the first wall, floor or piece of furniture.
@@ -262,7 +264,7 @@ function enter(name, { through = false, pockets } = {}) {
   home.scene.add(crew)
   camera.far = home.far ?? 110
   camera.updateProjectionMatrix()
-  clean.enter({ bounds: home.plan.bounds, colliders: home.colliders, blocks: home.blocks, ground: home.plan.ground, within: home.within, water: home.water, at: through ? home.arriveFrom?.(from) ?? home.arrive : home.startsAt?.(records[name]) ?? home.start })
+  clean.enter({ bounds: home.plan.bounds, colliders: home.colliders, blocks: home.blocks, ground: home.plan.ground, within: home.within, water: home.water, highest: home.plan.top, at: through ? home.arriveFrom?.(from) ?? home.arrive : home.startsAt?.(records[name]) ?? home.start })
   sound.dive(Boolean(home.water))
   begin({ mess: messOf(records[name]), saved: records[name].room, pockets })
   warmUp()
@@ -640,7 +642,8 @@ function stopScrubbing() {
 }
 
 function choose(next) {
-  if (next === tool || clean.visiting || session.carryingBin() || armful() || home.riding) return
+  if (clean.visiting || session.carryingBin() || armful() || home.riding) return
+  if (next === tool) return other()
   if (!session.tools().includes(next)) return
   tool = next
   stopScrubbing()
@@ -648,6 +651,18 @@ function choose(next) {
   clean.hold(tool)
   screen.tool(tool)
   sound.pop()
+}
+
+// He has two of some tools: a normal one, and one there's only one of. The same key again swaps them.
+const SWAPPED = { plain: 'Your own, normal one. Nobody will look twice', blessed: 'The BLESSED one. It glows. People notice that' }
+function other() {
+  const kind = session.swap(tool)
+  if (!kind) return
+  stopScrubbing()
+  clean.trade()
+  game.showTools()
+  sound[kind === 'plain' ? 'pop' : 'chime']()
+  screen.hint(SWAPPED[kind], 4)
 }
 
 // How far you can see that way before there's a wall or a closed door. Nobody reaches through those.
@@ -685,7 +700,17 @@ const whenFull = (name) => (name === 'rag' && session.pocket()['fresh rag'] ? 'Y
 let emptying = null // { into, left } while the vacuum or duster is being emptied
 function cleanTool({ thing }) {
   screen.dismissHint()
-  if (tool === 'rag') {
+  if (tool === 'rag' && thing.rinses) {
+    // In, out, and as good as new.
+    sound.whoosh()
+    clean.visit(thing.mouth, true, () => {
+      session.washRag()
+      session.takeRag()
+      thing.take(world, 0.9)
+      sound.wash()
+      say(thing.who, 'ragCleaned')
+    }, 0.8)
+  } else if (tool === 'rag') {
     session.washRag()
     sound.whoosh()
     clean.visit(thing.mouth, true, () => {
@@ -976,7 +1001,10 @@ addEventListener('keydown', (event) => {
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.code)) event.preventDefault()
   if (event.repeat || trip) return
   keys.add(event.code)
-  if (event.code === 'Space' && (home.riding ? home.leap() : clean.hop())) sound.boing()
+  if (event.code === 'Space') {
+    const how = home.riding ? home.leap() : clean.hop()
+    if (how) sound[how === 'flap' ? 'flap' : 'boing']()
+  }
   if (screen.asking && /^Digit[1-9]$/.test(event.code)) return screen.reply(event.code.at(-1) - 1)
   if (/^Digit[1-5]$/.test(event.code)) {
     if (home.armful?.holding) home.armful.leave()
@@ -1311,6 +1339,7 @@ function tick(dt) {
           if (amount && Math.random() < 0.4) particles.dust(at, new THREE.Vector3(), 1)
         } else particles.dust(at, flick, amount)
         if ((place.mess === 'dust' || place.mess === 'fog') && Math.random() < dt * (4 + speed * 5)) particles.bubbles(at, 1, 0.5)
+        if (gained && session.kind(tool) === 'blessed' && Math.random() < dt * 16) particles.stars(at, 1, 0.3)
         if (gained < 0.0004 && speed > 0.5 && Math.random() < dt * 9) particles.stars(at, 1, 0.2)
       } else if (Math.random() < speed * dt * 9) particles.stars(at, 1, 0.25)
       if (speed > 0.35) {
@@ -1470,7 +1499,7 @@ function tick(dt) {
   for (const name of ['rag', 'vacuum', 'duster']) screen.full(name, session.fullness(name), name === 'rag' && session.bare() ? 'in the wash' : FULL_WORD[name], name === 'rag' && session.bare())
   const helper = home.pokeables.find((thing) => thing.cleans?.includes(tool))
   const someone = free() ? someoneBefore(hit, ray) : null
-  screen.offer(scrub.on ? '' : helps(someone) && !session.held() && !armful() && !clean.visiting ? `Click to ${CLEAN_IT[tool]}` : job?.words ? `<kbd>E</kbd> ${job.words}` : '')
+  screen.offer(scrub.on ? '' : helps(someone) && !session.held() && !armful() && !clean.visiting ? `Click to ${someone.thing.rinses && tool === 'rag' ? 'rinse the rag' : CLEAN_IT[tool]}` : job?.words ? `<kbd>E</kbd> ${job.words}` : '')
   if (emptying) {
     const { into } = emptying
     const amount = 1 + Math.floor(Math.random() * 3)

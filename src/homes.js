@@ -23,6 +23,10 @@ export function leadsTo(from, jobs, way) {
 }
 // These never call. They open once there's money to be made, and wait for him to walk in.
 const JUST_OPEN = ['shop', 'floorunder']
+// These write. By who it's from: whose first job has to be paid before the letter is in the mailbox.
+const WRITES = { septic: 'floorunder' }
+// Whose letter is waiting in the mailbox at home, or null.
+export const letterFor = (jobs) => Object.keys(WRITES).find((id) => jobs[WRITES[id]] === 'done' && !jobs[id]) ?? null
 // Whose door opens for him when he's in town: his own, and everybody's he ever worked for. An inside opens once the outside is paid for.
 export const letsIn = (id, jobs) => houseOf(id) !== id ? jobs[houseOf(id)] === 'done' : id === 'room' || id === homeOf(jobs) || Boolean(jobs[id]) || (JUST_OPEN.includes(id) && Object.values(jobs).includes('done'))
 // Whether they still have something for him there: a job, a problem, a party or a present.
@@ -44,7 +48,7 @@ export function nextStop(session, { tired, shopping, curious, ready, stranger } 
   const house = worksFor(session, ready)
   if (house && (session.chosen() || jobs[house] === 'accepted')) return house
   if (shopping && Object.keys(jobs).some((id) => jobs[id] === 'accepted')) return 'shop' // the tool he said yes without
-  return stranger ?? house ?? (shopping ? 'shop' : null)
+  return stranger ?? (letterFor(jobs) ? homeOf(jobs) : null) ?? house ?? (shopping ? 'shop' : null)
 }
 
 // Where he carries on, if this is where he was. A damaged save could say anything.

@@ -499,6 +499,49 @@ export function createSound() {
     // Something with a clock in it. Or a jar with a lid.
     tick: () => tone({ from: 1900, to: 1500, length: 0.025, loud: 0.05, type: 'square', vowel: [[1800, 1.4], [3200, 0.6]] }),
     bong: () => [1, 2.02, 2.97].forEach((times, i) => tone({ from: 131 * times, length: 1.5 - i * 0.4, loud: 0.13 - i * 0.04 })),
+    // DONNNNG. Metal the size of a door, and everything in the room that hums along.
+    gong(up = true) {
+      ;[[1, 3.4, 0.16], [1.51, 2.6, 0.09], [2.03, 2.2, 0.075], [2.74, 1.5, 0.05], [3.76, 1.1, 0.03], [5.1, 0.6, 0.02]].forEach(([times, length, loud], i) => {
+        tone({ from: 98 * times * 1.012, to: 98 * times, length, loud, attack: 0.008 + i * 0.012, type: i ? 'sine' : 'triangle' })
+        tone({ from: 98.9 * times, to: 98.5 * times, length: length * 0.8, loud: loud * 0.5, attack: 0.03 })
+      })
+      hiss({ hz: 420, length: 0.16, loud: 0.12, q: 0.7 })
+      hiss({ hz: 3800, length: 1.1, loud: 0.022, after: 0.05, q: 0.5 })
+      // And his weight, on the way out or on the way back in.
+      const steps = up ? [0, 4, 7, 12, 16, 19, 24] : [19, 12, 7, 4, 0]
+      steps.forEach((n, i) => tone({ from: note(n, up ? 523.3 : 261.6), after: 0.28 + i * 0.075, length: 0.5, loud: 0.05, attack: 0.02 }))
+    },
+    // One flap of two rubber gloves.
+    flap() {
+      hiss({ hz: 520, length: 0.16, loud: 0.34, q: 0.8 })
+      hiss({ hz: 900, length: 0.12, loud: 0.18, after: 0.05, q: 0.9 })
+      tone({ from: 330, to: 560, length: 0.14, loud: 0.08 })
+    },
+    bok() {
+      const word = (after, from, to, length) => tone({ from, to, after, length, loud: 0.2, attack: 0.008, type: 'sawtooth', vowel: [[900, 1.4], [2100, 0.7]] })
+      word(0, 420, 360, 0.06)
+      word(0.11, 430, 370, 0.06)
+      word(0.24, 460, 780, 0.2)
+    },
+    // Two hundred years old, forty centimeters tall.
+    sigh() {
+      hiss({ hz: 900, length: 1.1, loud: 0.05, q: 0.6 })
+      tone({ from: 430, to: 210, length: 1.1, loud: 0.07, attack: 0.18, type: 'sawtooth', vowel: [[520, 1.4], [1100, 0.5]] })
+    },
+    om() {
+      ;[1, 1.5, 2.01].forEach((times, i) => tone({ from: 131 * times, length: 2.6, loud: 0.06 - i * 0.014, attack: 0.5, type: 'sawtooth', vowel: [[320, 1.8], [760, 0.6]] }))
+    },
+    // Whatever they're saying in there, it's about gravy.
+    mumble() {
+      for (let i = 0; i < 6; i++) tone({ from: 190 + Math.random() * 90, to: 170 + Math.random() * 60, after: i * 0.13, length: 0.1, loud: 0.05, attack: 0.02, type: 'sawtooth', vowel: [[380, 1.6], [800, 0.4]] })
+    },
+    clink() {
+      ;[2093, 3140].forEach((hz, i) => tone({ from: hz, length: 0.22 - i * 0.08, loud: 0.03, after: i * 0.012 }))
+    },
+    plink() {
+      tone({ from: 2637, length: 0.12, loud: 0.035 })
+      tone({ from: 600, to: 1300, after: 0.42, length: 0.09, loud: 0.06 })
+    },
     // Water from a tap, or down a drain.
     trickle(seconds = 1) {
       hiss({ hz: 1500, length: seconds, loud: 0.06, q: 0.7 })

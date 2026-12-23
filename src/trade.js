@@ -1,12 +1,12 @@
 // Buying things. Sir Plus never sells anything that would cost Clean his next tool. No graphics.
 import { WARES } from './wares.js'
 
-// was: what save() gave last time.
-export function createTrade(was) {
+// was: what save() gave last time. covered(tool): whether he has something else that does the same.
+export function createTrade(was, covered = () => false) {
   const mine = new Set(WARES.filter(({ id, gives }) => !gives && Array.isArray(was) && was.includes(id)).map(({ id }) => id))
   const find = (id) => WARES.find((ware) => ware.id === id)
   // The next tool he'll need, and hasn't got.
-  const next = () => WARES.find(({ id, tool }) => tool && !mine.has(id))
+  const next = () => WARES.find(({ id, tool }) => tool && !mine.has(id) && !covered(tool))
   // Whether he can have it: { id, price, state }. state: 'yours to buy', 'sold', 'short' of some dollars, or 'saving' for something he needs more.
   function offer(id, money) {
     const { price, tool } = find(id) ?? {}

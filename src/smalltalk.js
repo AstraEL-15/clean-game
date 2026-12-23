@@ -211,7 +211,7 @@ export function createSmallTalk(game, { id, who, body, scene, best, out = () => 
       if (!sign.visible) return
       sign.material = looks[boiling ? 1 : close() ? 2 : 0]
       sign.position.copy(body.center)
-      sign.position.y += body.radius + 0.34 + (calm ? 0 : 0.035 * Math.sin(time * 3.2))
+      sign.position.y += (body.tall ?? body.radius) + 0.34 + (calm ? 0 : 0.035 * Math.sin(time * 3.2))
       sign.quaternion.copy(camera.quaternion)
       if (!calm) sign.rotateZ(boiling ? Math.sin(time * 21) * 0.07 : Math.sin(time * 1.9) * 0.05)
     },

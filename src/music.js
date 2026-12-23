@@ -70,6 +70,19 @@ export const createMoods = ({ tone, hiss }) => ({
     if (i % 16 === 14) for (let b = 0; b < 3; b++) tone({ from: 420 + b * 140, to: 900 + b * 190, after: after + b * 0.09, length: 0.07, loud: 0.022 })
   } },
 
+  // Five notes, a lot of air, and a wooden fish that somebody taps. Nobody here is in a hurry.
+  temple: { beat: 0.3, play(i, after) {
+    const chord = [[0, 7, 14], [9, 16, 21], [5, 12, 19], [7, 14, 19]][Math.floor(i / 16) % 4]
+    if (i % 16 === 0) for (const [k, n] of chord.entries()) tone({ from: note(n, 65.4), after: after + k * 0.05, length: 4.4, loud: 0.085 - k * 0.018, attack: 0.5, type: 'triangle' })
+    const line = [_, 12, _, 16, 19, _, 14, _, 12, _, _, _, 7, _, 9, _, _, 21, _, 19, 16, _, 14, 16, _, _, _, _, 12, _, _, _, _, 24, _, 21, 19, _, 16, _, 21, _, _, _, 19, _, 16, _, 14, _, 16, _, 12, _, 9, _, 12, _, _, _, _, _, _, _][i % 64]
+    if (line !== _) {
+      tone({ from: note(line, 261.6), after, length: 1.3, loud: 0.044, attack: 0.006, type: 'triangle' }) // plucked
+      tone({ from: note(line, 523.3), after, length: 0.5, loud: 0.014 })
+    }
+    if (i % 8 === 4 || i % 32 === 30) tone({ from: 740, to: 520, after, length: 0.07, loud: 0.034 })
+    if (i % 64 === 40) tone({ from: note(28, 261.6), after, length: 3, loud: 0.02, attack: 0.01 })
+  } },
+
   // The best summer anybody ever had.
   friends: { beat: 0.182, play(i, after) {
     const chord = chordAt(i)

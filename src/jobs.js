@@ -12,6 +12,10 @@ import { FLOUNDER_FRIENDSHIP } from './flounderchats.js'
 import { CONNIE, FLOORUNDER, OPHELIA } from './flounderlines.js'
 import { FLOUNDER_PROBLEMS } from './flounderproblems.js'
 import { FLOUNDER_HOUSE } from './flounderhouse.js'
+import { AUNTIE_SEPTIC, HALL_LINES } from './septiclines.js'
+import { SEPTIC_FRIENDSHIP } from './septicchats.js'
+import { RUNNER, TABLET as STONE, TEMPLE, WEBS } from './templehouse.js'
+import { makeAsh, makeWax, makeWebs, makeWishes } from './templemess.js'
 import { across, blobs, cloudy, randomFrom, scratched, smooth, writeInDust } from './messes.js'
 
 // --- Ms. Germaphobe: a cotton swab who lives in a soap bubble ---
@@ -469,6 +473,44 @@ export const JOBS = {
         surfaces: [
           { id: 'drive', width: DRIVEWAY.width, height: DRIVEWAY.height, mess: 'grime', fine: 40, dirt: mess.drive.dirt, lines: CONNIE.whileCleaning },
           { id: 'glass', width: GLASS.width, height: GLASS.height, mess: 'grime', fine: 50, up: 0.6, dirt: mess.glass.dirt, lines: OPHELIA.whileCleaning },
+        ],
+      }
+    },
+  },
+  septic: {
+    id: 'septic',
+    who: AUNTIE_SEPTIC,
+    after: Infinity, // she writes. See homes.js
+    place: "Auntie Septic's temple",
+    list: "Auntie Septic's list",
+    pays: 60,
+    lends: [],
+    hides: 'blessed duster', // somewhere in there, for whoever looks. See specials.js
+    tasks: [
+      { id: 'tablet', words: 'Wipe the Tablet. It has RULES on it' },
+      { id: 'mat', words: 'Vacuum the runner' },
+      { id: 'laundry', words: 'Throw the wishes back in the well' },
+      { id: 'rafters', words: 'Dust the rafters. Ring the gong first' },
+    ],
+    words: 'Dust in the main hall',
+    problems: [],
+    friendship: SEPTIC_FRIENDSHIP,
+    cash: [{ id: 'in the slippers', amount: 2 }, { id: 'under Burnadette', amount: 4 }, { id: 'behind Bon-sigh', amount: 3 }, { id: 'on Cloud Eight', amount: 6 }],
+    walk: ["Auntie Septic's temple", 'Breathe in. Breathe out. Wipe your feet.'],
+    open(seed) {
+      const more = trouble(this)
+      const mess = { tablet: makeWax(seed), mat: makeAsh(seed), rafters: makeWebs(seed), ...Object.fromEntries(more.map(({ id, made }) => [id, made])) }
+      return {
+        ...terms(this),
+        mess,
+        grown: Object.fromEntries(more.filter(({ grown }) => grown).map(({ id, grown }) => [id, grown])),
+        room: TEMPLE,
+        things: makeWishes(seed),
+        surfaces: [
+          { id: 'tablet', width: STONE.width, height: STONE.height, up: 0.6, fine: 120, dirt: mess.tablet.dirt, sticky: mess.tablet.sticky, lines: HALL_LINES.tablet },
+          { id: 'mat', width: RUNNER.width, height: RUNNER.height, mess: 'crumbs', fine: 70, dirt: mess.mat.dirt, lines: HALL_LINES.mat },
+          { id: 'rafters', width: WEBS.width, height: WEBS.height, mess: 'cobwebs', up: 3.9, fine: 60, dirt: mess.rafters.dirt, lines: HALL_LINES.rafters }, // up: from a cloud
+          ...more.map(surfaceOf),
         ],
       }
     },

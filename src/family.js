@@ -1,7 +1,7 @@
 // Clean's family house: his parents, his bed, his breakfast, and every way out. The town starts at the gate.
 import * as THREE from 'three'
 import { BEDROOM, DRAWING, FAMILY_CASH, FAMILY_HOUSE, GARAGE, LIVING, OUTSIDE, UPSTAIRS, fixed } from './familyhouse.js'
-import { BACH, BINDERELLA, DOORBELLA, EUDOORA, KNOCKOLAS, LEMOM, MATADOOR, PANCAKES, PHIL, ROLF, SODA_POP, THEODOOR, VROOMHILDA } from './familylines.js'
+import { BACH, BILL, BINDERELLA, DOORBELLA, EUDOORA, KNOCKOLAS, LEMOM, MATADOOR, PANCAKES, PHIL, ROLF, SODA_POP, THEODOOR, VROOMHILDA } from './familylines.js'
 import { DEEP, LEMON, SODA, SUN, TURQUOISE } from './cardboard.js'
 import { CALLS, JOBS } from './jobs.js'
 import { BREAKFAST, createBreakfast } from './breakfast.js'
@@ -14,7 +14,8 @@ import { createKeepsakes } from './keepsakes.js'
 import { createMirror } from './mirror.js'
 import { createParents } from './familyday.js'
 import { box, group, mesh, toon } from './look.js'
-import { leadsTo, wantedBy, worksFor } from './homes.js'
+import { leadsTo, letterFor, wantedBy, worksFor } from './homes.js'
+import { LETTERS } from './letters.js'
 import { SNACK_TIME } from './snacks.js'
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
@@ -109,7 +110,30 @@ export function createFamilyPlace(game) {
   let golden = false
 
   // What's next, in one sentence.
+  // Somebody wrote him, and Bill can't keep it to himself.
+  const { mail } = rooms.outside
+  const post = () => letterFor(jobs())
+  function read() {
+    const from = post()
+    const { who } = JOBS[from]
+    const { bill, text, after } = LETTERS[from]
+    const paper = { ...who, name: `${who.name}, in writing` }
+    sound.flop(0.3)
+    screen.converse([
+      ...bill.map((words) => ({ speaker: BILL, text: words })), () => (sound.crinkle(), 0.4), ...text.map((words) => ({ speaker: paper, text: words })),
+      () => {
+        if (!session().accept(from)) return 0
+        sound.chime()
+        particles.stars(mail.top, 24, 0.7)
+        particles.hearts(mail.top, 8)
+        game.save()
+        return 0.6
+      },
+      { speaker: BILL, text: after },
+    ], { onEnd: () => ((upAndAbout = 30), screen.hint(nextUp(), 14)) })
+  }
   function nextUp() {
+    if (welcomed && post()) return 'You have MAIL! Real mail! <b>Bill</b>, the blue mailbox by the front gate, can not stop hopping. Look at him and press <kbd>E</kbd>'
     if (!welcomed) return 'HOME! Go inside. Somebody has been standing at the window since you left'
     if (invited()) return `Something is waiting for you in the living room at ${JOBS[caller()].place}! Go out of the front gate and into town`
     if (session().doneForToday()) return 'What a day. Your bed is up the stairs. Follow the arrow, and press <kbd>E</kbd> on <b>Vroomhilda</b> to go to sleep'
@@ -307,6 +331,7 @@ export function createFamilyPlace(game) {
       if (!welcomed) return folks.her.center.setY(folks.her.top)
       if (morning && session().snacks().length) return breakfast.top
       if (invited()) return gate
+      if (post()) return mail.top
       if (session().doneForToday()) return bedTop
       if (Math.hypot(clean.body.x - gate.x, clean.body.z - gate.z) < 2.2) upAndAbout = 0
       return upAndAbout > 0 ? gate : null
@@ -316,7 +341,9 @@ export function createFamilyPlace(game) {
     hand(ray, far) {
       const reach = Math.min(2.3, far + 0.2)
       const close = folks.both.map((one, i) => ({ i, along: folks.hugs.on ? null : inside.inReach(ray, one, reach) })).filter(({ along }) => along).sort((a, b) => a.along - b.along)[0]
-      if (screen.talking) return close ? { words: 'go on', run: screen.hurry } : null
+      const atMail = (room) => room === 'outside' && inside.inReach(ray, mail, reach)
+      if (screen.talking) return close || atMail(here()) ? { words: 'go on', run: screen.hurry } : null
+      if (post() && welcomed && atMail(here())) return { words: 'read the letter', run: read }
       const item = breakfast.busy ? null : breakfast.aim(ray)
       if (item && far > 0.6) return { words: 'eat a pancake', run: () => eat(item) }
       if (!hatch.isOpen && inside.inReach(ray, hatch, reach)) return { words: 'look behind the drawing', run: lift }
@@ -330,6 +357,7 @@ export function createFamilyPlace(game) {
     update(dt, { calm, helper, lookAt, mouth, stuffed, time, weary }) {
       const room = here()
       gold.visible = golden
+      mail.waiting = welcomed && Boolean(post())
       upAndAbout = Math.max(0, upAndAbout - dt)
       morning = Math.max(0, morning - dt)
       sure = Math.max(0, sure - dt)

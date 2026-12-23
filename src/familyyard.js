@@ -411,6 +411,7 @@ export function createFamilyYard(root) {
   }
 
   // --- Bill ---
+  let mail = null
   {
     const blue = toon(0x2f7fe6, { rim: 0.5 })
     const look = eyes(0.085, 0x2f7fe6, [[-0.1, 1.16, 0.19], [0.1, 1.16, 0.19]])
@@ -421,15 +422,28 @@ export function createFamilyYard(root) {
       // Overdue. All of it.
       ...[0, 1, 2, 3, 4].map((i) => mesh(box(0.2, 0.008, 0.14, 0.003), i % 2 ? white : toon(0xffd9d9), [-0.02 + (i % 3) * 0.02, 1.295 + i * 0.012, 0.02], [0, i * 0.5, 0.04])), flag, ...look, lips,
     )
+    // Something that isn't a bill, for once. It smells of soap.
+    const letter = moving(group(mesh(box(0.26, 0.17, 0.014, 0.006), white), mesh(box(0.265, 0.03, 0.018, 0.006), toon(0x8f5bd6, { rim: 0.5 }), [0, 0.075, 0]), mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.012, 18).rotateX(Math.PI / 2), toon(0xffc93f, { rim: 0.9 }), [0, 0.01, 0.012])))
+    letter.position.set(0, 1.42, 0.06)
+    post.add(letter)
     const body = at(group(post), mailbox.x, 0, mailbox.z, Math.PI + 0.35)
     const upright = new Spring(0, 60, 5)
     let proud = false
+    let hops = 0
+    mail = { center: V(mailbox.x, 1.2, mailbox.z), radius: 0.42, top: V(mailbox.x, 1.85, mailbox.z), waiting: false }
     home.add({
       who: { ...BILL, get poked() { return proud ? [...BILL.straight, ...BILL.poked.slice(1, 2)] : BILL.poked } }, body, look, say: [lips], center: V(mailbox.x, 1.1, mailbox.z), radius: 0.34,
       onPoke: (world) => (world.sound.creak(), world.sound.pop(), (upright.speed += 3)),
       onUpdate(dt, t, world, talking) {
         post.rotation.z = (proud ? 0 : -0.3) + upright.update(dt) * 0.3
-        flag.rotation.x = -talking * 0.9
+        // Up, and he can hardly stand still.
+        letter.visible = mail.waiting
+        hops += dt
+        const hop = mail.waiting && !world.calm ? Math.max(0, Math.sin(hops * 5.2)) * (hops % 3 < 1.21 ? 0.1 : 0) : 0
+        post.position.y = hop
+        letter.position.y = 1.42 + hop * 0.7
+        letter.rotation.z = mail.waiting && !world.calm ? Math.sin(hops * 6) * 0.12 : 0.08
+        flag.rotation.x = mail.waiting ? 0 : -1.45 - talking * 0.4
       },
     })
     const daisies = fixes.flowers
@@ -534,7 +548,7 @@ export function createFamilyYard(root) {
   home.pokeables.push(curb)
   melt(root)
   return {
-    ...home, curb,
+    ...home, curb, mail,
     talk(speaker, open) {
       home.talk(speaker, open)
       curb.talking = speaker === HUMPTY ? open : 0

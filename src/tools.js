@@ -166,6 +166,7 @@ export function createDuster() {
   tufts.castShadow = true
   tufts.frustumCulled = false
   const colors = [0x37b6ff, 0xff5f93, 0xffd21f, 0x8c5bd6].map((hex) => new THREE.Color(hex))
+  const holy = [0xffc93f, 0xffffff, 0xffe07a, 0xfff4d0].map((hex) => new THREE.Color(hex))
   const matrix = new THREE.Matrix4()
   const turn = new THREE.Quaternion()
   const out = new THREE.Vector3()
@@ -202,7 +203,9 @@ export function createDuster() {
     }
     floss.instanceMatrix.needsUpdate = true
   }
-  const head = group(tufts, floss)
+  const halo = mesh(new THREE.TorusGeometry(0.15, 0.011, 8, 40).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffe07a }), [0, 0.42, 0], [0.16, 0, 0.1], { cast: false, receive: false })
+  halo.visible = false
+  const head = group(tufts, floss, halo)
   const root = group(...pipes, head)
   const bend = new Spring(0, 150, 9)
   const middle = new THREE.Vector3()
@@ -210,6 +213,14 @@ export function createDuster() {
   let time = 0
   return {
     root,
+    // The one Hennifer hatched is gold, a good deal bigger, and has something floating over it.
+    bless(on) {
+      if (halo.visible === on) return
+      halo.visible = on
+      for (let i = 0; i < TUFTS; i++) tufts.setColorAt(i, (on ? holy : colors)[on ? i % 4 : Math.floor((i / (TUFTS - 1)) * 3.99)])
+      tufts.instanceColor.needsUpdate = true
+      tufts.scale.set(on ? 1.35 : 1, on ? 1.12 : 1, on ? 1.35 : 1)
+    },
     // drag: how fast the duster is moving, so its fluff can trail behind. full: 0 to 1, how much cobweb it has collected.
     place(dt, { hand, tip, pressed, drag, full }) {
       along.copy(tip).sub(hand).normalize()

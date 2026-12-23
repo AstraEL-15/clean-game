@@ -157,6 +157,7 @@ export const LOOKS = {
   towel: () => [cloth(TOWEL, 1, 0.02), fabric(0x7ed9b0, 0xffffff, 'bands')],
   pillow: () => [pillowGeometry(), fabric(0xfffaf0, 0x9be4e8, 'dots')],
   'soggy newspaper': () => [rolled(), fabric(0xe9e4d2, 0x6f7480, 'print')],
+  'crumpled wish': () => [crumpled(), fabric(0xffd84a, 0xff5f93, 'dots')],
   'suspicious tissue': () => [crumpled(), fabric(0xffffff, 0xc9efa0, 'dots')],
 }
 

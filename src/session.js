@@ -6,6 +6,7 @@ import { createMeetings } from './meetings.js'
 import { packDirt, packLines, unpackDirt, unpackLines } from './packing.js'
 import { createPerfection } from './perfection.js'
 import { TREATS, createPocket } from './pocket.js'
+import { SPECIALS } from './specials.js'
 import { createTossing } from './tossing.js'
 import { createTrade } from './trade.js'
 import { createTrash } from './trash.js'
@@ -221,7 +222,11 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
   let money = Math.floor(recall(own.money, 0, 1e9))
   // Anyone with an older save has been here before, even if that save never heard of the story.
   let knowsStory = typeof own.story === 'boolean' ? own.story : Object.keys(own).length > 0
-  const trade = createTrade(own.bought)
+  // The tools there's only one of. out: which of them he's using, if he has a normal one as well.
+  const specials = new Set((Array.isArray(plain(own.specials).owned) ? own.specials.owned : []).filter((name) => Object.hasOwn(SPECIALS, name)))
+  const out = new Set((Array.isArray(plain(own.specials).out) ? own.specials.out : []).filter((name) => specials.has(name)))
+  const specialFor = (tool) => [...specials].find((name) => SPECIALS[name].tool === tool) ?? null
+  const trade = createTrade(own.bought, (tool) => Boolean(specialFor(tool)))
   const kept = new Set(Object.keys(TOOLS).filter((tool) => (Array.isArray(own.kept) && own.kept.includes(tool)) || trade.tools().includes(tool)))
   const jobs = Object.fromEntries(Object.entries(plain(own.jobs)).filter(([, state]) => state === 'accepted' || state === 'done'))
   let day = Math.max(1, Math.floor(recall(own.day, 1, 1e6)))
@@ -248,7 +253,9 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
   }
   surfaces.forEach(lay)
   const found = new Set((Array.isArray(own.found) ? own.found : []).filter((id) => typeof id === 'string'))
-  const has = (tool) => tool === 'rag' || tools.includes(tool) || kept.has(tool)
+  const hasPlain = (tool) => tool === 'rag' || tools.includes(tool) || kept.has(tool)
+  const has = (tool) => hasPlain(tool) || Boolean(specialFor(tool))
+  const inUse = (tool) => { const name = specialFor(tool); return name && (out.has(name) || !hasPlain(tool)) ? SPECIALS[name] : null }
   let ringing = null // { id, left } while somebody is calling
   let quiet = RINGS_AFTER // seconds until the phone tries again
 
@@ -320,7 +327,7 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
   let tookOut = plain(saved?.bin).out === true // whether he has been to the curb since the last mess
   // Until he goes out, everything that ever landed in him is still in there. Older saves never said how full he was.
   const trash = createTrash({ announce, full: Math.max(recall(plain(saved?.bin).full, 0, 1), swallows && tissues && !tookOut ? tossing.tidied('basket') : 0) })
-  const fullness = (tool) => Math.min(1, carried[tool] / ((TOOLS[tool].holds ?? Infinity) * (perfection.owns('pearl') ? ROOMY : 1)))
+  const fullness = (tool) => Math.min(1, (inUse(tool)?.holds === Infinity ? 0 : carried[tool]) / ((TOOLS[tool].holds ?? Infinity) * (perfection.owns('pearl') ? ROOMY : 1)))
 
   function perkUp(amount) {
     energy = Math.min(1, energy + amount)
@@ -334,7 +341,7 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
   const rank = () => PROMOTED_AT.findLastIndex((chores) => practice >= chores)
   // How far he has come, from 0 on his first day to 1.
   const knowHow = () => rank() / (PROMOTED_AT.length - 1)
-  const skill = (tool) => (TOOLS[tool].firstDay ?? 1) ** (1 - knowHow())
+  const skill = (tool) => (inUse(tool)?.firstDay ?? TOOLS[tool].firstDay ?? 1) ** (1 - knowHow())
 
   // Sticky dirt has to be nearly gone too, or the desk would forgive jam nobody sprayed.
   const nearlyDone = (grid) =>
@@ -352,13 +359,15 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
     }
   }
 
-  const inPockets = () => ({ practice, energy, carried: { ...carried }, money, kept: [...kept], found: [...found], jobs: { ...jobs }, story: knowsStory, day, solved: [...solved], today: { ...today }, trouble: Object.fromEntries([...emergencies].map(([id, each]) => [id, each.save()])), friends: friendship.save(), pocket: pocket.save(), bought: trade.save(), out: meetings.save(), ...perfection.save() })
+  const inPockets = () => ({ practice, energy, carried: { ...carried }, money, kept: [...kept], found: [...found], jobs: { ...jobs }, specials: { owned: [...specials], out: [...out] }, story: knowsStory, day, solved: [...solved], today: { ...today }, trouble: Object.fromEntries([...emergencies].map(([id, each]) => [id, each.save()])), friends: friendship.save(), pocket: pocket.save(), bought: trade.save(), out: meetings.save(), ...perfection.save() })
   const remembered = (some) => Object.fromEntries(some.map(([id, grid]) => [id, remember(grid)]))
 
   return {
     // Uses a tool from one spot to another. Says what went wrong, if anything: 'nothing there', 'hands full', 'tomorrow', 'emergency', 'no tool', 'no rag', 'too high', 'wrong tool' or 'sticky'.
     stroke({ surface, tool, from, to, dt }) {
-      const { suits, reachesUp, radius, perSecond, perMeter, combs } = TOOLS[tool]
+      const special = inUse(tool)
+      const spec = { ...TOOLS[tool], ...special }
+      const { suits, reachesUp, radius, perSecond, perMeter, combs } = spec
       const grid = grids.get(surface)
       if (!grid) return { problem: 'nothing there' }
       if (trash.carried()) return { problem: 'hands full' }
@@ -383,12 +392,12 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
         const x = from[0] + (to[0] - from[0]) * t
         const y = from[1] + (to[1] - from[1]) * t
         if (combs && distance > 0) comb(grid, x, y, radius, [(to[0] - from[0]) / distance, (to[1] - from[1]) / distance])
-        if (!grid.finished) held = press(grid, x, y, TOOLS[tool], amount)
+        if (!grid.finished) held = press(grid, x, y, spec, amount)
       }
       const cleaned = (before - grid.left) / grid.fine ** 2
-      carried[tool] += cleaned
+      if (special?.holds !== Infinity) carried[tool] += cleaned
       rested = 0
-      if (cleaned > HARDLY * dt) {
+      if (cleaned > HARDLY * dt && !special?.tireless) {
         energy = Math.max(0, energy - dt / (LASTS * (perfection.owns('golden soap') ? GOLDEN : 1) * friendship.lasts() * (today.fed ? FED : 1)))
         if (energy < LOW && !tired) {
           tired = true
@@ -607,6 +616,22 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
 
     // The tools Clean can use here.
     tools: () => Object.keys(TOOLS).filter(has),
+    // The ones there's only one of. uncover: he found it. Says whether that's news.
+    specials: () => [...specials],
+    uncover(name) {
+      if (!Object.hasOwn(SPECIALS, name) || specials.has(name)) return false
+      specials.add(name)
+      out.add(name)
+      return true
+    },
+    // What people see when he holds a tool: 'plain' or 'blessed'. swap: puts one away and gets the other. Says which one that is, or null if there's only one.
+    kind: (tool) => inUse(tool)?.kind ?? 'plain',
+    swap(tool) {
+      const name = specialFor(tool)
+      if (!name || !hasPlain(tool)) return null
+      out.has(name) ? out.delete(name) : out.add(name)
+      return this.kind(tool)
+    },
     // Takes the tools this customer lends, to keep. Says which ones he didn't have yet.
     borrow() {
       const fresh = (job?.lends ?? []).filter((tool) => !kept.has(tool))

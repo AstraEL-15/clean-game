@@ -3,9 +3,8 @@ import { GERMAPHOBE } from './jobs.js'
 import { CORNELIUS } from './kitchenfire.js'
 import { LEMOM, SODA_POP } from './story.js'
 import { SIR_PLUS } from './shoplines.js'
+import { AUNTIE_SEPTIC } from './septiclines.js'
 
-// The kindest bottle in town. Nothing on her has ever been dirty, and she has forgiven everything that is.
-export const AUNTIE_SEPTIC = { name: 'Auntie Septic', pitch: 262, poked: ['Oh! A blessing on that little finger. It is FILTHY, dear.', 'Gently, child. I am ninety percent alcohol and ten percent love.', 'Poke away. I forgive you. I forgave you before you did it.'] }
 // The biggest mop there is. He has never hurt anybody, and nobody ever waits long enough to find that out.
 export const MR_SLASHER = { name: 'Mr. Slasher', pitch: 74, poked: ['...That was my belly. ...It is okay. ...Do it again?', 'Careful. My hair is a mop. I mean it. I AM a mop.', '...Everybody runs. You poke. ...You are nice.'] }
 
