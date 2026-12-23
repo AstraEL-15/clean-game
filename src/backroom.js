@@ -1,7 +1,7 @@
 // The room behind the laundromat: who lives there, what there is to do, and what they all say about it.
 import * as THREE from 'three'
 import { BANANO, BEDWARD, BINJAMIN, CANDICE, CEILING, DESK, DESKMOND, MATT, PLAN, RUG, SNACKS, SOCK, WEBSTER, makeCrumbs, makeMess, makeScatter, makeWebs } from './content.js'
-import { JOBS } from './jobs.js'
+import { CALLS, JOBS } from './jobs.js'
 import { createBed } from './bed.js'
 import { createBin } from './bin.js'
 import { createCeiling } from './ceiling.js'
@@ -196,7 +196,7 @@ export function createBackRoom(game) {
       const mess = { desk: makeMess(seed), rug: makeCrumbs(seed), ceiling: makeWebs(seed) }
       return {
         room: PLAN,
-        calls: Object.values(JOBS).map(({ id, after }) => ({ id, after })),
+        calls: CALLS,
         things: makeScatter(seed),
         snacks: SNACKS,
         surfaces: [

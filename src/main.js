@@ -416,7 +416,7 @@ function jobList() {
     const problems = session.problems(id)
     const left = problems.filter(({ solved }) => !solved)
     const over = session.doneForToday()
-    const { party, prize, back, all } = job.after
+    const { party, prize, back, all } = job.perfect
     if (session.perfect(id) && !left.length) {
       const todo = !session.celebrated(id) ? party : session.treasure(id) === 'open' ? prize : null
       if (!todo && !here) return null

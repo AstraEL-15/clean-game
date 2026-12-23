@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createSession } from '../src/session.js'
 import { GOSSIP } from '../src/gossip.js'
-import { HOUSES, JOBS, PROBLEMS } from '../src/jobs.js'
+import { CALLS, HOUSES, JOBS, PROBLEMS } from '../src/jobs.js'
 import { freshen, takeOut } from './hands.js'
 
 const wait = (game, seconds) => { for (let i = 0; i < seconds * 60; i++) game.pass(1 / 60) }
@@ -34,6 +34,16 @@ function binEverything(game, { basket }) {
     wait(game, 3)
   }
 }
+
+test('in a new game the phone rings once Clean has finished a few chores', () => {
+  const home = (practice) => createSession({ surfaces: [], things: [], practice, calls: CALLS, problems: PROBLEMS, houses: HOUSES })
+  const beginner = home(2)
+  wait(beginner, 60)
+  assert.equal(beginner.phone(), null)
+  const ready = home(3)
+  wait(ready, 10)
+  assert.equal(ready.phone(), 'germaphobe')
+})
 
 for (const [name, job] of Object.entries(JOBS)) {
   test(`${name}: the whole job can be done with a rag and what they lend, and then it pays`, () => {

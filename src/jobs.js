@@ -354,7 +354,7 @@ const surfaceOf = ({ id, size, mess, up, fine, problem, after, who, made: { dirt
   id, ...size, mess, up, fine, problem, after, dirt, sticky, lines: who.whileCleaning, turned: grown && { dirt: grown.dirt, sticky: grown.sticky },
 })
 
-// Every job there is. problems: what else is wrong in that house. after: how many chores Clean has finished before they dare to call.
+// Every job there is. problems: what else is wrong in that house. after: how many chores Clean has finished before they dare to call. perfect: what the list says once the whole house is.
 export const JOBS = {
   germaphobe: {
     id: 'germaphobe',
@@ -374,7 +374,7 @@ export const JOBS = {
     words: 'Germs in the living room', // what the first job is called, once it's one of many
     problems: HER_PROBLEMS,
     house: { bonus: 50, treasure: 'golden soap' }, // for the day all of it is solved
-    after: { party: 'Go to the living room. NOW', prize: 'See what Vaultaire is hiding', back: 'AGAIN', all: 'PERFECT' }, // what the list says from then on
+    perfect: { party: 'Go to the living room. NOW', prize: 'See what Vaultaire is hiding', back: 'AGAIN', all: 'PERFECT' }, // what the list says from then on
     cash: [
       { id: 'under Sofia', amount: 2 }, { id: 'behind Grandpa', amount: 5 }, { id: 'in Planthony', amount: 3 },
       { id: 'in the clock', amount: 3 }, { id: 'in the cookie jar', amount: 4 }, { id: 'in the lint', amount: 5 },
@@ -413,4 +413,6 @@ export const JOBS = {
 // Every other problem in town, for the rules.
 export const PROBLEMS = Object.values(JOBS).flatMap(({ id: house, problems }) => problems.map(({ id, pays, again, tasks, emergency }) => ({ id, house, pays, again, tasks: tasks.map((task) => task.id), emergency })))
 // What everything in a house being solved is good for.
+// Who might phone, and after how many chores ever.
+export const CALLS = Object.values(JOBS).map(({ id, after }) => ({ id, after }))
 export const HOUSES = Object.fromEntries(Object.values(JOBS).map(({ id, house }) => [id, house]))
