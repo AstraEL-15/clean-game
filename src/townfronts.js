@@ -66,6 +66,57 @@ const shutDoors = ({ doors }, colors) => doors.filter(({ between }) => between.i
   return leaf
 })
 
+// Four walls of green water, with somebody in it.
+const murky = () => painting(1024, 384, (g) => {
+  const water = g.createLinearGradient(0, 0, 0, 384)
+  water.addColorStop(0, '#8fe6d4')
+  water.addColorStop(0.5, '#3fae9f')
+  water.addColorStop(1, '#1f6d6a')
+  g.fillStyle = water
+  g.fillRect(0, 0, 1024, 384)
+  // Weeds, gravel, and three faces against the glass.
+  for (let i = 0; i < 26; i++) {
+    g.strokeStyle = ['#2f8a4a', '#49b05a', '#1f6d4a'][i % 3]
+    g.lineWidth = 12 + (i % 4) * 4
+    g.lineCap = 'round'
+    const x = 20 + i * 40
+    g.beginPath()
+    g.moveTo(x, 384)
+    g.bezierCurveTo(x - 30, 300, x + 34, 240, x + (i % 2 ? 12 : -12), 170 - (i * 53) % 90)
+    g.stroke()
+  }
+  for (let i = 0; i < 70; i++) {
+    g.fillStyle = ['#ff9dc2', '#ffd21f', '#8fe3ff', '#c9a6ff'][i % 4]
+    g.beginPath()
+    g.ellipse(i * 15, 372 + (i % 3) * 5, 12, 9, 0, 0, 7)
+    g.fill()
+  }
+  for (const [x, y, r, color] of [[300, 150, 34, '#ff8c33'], [730, 190, 46, '#ffd86b'], [560, 110, 30, '#c77fe0']]) {
+    g.fillStyle = color
+    g.beginPath()
+    g.arc(x, y, r, 0, 7)
+    g.fill()
+    for (const side of [-1, 1]) {
+      g.fillStyle = '#ffffff'
+      g.beginPath()
+      g.arc(x + side * r * 0.4, y - r * 0.2, r * 0.32, 0, 7)
+      g.fill()
+      g.fillStyle = '#2b1745'
+      g.beginPath()
+      g.arc(x + side * r * 0.36, y - r * 0.16, r * 0.16, 0, 7)
+      g.fill()
+    }
+  }
+  g.strokeStyle = 'rgba(255, 255, 255, .35)'
+  g.lineWidth = 16
+  for (const x of [90, 130, 640]) {
+    g.beginPath()
+    g.moveTo(x, 40)
+    g.lineTo(x - 50, 200)
+    g.stroke()
+  }
+})
+
 // What you see of Sir Plus's shop from the street, once it's open: shelves, umbrellas, and him, waving.
 const fullShop = () => painting(1024, 620, (g) => {
   const warm = g.createRadialGradient(512, 260, 60, 512, 300, 660)
@@ -195,16 +246,33 @@ export const FRONTS = {
       crate(-1.6, -2, 0.1, 0x37b6ff), crate(0.2, -2.1, -0.2, 0xffd21f), crate(1.7, -1.9, 0.25, 0xff8c33), mesh(ball(0.15), paint(0x6a3fb5, { rim: 0.8 }), [1.2, 1.1, -0.7]), mesh(tube(0.012, 0.012, 0.09, 6), paint(0x4f9e3a), [1.2, 1.27, -0.7]), ...eyes(0.05, 0x6a3fb5, [[1.14, 1.15, -0.58], [1.26, 1.15, -0.58]]),
     ) }
   },
-  // The ground there has been getting softer for years. So has the house.
+  // A fish tank the size of a house. The driveway is his. So is whatever you just stepped on.
   floorunder(words, { left, right, deep }) {
-    const knob = () => mesh(new THREE.ConeGeometry(0.15, 0.32, 14), paint(0x5a4a86))
-    const sunk = group(mesh(box(6, 4.4, 5, 0.3), paint(0x8fa3c9), [0, 0.4, 0]), mesh(new THREE.ConeGeometry(4.7, 2.6, 4).rotateY(Math.PI / 4).scale(1, 1, 0.86), paint(0x5a4a86), [0, 3.8, 0]), mesh(tube(0.4, 0.4, 1.7), paint(0x7a6fa8), [1.6, 4.2, -0.6]), ...[-1.6, 1.6].map((x) => mesh(new THREE.CircleGeometry(0.5, 24), paint(0xfff2a0), [x, 1.4, 2.52], NONE, { cast: false })), ...[-1.6, 1.6].map((x) => mesh(new THREE.TorusGeometry(0.5, 0.09, 10, 26), paint(WHITE), [x, 1.4, 2.53])))
-    sunk.position.set(-0.6, 0, -6.4)
-    sunk.rotation.set(0.06, 0.12, -0.17)
-    return { root: group(
-      sunk, mesh(tube(0.14, 0.14, 1.9), paint(0x6fc36a), [3.4, 0.9, -2.2]), mesh(tube(0.14, 0.14, 0.6), paint(0x6fc36a), [3.4, 1.8, -2], [Math.PI / 2, 0, 0]), mesh(new THREE.CircleGeometry(0.11, 18), paint(0x8fdcf5), [3.4, 1.8, -1.69], NONE, { cast: false }),
-      ...[[-3.6, -2.6, 0.9], [2.2, -3.2, 1.2], [-1.6, -1.8, 0.6]].map(([x, z, r]) => mesh(ball(r, 1, 0.16, 0.8), paint(0x7a5a3c), [x, 0, z], NONE, { cast: false })), gate(0x5a4a86, knob, 0x8fa3c9, words.board(1.02, 0.5, [['MIND THE', 78], ['GROUND', 92]], '#fffaf0', '#5a4a86')),
-    ), fences: [fence({ left, right, deep, plank: plank(0.3, 1.05), step: 0.46, colors: [0xa9b7d9, 0x97a6cc, 0xb9c5e3] })] }
+    const front = -deep + 4.9
+    const stone = paint(0xb9aecb, { grain: 0.4 })
+    const post = (x, z) => mesh(box(0.34, 4.9, 0.34, 0.1), paint(0x2fb3a6, { rim: 0.4 }), [x, 2.4, z])
+    const tank = group(
+      mesh(box(11.4, 4.3, 4.3, 0.08), toon(WHITE, { map: murky(), emissive: 0x2f8f8a, emissiveIntensity: 0.12, rim: 0.5 }), [0, 2.35, front - 2.2]), ...[-5.7, 5.7].flatMap((x) => [post(x, front), post(x, front - 4.4)]),
+      mesh(box(11.9, 0.4, 4.9, 0.12), paint(0x2fb3a6, { rim: 0.4 }), [0, 0.18, front - 2.2]), mesh(box(11.9, 0.4, 4.9, 0.12), paint(0x2fb3a6, { rim: 0.4 }), [0, 4.72, front - 2.2]),
+      mesh(tube(1.02, 1.02, 0.3, 30).rotateX(Math.PI / 2), paint(0xffb52e, { rim: 0.6 }), [0, 1.3, front]), mesh(tube(0.84, 0.84, 0.34, 30).rotateX(Math.PI / 2), paint(0xe0603c, { rim: 0.5 }), [0, 1.3, front]), mesh(new THREE.TorusGeometry(0.4, 0.07, 10, 28), paint(0xffe28a, { rim: 0.7 }), [0, 1.3, front + 0.22]),
+      // Whoever feeds them must be enormous.
+      mesh(ball(0.95, 1, 0.34, 1), paint(0xff8c33), [2.9, 5.2, front - 2]), mesh(tube(0.62, 0.62, 1.5, 24), paint(0xff5f93), [-3.2, 5.7, front - 2.3], [0, 0, 0.1]), words.board(1.05, 0.7, [['FISH', 90], ['FLAKES', 90]], '#fff6cc', '#d1286a').translateX(-3.24).translateY(5.7).translateZ(front - 1.67),
+    )
+    // The gate stays out of the way once he's open for business.
+    const posts = group(...[-1, 1].flatMap((side) => [mesh(box(0.2, 1.45, 0.2, 0.05), paint(0x2fb3a6), [side * 1.42, 0.65, 0]), mesh(ball(0.17), paint(0xff8c33, { rim: 0.7 }), [side * 1.42, 1.5, 0])]))
+    const leaf = (x, turn) => {
+      const made = group(mesh(box(1.28, 0.86, 0.08, 0.04), paint(0xffb52e), [Math.sign(-x) * 0.66, 0.56, 0]), ...[0.3, 0.8].map((y) => mesh(box(1.28, 0.1, 0.1, 0.03), paint(0xe0603c), [Math.sign(-x) * 0.66, y, 0.02])))
+      made.position.x = x
+      made.rotation.y = turn
+      return made
+    }
+    const sign = words.board(1.5, 0.62, [['MIND THE', 78], ['FISH', 100]], '#fffaf0', '#12707c')
+    sign.position.set(0, 0.62, 0.1)
+    return {
+      root: group(tank, posts, mesh(box(2.7, 0.06, -front - 0.3, 0.02), stone, [0, 0.01, front / 2 - 0.1], NONE, { cast: false }), ...[-1, 1].map((side) => mesh(ball(0.55, 1, 0.75, 1), paint(0xff7f6a, { rim: 0.5 }), [side * 3.6, 0.2, -1.6 - side * 0.6]))),
+      open: group(leaf(-1.36, 1.25), leaf(1.36, -1.25)), shut: group(leaf(-1.36, 0), leaf(1.36, 0), sign),
+      fences: [fence({ left, right, deep, gap: 1.5, plank: plank(0.3, 1.05), step: 0.46, colors: [0x8fe3d6, 0x74d3c6, 0xa9efe4] })],
+    }
   },
   septic(words, { left, right, deep }) {
     const roof = (w, y, color) => mesh(new THREE.ConeGeometry(w, 1.5, 4, 1).rotateY(Math.PI / 4).scale(1, 1, 0.9), paint(color), [0, y, 0])

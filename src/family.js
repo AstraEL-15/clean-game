@@ -14,7 +14,7 @@ import { createKeepsakes } from './keepsakes.js'
 import { createMirror } from './mirror.js'
 import { createParents } from './familyday.js'
 import { box, group, mesh, toon } from './look.js'
-import { lastCaller, leadsTo, wantedBy } from './homes.js'
+import { leadsTo, wantedBy, worksFor } from './homes.js'
 import { SNACK_TIME } from './snacks.js'
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
@@ -88,12 +88,12 @@ export function createFamilyPlace(game) {
   const ground = (x, z, y) => Math.max(FAMILY_HOUSE.ground(x, z, y), y < 2 || !FAMILY_HOUSE.ground(x, z, y) ? keepsakes.ground(x, z, y) : 0)
 
   const jobs = () => session().jobs()
-  const caller = () => lastCaller(jobs())
+  const caller = () => worksFor(session(), game.equipped) // whoever needs him most, or nobody
   const waiting = () => session().problems(caller()).filter(({ solved }) => !solved)
   // Somebody's house is perfect, and there's still a party to go to or something to take.
   const invited = () => {
     const id = caller()
-    return session().perfect(id) && (!session().celebrated(id) || session().treasure(id) === 'open')
+    return Boolean(id) && jobs()[id] === 'done' && session().perfect(id) && (!session().celebrated(id) || session().treasure(id) === 'open')
   }
   const gate = V(OUTSIDE.gate.x, 1.6, OUTSIDE.maxZ - 0.1)
   const bed = rooms.bedroom.bed
@@ -141,7 +141,7 @@ export function createFamilyPlace(game) {
     screen.hint('There is a DOOR behind the drawing!', 6)
   }
   function goToBed() {
-    const early = !session().doneForToday() && !invited() && wantedBy(session(), caller())
+    const early = !session().doneForToday() && !invited() && Boolean(caller()) && wantedBy(session(), caller())
     if (early && sure <= 0) {
       sure = 12
       say(VROOMHILDA, 'sleepy')

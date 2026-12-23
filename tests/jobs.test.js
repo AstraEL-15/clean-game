@@ -20,6 +20,7 @@ function cleanAll(game, surfaces) {
     for (const surface of surfaces) {
       if (game.cleanliness(surface.id) === 1) continue
       if (surface.mess === 'crumbs') goOver(game, surface, 'vacuum')
+      else if (surface.mess === 'grime') goOver(game, surface, 'washer')
       else {
         goOver(game, surface, 'spray')
         goOver(game, surface, 'rag')
@@ -46,9 +47,9 @@ test('in a new game the phone rings once Clean has finished a few chores', () =>
 })
 
 for (const [name, job] of Object.entries(JOBS)) {
-  test(`${name}: the whole job can be done with a rag and what they lend, and then it pays`, () => {
+  test(`${name}: the whole job can be done with a rag, what they lend and what they say it needs, and then it pays`, () => {
     for (let seed = 0; seed < 3; seed++) {
-      const game = open(job, seed)
+      const game = open(job, seed, { pockets: { jobs: { [name]: 'accepted' }, kept: job.needs ? [job.needs] : [] } })
       const { room, ...mess } = job.open(seed)
       const surfaces = mess.surfaces.filter(({ problem }) => !problem)
       game.borrow()
@@ -158,7 +159,7 @@ test('her five other problems pay $25 each, and two of them are real emergencies
 })
 
 test('every problem has its own kind of mess, and a new one every time it comes back', () => {
-  for (const { problems, house } of Object.values(JOBS)) {
+  for (const { problems, house } of Object.values(JOBS).filter(({ problems: some }) => some.length)) {
     assert.ok(house.bonus > 0 && house.treasure)
     for (const { again, patches, picks, words } of problems) {
       assert.ok(again > 0 && again < 25, words)

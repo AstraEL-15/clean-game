@@ -51,6 +51,33 @@ export function createSprayBottle() {
   }
 }
 
+// What Pierre Pressure's hose ends in. The nozzle points along -Z, and the fist goes round its middle.
+export function createLance() {
+  const [red, dark, gold] = [toon(0xe8324f, { rim: 0.8 }), toon(0x2b1745, { rim: 0.4 }), toon(0xffc21a, { rim: 0.9 })]
+  const pipe = (top, bottom, long, sides = 18) => new THREE.CylinderGeometry(top, bottom, long, sides).rotateX(-Math.PI / 2)
+  const needle = group(mesh(box(0.005, 0.026, 0.003, 0.001).translate(0, 0.011, 0), red))
+  needle.position.set(0, 0.068, 0.076)
+  const trigger = group(mesh(box(0.014, 0.05, 0.014, 0.006), gold, [0, -0.022, 0]))
+  trigger.position.set(0, -0.03, -0.075)
+  const lance = group(
+    mesh(box(0.056, 0.08, 0.2, 0.024), red), trigger, needle,
+    mesh(pipe(0.015, 0.015, 0.5), toon(COLORS.chrome, { rim: 0.8 }), [0, 0.01, -0.34]), mesh(pipe(0.024, 0.024, 0.12), dark, [0, 0.01, -0.17]),
+    mesh(pipe(0.05, 0.016, 0.07, 22).scale(1, 0.42, 1), gold, [0, 0.01, -0.6]), mesh(pipe(0.022, 0.022, 0.03), gold, [0, 0.01, -0.56]),
+    // How angry he is, so you can keep an eye on it.
+    mesh(pipe(0.036, 0.036, 0.022, 26), gold, [0, 0.068, 0.058]), mesh(pipe(0.03, 0.03, 0.004, 26), toon(0xffffff), [0, 0.068, 0.072]),
+  )
+  let pressure = 0
+  return {
+    lance,
+    nozzle: new THREE.Vector3(0, 0.01, -0.64),
+    update(dt, { running, time, calm }) {
+      pressure = ease(pressure, running ? 1 : 0, running ? 9 : 3, dt)
+      needle.rotation.z = 1.9 - 3.3 * pressure + (calm ? 0 : Math.sin(time * 47) * 0.11 * pressure)
+      trigger.rotation.x = 0.4 * pressure
+    },
+  }
+}
+
 // A vacuum with a face. He loves his job.
 export function createVacuum() {
   const shell = toon(COLORS.teal, { rim: 0.6 })

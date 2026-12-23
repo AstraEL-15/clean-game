@@ -105,12 +105,16 @@ export function createParticles(scene) {
   const steam = new Pool(new THREE.SphereGeometry(1, 12, 9), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.72, depthWrite: false }), 90, {
     gravity: 0.9, drag: 1.7, wobble: 0.3, shape: (t) => popIn(t * 1.5) * (0.45 + t) * (1 - t ** 3),
   })
+  // Off whatever a hose hits.
+  const drops = new Pool(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0xd4f5ff }), 150, {
+    gravity: -9, drag: 0.4, shape: (t) => popIn(t * 3) * (1 - t ** 3),
+  })
   const flat = (shape, color) => new Pool(new THREE.ShapeGeometry(shape, 8), new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, toneMapped: false }), 40, {
     gravity: 0.25, drag: 1.4, wobble: 0.35, faceCamera: true, upright: true, shape: (t) => popIn(t) * (1 - t ** 5),
   })
   const hearts = flat(heartShape(), 0xff4f8b)
   const notes = flat(noteShapes(), 0x2b1745)
-  const pools = [bubbles, dust, stars, mist, fluff, steam, hearts, notes]
+  const pools = [bubbles, dust, stars, mist, fluff, steam, drops, hearts, notes]
   for (const pool of pools) scene.add(pool.mesh)
   bubbles.mesh.renderOrder = 3
 
@@ -138,6 +142,7 @@ export function createParticles(scene) {
     notes(at, push, count) {
       for (let i = 0; i < count; i++) notes.add(at.clone().add(scatter(0.3, 0.1, 0.3)), scatter(0.5, 0.7, 0.5).add(push), 1.2 + Math.random() * 0.6, 0.04 + Math.random() * 0.03)
     },
+    drop: (at, velocity) => drops.add(at, velocity, 0.3 + Math.random() * 0.4, 0.006 + Math.random() ** 2 * 0.017),
     // A cone of droplets that lands on the target.
     mist(from, to, count = 26) {
       const flight = Math.max(0.06, from.distanceTo(to) / 9)

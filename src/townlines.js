@@ -9,7 +9,7 @@ export const LITTERALLY = who('Litterally', 190, [
   'One day I will be recycled. I hope I come back as a bench.',
 ], {
   calling: ['...recalculating... recalculating... HELP...', 'I am not the one shouting. It is IN me. Get it OUT.'],
-  sprayed: ['Fresh! That is literally the first time.'], vacuumed: ['Careful, that is my lunch.'], dusted: ['Hehe! Literally ticklish!'],
+  sprayed: ['Fresh! That is literally the first time.'], washed: ['I am literally being WASHED! I am literally CRYING!'], vacuumed: ['Careful, that is my lunch.'], dusted: ['Hehe! Literally ticklish!'],
 })
 export const HEIDI = who('Heidi Drant', 420, [
   'I am FINE. I am totally fine. I have been holding it in since the opening ceremony.',
@@ -100,7 +100,7 @@ export const SOMEBODY = door('Somebody', 300, ['Nobody is home! Nobody says hell
 export const EMPTY = {
   shop: 'The shutter is down. A note says: <b>BACK IN 5 MINUTES</b>. It has moss on it',
   market: 'Empty crates and one very nervous plum. Nobody is selling anything today',
-  floorunder: 'You hear bubbling behind the gate. Nobody opens',
+  floorunder: 'You hear bubbling behind the gate, and a very small, very flat scream. Nobody opens',
   septic: 'A soft gong, far away. Nobody opens',
   slasher: 'Something with very big boots is humming a lullaby in there. Nobody opens',
   germaphobe: 'The doorbell is wrapped in plastic. Nobody opens',
@@ -125,5 +125,5 @@ export const WAGGLES = who('Waggles', 520, [
   off: ['Good SIT! Who is a good sitter? YOU are!', 'Are we THERE? I love there!', 'I will be right behind you! I will ALWAYS be right behind you!'],
   skips: ['Coming! COMING! There was a THING!', 'Wait for MEEE! ...Hi!'],
   waited: ['You came BACK! You were gone for a HUNDRED YEARS!', 'I did not move! I moved a LITTLE! I did not move FAR!', 'I waited and I WAITED and I bit a leaf!'],
-  sprayed: ['BATH! I love a BATH! I hate it! I LOVE it!'], vacuumed: ['It is EATING me! HA! It TICKLES!'], dusted: ['Belly! I mean BOTTOM! Do my BOTTOM!'],
+  sprayed: ['BATH! I love a BATH! I hate it! I LOVE it!'], washed: ['BIG bath! BIG BIG bath! AGAIN! No! YES!'], vacuumed: ['It is EATING me! HA! It TICKLES!'], dusted: ['Belly! I mean BOTTOM! Do my BOTTOM!'],
 })

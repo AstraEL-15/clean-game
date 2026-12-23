@@ -6,6 +6,9 @@ import { HER_FRIENDSHIP, HER_TEMPER } from './herchats.js'
 import { HER_DAY } from './herlines.js'
 import { HER_PROBLEMS } from './herproblems.js'
 import { HER_SWIM } from './pooltrouble.js'
+import { DRIVEWAY, GLASS, makeAlgae, makeGrime, makePapers } from './driveway.js'
+import { CONNIE, FLOORUNDER, OPHELIA } from './flounderlines.js'
+import { FLOUNDER_HOUSE } from './flounderhouse.js'
 import { across, blobs, cloudy, randomFrom, scratched, smooth, writeInDust } from './messes.js'
 
 // --- Ms. Germaphobe: a cotton swab who lives in a soap bubble ---
@@ -105,6 +108,7 @@ export const GERMAPHOBE = {
   ],
   wiped: ["That's my BUBBLE! Well. All right. Since you're here."],
   sprayed: ['OOH! Pine! My favorite tree! From a distance!', 'More! I want to be MARINATED!'],
+  washed: ['A HOSE! Oh, where have you BEEN all my life?!', 'HARDER! There is a germ on the left and he KNOWS who he is!', 'This is better than my BIRTHDAY!'],
   stuck: ["That's my nose print. It has been there since spring. Spray it!", 'It will not budge. That is the most loyal nose print I ever had.'],
   vacuumed: ['NOT MY BUBBLE! That is the only thing between me and OUTSIDE!'],
   dusted: ['That tickles my whole atmosphere!'],
@@ -356,7 +360,8 @@ const surfaceOf = ({ id, size, mess, up, fine, problem, after, who, made: { dirt
   id, ...size, mess, up, fine, problem, after, dirt, sticky, lines: who.whileCleaning, turned: grown && { dirt: grown.dirt, sticky: grown.sticky },
 })
 
-// Every job there is. problems: what else is wrong in that house. after: how many chores Clean has finished before they dare to call. perfect: what the list says once the whole house is.
+// Every job there is. problems: what else is wrong in that house. after: how many chores Clean has finished before they dare to call.
+// needs: a tool of his own that he can't do it without. perfect: what the list says once the whole house is.
 export const JOBS = {
   germaphobe: {
     id: 'germaphobe',
@@ -411,6 +416,40 @@ export const JOBS = {
       }
     },
   },
+  floorunder: {
+    id: 'floorunder',
+    who: FLOORUNDER,
+    after: Infinity, // he never calls. He screams, when somebody nearly steps on him
+    place: "Mr. Floorunder's",
+    list: "Mr. Floorunder's list",
+    pays: 70,
+    lends: [],
+    needs: 'washer',
+    lacking: 'You need a power washer',
+    tasks: [
+      { id: 'drive', words: 'Wash the driveway. My spot is under there' },
+      { id: 'glass', words: 'Hose down the front window' },
+      { id: 'laundry', words: 'Recycle the soggy newspapers' },
+    ],
+    words: 'Gunk on the driveway',
+    problems: [],
+    cash: [{ id: 'in Clam-entine', amount: 4 }, { id: 'under Matt', amount: 2 }, { id: 'in Barry', amount: 3 }],
+    walk: ["Mr. Floorunder's", 'Watch your step. No, really. Watch it.'],
+    open(seed) {
+      const mess = { drive: makeGrime(seed, DRIVEWAY), glass: makeAlgae(seed, GLASS) }
+      return {
+        ...terms(this),
+        mess,
+        grown: {},
+        room: FLOUNDER_HOUSE,
+        things: makePapers(seed),
+        surfaces: [
+          { id: 'drive', width: DRIVEWAY.width, height: DRIVEWAY.height, mess: 'grime', fine: 40, dirt: mess.drive.dirt, lines: CONNIE.whileCleaning },
+          { id: 'glass', width: GLASS.width, height: GLASS.height, mess: 'grime', fine: 50, up: 0.6, dirt: mess.glass.dirt, lines: OPHELIA.whileCleaning },
+        ],
+      }
+    },
+  },
 }
 
 // Every other problem in town, for the rules.
@@ -418,6 +457,6 @@ export const PROBLEMS = Object.values(JOBS).flatMap(({ id: house, problems }) =>
 // Who might phone, and after how many chores ever.
 export const CALLS = Object.values(JOBS).map(({ id, after }) => ({ id, after }))
 // What everything in a house being solved is good for.
-export const HOUSES = Object.fromEntries(Object.values(JOBS).map(({ id, house }) => [id, house]))
+export const HOUSES = Object.fromEntries(Object.values(JOBS).filter(({ house }) => house).map(({ id, house }) => [id, house]))
 // Who might become a friend, what they like to talk about, and what sets them off.
-export const FOLKS = Object.fromEntries(Object.values(JOBS).map(({ id, friendship }) => [id, friendship]))
+export const FOLKS = Object.fromEntries(Object.values(JOBS).filter(({ friendship }) => friendship).map(({ id, friendship }) => [id, friendship]))

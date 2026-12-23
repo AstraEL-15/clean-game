@@ -6,6 +6,7 @@ import { clamp, group, smooth } from './look.js'
 import { melt } from './melt.js'
 
 const EDGE = 0.1 // how far beside it still counts as pointing at it
+const REACH = { crumbs: 3.3, grime: 5.2 } // meters
 
 // who: whoever speaks up for it. at: its middle. faces: 'up', or which way a wall looks (0 is south).
 // bits: loose things lying on it, as kinds for createBits. critters(root, size): whoever lives in it.
@@ -17,7 +18,7 @@ export function createPatch({ who, size, at, faces, mess = 'dust', bits, critter
   root.position.set(...at)
   if (faces !== 'up') root.rotation.set(Math.PI / 2, faces, 0, 'YXZ')
   root.visible = false
-  const filth = createFilth(size, new THREE.PlaneGeometry(width, height).rotateX(-Math.PI / 2), { crumbs: mess === 'crumbs' })
+  const filth = createFilth(size, new THREE.PlaneGeometry(width, height).rotateX(-Math.PI / 2), { crumbs: mess === 'crumbs', wet: mess === 'grime' })
   const loose = bits && createBits(root, bits, size, 0.008)
   const folk = critters?.(root, size)
   if (extras) {
@@ -56,7 +57,7 @@ export function createPatch({ who, size, at, faces, mess = 'dust', bits, critter
     },
     jeer: () => folk?.jeer(),
     find: filth.find,
-    aim(ray, reach = mess === 'crumbs' ? 3.3 : 2.6) {
+    aim(ray, reach = REACH[mess] ?? 2.6) {
       if (!there || over) return null
       root.updateWorldMatrix(true, false)
       seen.turn.copy(root.matrixWorld).invert()
@@ -71,6 +72,7 @@ export function createPatch({ who, size, at, faces, mess = 'dust', bits, critter
     toWorld: ([x, y], lift = 0) => root.localToWorld(new THREE.Vector3(x - width / 2, lift, y - height / 2)),
     normal: () => new THREE.Vector3(0, 1, 0).transformDirection(root.matrixWorld),
     rub() {},
+    splash: filth.splash,
     poke: () => folk?.poke?.(),
     celebrate(spot) {
       filth.sweep(spot)
@@ -88,7 +90,7 @@ export function createPatch({ who, size, at, faces, mess = 'dust', bits, critter
       if (over) {
         over += dt
         extras?.scale.setScalar(Math.max(0.001, 1 + 0.4 * Math.sin(Math.min(1, over * 2.4) * Math.PI) - smooth(0.12, 0.42, over)))
-        if (over > 3) return void (there = root.visible = false)
+        if (over > 3.2) return void (there = root.visible = false)
       }
       filth.update(dt, calm)
       loose?.update(dt, { mouth: at, calm })

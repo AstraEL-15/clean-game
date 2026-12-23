@@ -1,7 +1,8 @@
 // Where Clean lives, what leads where, and when his parents fizz.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { HUG, createHugs, homeOf, leadsTo, letsIn, nextStop, wakesUpAt, wantedBy } from '../src/homes.js'
+import { HUG, createHugs, homeOf, leadsTo, letsIn, nextStop, wakesUpAt, wantedBy, worksFor } from '../src/homes.js'
+import { createSession } from '../src/session.js'
 
 const NONE = {}
 const HIRED = { germaphobe: 'accepted' }
@@ -34,12 +35,52 @@ test('in town he can go home, to the laundromat and to everybody who ever called
   assert.equal(letsIn('slasher', PAID), false)
 })
 
+test('Mr. Floorunder never calls anybody, but his gate is open once Clean has had his first job', () => {
+  assert.equal(letsIn('floorunder', NONE), false)
+  assert.equal(letsIn('floorunder', HIRED), false)
+  assert.equal(letsIn('floorunder', PAID), true)
+})
+
+// Two houses in town, with two problems each.
+const town = (jobs, more = {}) => createSession({
+  surfaces: [], things: [], pockets: { jobs, ...more },
+  problems: [['attic', 'germaphobe'], ['cellar', 'germaphobe'], ['filter', 'floorunder'], ['castle', 'floorunder']].map(([id, house]) => ({ id, house, pays: 25, tasks: [id] })),
+  houses: { germaphobe: { bonus: 50, treasure: 'soap' }, floorunder: { bonus: 50, treasure: 'pearl' } },
+})
+const PERFECT = { solved: ['attic', 'cellar'], parties: ['germaphobe'], treasures: ['soap'] } // her house, party and all
+
 test('the next stop is whoever needs him, or his own bed once the day is done', () => {
-  assert.equal(nextStop(HIRED, { tired: false, wanted: true }), 'germaphobe')
-  assert.equal(nextStop({ ...PAID, floorunder: 'accepted' }, { tired: false, wanted: true }), 'floorunder')
-  assert.equal(nextStop(PAID, { tired: true, wanted: true }), 'family')
-  assert.equal(nextStop(HIRED, { tired: true, wanted: false }), 'room')
-  assert.equal(nextStop(PAID, { tired: false, wanted: false }), null)
+  assert.equal(nextStop(town(HIRED)), 'germaphobe')
+  assert.equal(nextStop(town({ ...PAID, floorunder: 'accepted' })), 'floorunder')
+  assert.equal(nextStop(town(PAID), { tired: true }), 'family')
+  assert.equal(nextStop(town(HIRED), { tired: true }), 'room')
+  assert.equal(nextStop(town(PAID, PERFECT)), null)
+})
+
+test('with several houses, he works where the problem is that he picked', () => {
+  const both = { germaphobe: 'done', floorunder: 'done' }
+  assert.equal(worksFor(town(both)), 'floorunder', 'the newest, if he did not pick anything')
+  assert.equal(worksFor(town(both, { today: { problem: 'cellar' } })), 'germaphobe')
+  assert.equal(worksFor(town(both, { today: { problem: 'castle' } })), 'floorunder')
+  assert.equal(worksFor(town(both, { solved: ['filter', 'castle'], parties: ['floorunder'], treasures: ['pearl'] })), 'germaphobe', 'whoever still has something')
+  assert.equal(worksFor(town(both, { solved: ['filter', 'castle'] })), 'floorunder', 'a party counts')
+  assert.equal(worksFor(town(PAID, PERFECT)), null)
+  assert.equal(worksFor(town(NONE)), null)
+})
+
+test('a job he has no tool for yet waits, and he goes and buys the tool as soon as he can', () => {
+  const ready = (id) => id !== 'floorunder'
+  const jobs = { ...PAID, floorunder: 'accepted' }
+  assert.equal(nextStop(town(jobs), { ready }), 'germaphobe', 'first he earns it')
+  assert.equal(nextStop(town(jobs), { ready, shopping: true }), 'shop')
+  assert.equal(nextStop(town(jobs, { today: { problem: 'cellar' } }), { ready, shopping: true }), 'germaphobe', 'one thing at a time')
+  assert.equal(nextStop(town(jobs, PERFECT), { ready }), null)
+})
+
+test('with a new tool in his hands, he meets whoever needs it before he goes back to anybody he knows', () => {
+  assert.equal(nextStop(town(PAID), { stranger: 'floorunder' }), 'floorunder')
+  assert.equal(nextStop(town(PAID, { today: { problem: 'attic' } }), { stranger: 'floorunder' }), 'germaphobe')
+  assert.equal(nextStop(town(PAID), { stranger: 'floorunder', tired: true }), 'family')
 })
 
 test('somebody still wants him for a job, a problem, a party or a present, and not after that', () => {

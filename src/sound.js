@@ -9,6 +9,7 @@ export function createSound() {
   let noise
   let scrub
   let vacuum
+  let washer
   let wheels
   let lastRattle = 0
   let volume = 0.7
@@ -82,6 +83,39 @@ export function createSound() {
     air.connect(airBand).connect(airLevel).connect(motor)
     air.start()
     vacuum = { motor, hum, airBand }
+    // The power washer's: a cross little pump, and a lot of water.
+    const pump = audio.createGain()
+    pump.gain.value = 0
+    pump.connect(master)
+    const putter = audio.createOscillator()
+    const chop = audio.createOscillator()
+    const chopping = audio.createGain()
+    const chopped = audio.createGain()
+    const muffle = audio.createBiquadFilter()
+    putter.type = 'sawtooth'
+    putter.frequency.value = 60
+    chop.type = 'square'
+    chop.frequency.value = 17
+    chopping.gain.value = 0.35
+    chopped.gain.value = 0.5
+    muffle.type = 'lowpass'
+    muffle.frequency.value = 520
+    chop.connect(chopping).connect(chopped.gain)
+    putter.connect(muffle).connect(chopped).connect(pump)
+    putter.start()
+    chop.start()
+    const rush = audio.createBufferSource()
+    const spout = audio.createBiquadFilter()
+    const jet = audio.createGain()
+    rush.buffer = noise
+    rush.loop = true
+    spout.type = 'bandpass'
+    spout.frequency.value = 3200
+    spout.Q.value = 0.45
+    jet.gain.value = 0.5
+    rush.connect(spout).connect(jet).connect(pump)
+    rush.start(0, 0.4)
+    washer = { pump, putter, chop, spout }
     nextBeat = audio.currentTime + 0.3
   }
 
@@ -151,6 +185,30 @@ export function createSound() {
       vacuum.motor.gain.setTargetAtTime(running ? 0.2 : 0, t, running ? 0.06 : 0.16)
       for (const { wave, times } of vacuum.hum) wave.frequency.setTargetAtTime((running ? 112 - 18 * load : 36) * times, t, running ? 0.09 : 0.2)
       vacuum.airBand.frequency.setTargetAtTime(1000 + 900 * load, t, 0.05)
+    },
+    // lands: from 0 to 1, how much of the water hits something close by.
+    washer(running, lands) {
+      if (!washer) return
+      const t = audio.currentTime
+      const level = t - talked < 0.3 ? 0.09 : 0.15 // it minds its manners while somebody talks
+      washer.pump.gain.setTargetAtTime(running ? level : 0, t, running ? 0.03 : 0.09)
+      washer.putter.frequency.setTargetAtTime(running ? 74 - 8 * lands : 30, t, 0.12)
+      washer.chop.frequency.setTargetAtTime(running ? 21 - 3 * lands : 6, t, 0.15)
+      washer.spout.frequency.setTargetAtTime(3600 - 1500 * lands, t, 0.06)
+    },
+    // Somebody flat, nearly stepped on. hard: from 0 to 1.
+    scream(hard) {
+      const top = 620 + 420 * hard
+      tone({ from: 380, to: top, length: 0.16, loud: 0.1 + 0.05 * hard, type: 'sawtooth', vowel: VOWELS[0] })
+      const shakes = 2 + Math.round(hard * 6)
+      for (let i = 0; i < shakes; i++) tone({ from: top * (i % 2 ? 0.93 : 1.04), to: top * (i % 2 ? 1.04 : 0.93), after: 0.13 + i * 0.075, length: 0.1, loud: 0.13 - i * 0.008, type: 'sawtooth', vowel: VOWELS[0] })
+      tone({ from: top, to: 300, after: 0.13 + shakes * 0.075, length: 0.28, loud: 0.07, type: 'sawtooth', vowel: VOWELS[3] })
+    },
+    // Something wet, flat on something else that's flat.
+    splat() {
+      hiss({ hz: 700, length: 0.12, loud: 0.4, q: 0.7 })
+      tone({ from: 220, to: 70, length: 0.14, loud: 0.34 })
+      for (let i = 0; i < 4; i++) tone({ from: 500 + i * 130, to: 240, after: 0.09 + i * 0.05, length: 0.05, loud: 0.05, type: 'triangle' })
     },
     // A crumb rattling up the pipe.
     rattle() {

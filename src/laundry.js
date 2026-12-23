@@ -72,6 +72,7 @@ const PATTERNS = {
   stripes: 'step(.5, fract(vLocal.z * 8.5))',
   dots: '1. - smoothstep(.24, .28, length(fract(vLocal.xz * 11.) - .5))',
   hearts: 'heart((fract(vLocal.xz * vec2(9., 9.)) - .5) * vec2(3.1, -3.1))',
+  print: 'step(.42, fract(vLocal.z * 46.)) * step(.3, fract(sin(floor(vLocal.z * 46.) * 7.3) * 9. + atan(vLocal.y, vLocal.x) * 2.4)) * step(.05, abs(vLocal.z)) * .75', // yesterday's news, in very small letters
   bands: 'step(.27, abs(vLocal.z)) * step(abs(vLocal.z), .31)',
 }
 function fabric(color, second = 0xffffff, pattern = 'plain') {
@@ -122,6 +123,30 @@ function crumpled() {
   return geometry
 }
 
+// Rolled up, with a rubber band around it. It has been raining.
+function rolled() {
+  const spiral = []
+  for (let i = 0; i <= 44; i++) {
+    const a = (i / 44) * Math.PI * 5
+    spiral.push([Math.cos(a) * (0.018 + a * 0.0032), Math.sin(a) * (0.018 + a * 0.0032)])
+  }
+  const shape = new THREE.Shape()
+  spiral.forEach(([x, y], i) => shape[i ? 'lineTo' : 'moveTo'](x, y))
+  for (const [x, y] of spiral.reverse()) shape.lineTo(x * 1.16, y * 1.16)
+  const geometry = new THREE.ExtrudeGeometry(shape, { depth: 0.36, bevelEnabled: false, steps: 14 }).translate(0, 0, -0.18)
+  geometry.deleteAttribute('uv')
+  geometry.deleteAttribute('normal')
+  const merged = mergeVertices(geometry, 0.0005)
+  const p = merged.attributes.position
+  for (let i = 0; i < p.count; i++) {
+    const z = p.getZ(i)
+    const tight = 1 - 0.24 * Math.exp(-((z / 0.03) ** 2)) + 0.1 * (z / 0.18) ** 2
+    p.setXYZ(i, p.getX(i) * tight, p.getY(i) * tight * 0.86 - 0.035 * (z / 0.18) ** 2, z)
+  }
+  merged.computeVertexNormals()
+  return merged
+}
+
 // By name, without any number at the end.
 export const LOOKS = {
   'purple sock': () => [cloth(SOCK, 1.25), fabric(0x8c5bd6, 0xffd21f, 'stripes')],
@@ -131,6 +156,7 @@ export const LOOKS = {
   shirt: () => [cloth(SHIRT, 1.1), fabric(0x37b6ff, 0xfff3d6, 'stripes')],
   towel: () => [cloth(TOWEL, 1, 0.02), fabric(0x7ed9b0, 0xffffff, 'bands')],
   pillow: () => [pillowGeometry(), fabric(0xfffaf0, 0x9be4e8, 'dots')],
+  'soggy newspaper': () => [rolled(), fabric(0xe9e4d2, 0x6f7480, 'print')],
   'suspicious tissue': () => [crumpled(), fabric(0xffffff, 0xc9efa0, 'dots')],
 }
 

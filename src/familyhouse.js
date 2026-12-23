@@ -145,9 +145,8 @@ export const FAMILY_HOUSE = createHouse({
 })
 export const FAMILY_CASH = [{ id: 'in the tin', amount: 20 }, { id: 'in the sofa', amount: 1 }, { id: 'in Boxwell', amount: 4 }, { id: 'under the lemon tree', amount: 5 }]
 
-// Where everything goes that he can buy. wide, tall: how much of a spot it takes up. hangs: it's never in his way.
+// Where everything goes that he can buy, except for the tools he carries around. wide, tall: how much of a spot it takes up. hangs: it's never in his way.
 export const GOODS = {
-  'power washer': { room: 'garage', x: 6.08, z: 2.02, turn: -Math.PI / 2, wide: 0.5, tall: 1.05 }, // waiting for a filthy driveway
   'whoopee cushion': { room: 'living', x: LIVING.sofa.x + 0.42, z: 1.88, y: 0.47, wide: 0.3, tall: 0.1, hangs: true },
   'garden gnome': { room: 'outside', x: 0.1, z: 3.5, turn: 0.35, wide: 0.36, tall: 0.95 },
   'lawn flamingo': { room: 'outside', x: -1.3, z: 6.7, turn: 0.5, wide: 0.4, tall: 1.5 },

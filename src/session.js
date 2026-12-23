@@ -37,13 +37,18 @@ const PROMOTED_AT = [0, 3, 7, 12, 20] // a room is five chores
 // Each tool suits one kind of mess and does nothing to the others.
 // firstDay: how well it works in the hands of a total beginner, next to someone with the top rank.
 // holds: how much it picks up before it's full, in square meters of ordinary dirt.
+// crisp: how suddenly it stops working at its rim. Most tools are gentle there.
 const TOOLS = {
   // Rubbing in place cleans by time. Moving cleans by distance, so quick swipes count too.
   rag: { suits: 'dust', reachesUp: 2.2, radius: 0.115, perSecond: 2, perMeter: 6.6, touch: wipe, holds: 1, firstDay: 0.22 },
   spray: { suits: 'dust', reachesUp: 2.2, radius: 0.17, perSecond: 6, perMeter: 0, touch: soak },
   vacuum: { suits: 'crumbs', reachesUp: 1.2, radius: 0.15, perSecond: 5, perMeter: 10, touch: wipe, combs: true, holds: 2.6, firstDay: 0.12 },
   duster: { suits: 'cobwebs', reachesUp: 4, radius: 0.2, perSecond: 3, perMeter: 9, touch: wipe, holds: 3.4, firstDay: 0.12 },
+  // Water leaves a stripe with sharp edges, and it never gets full.
+  washer: { suits: 'grime', reachesUp: 5, radius: 0.27, crisp: 9, perSecond: 3, perMeter: 6.2, touch: wipe, firstDay: 0.5 },
 }
+
+const LYING_AROUND = Object.keys(TOOLS).filter((tool) => tool !== 'washer') // nobody leaves a knight lying around
 
 // up: how many meters above the floor the surface is. fine: cells of dirt per meter. A whole floor needs less detail than a desk.
 // problem: the one this belongs to, if it isn't part of the first job. done: that one is solved, so there's no dirt left to work out.
@@ -90,11 +95,11 @@ function comb(grid, x, y, radius, [dx, dy]) {
 }
 
 // Returns how much of the tool was held fast, from 0 to 1.
-function press(grid, x, y, { radius, touch }, amount) {
+function press(grid, x, y, { radius, touch, crisp = 2.5 }, amount) {
   let held = 0
   let touched = 0
   eachCell(grid, x, y, radius, (i, distance) => {
-    const softness = Math.min(1, (1 - distance) * 2.5) // full strength in the middle, gentle at the rim
+    const softness = Math.min(1, (1 - distance) * crisp) // full strength in the middle, gentle at the rim
     touched++
     if (touch(grid, i, amount * softness)) held++
   })
@@ -161,7 +166,7 @@ function cellAt(grid, x, y) {
 // practice: how many chores Clean has ever finished.
 // saved: what save() gave last time, if there was a last time.
 // pockets: what pockets() gave in the place he just came from. It wins over anything saved here.
-export function createSession({ surfaces, things, room, snacks = [], calls = [], tools = Object.keys(TOOLS), job, cash = [], problems = [], houses = {}, folks = {}, practice = 0, saved, pockets, random }) {
+export function createSession({ surfaces, things, room, snacks = [], calls = [], tools = LYING_AROUND, job, cash = [], problems = [], houses = {}, folks = {}, practice = 0, saved, pockets, random }) {
   // A remembered number, or what it would be in a new game if the save makes no sense.
   const recall = (was, otherwise, most = Infinity) => (Number.isFinite(was) ? Math.min(most, Math.max(0, was)) : otherwise)
   const own = { ...plain(saved), ...plain(pockets) }
@@ -447,6 +452,13 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
         for (const surface of surfaces) if (surface.problem === problem) lay(surface)
       }
       return id
+    },
+
+    // Takes a job from somebody he ran into. Says whether that's news.
+    accept(id) {
+      if (jobs[id]) return false
+      jobs[id] = 'accepted'
+      return true
     },
 
     // Whether everything in a house is solved.

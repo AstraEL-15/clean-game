@@ -3,10 +3,13 @@ import * as THREE from 'three'
 import { mesh, smooth, toon } from './look.js'
 
 const EVERYWHERE = 99 // farther than any surface is wide
+const DRIES = 9 // seconds
 
 // geometry: the surface itself, with its picture's top left corner at the top left. fog: see-through mist instead of dust.
-// crumbs: it takes a vacuum. fine: dots of color for every cell of dirt.
-export function createFilth({ width, height }, geometry, { fog = false, crumbs = false, fine = 2 } = {}) {
+// crumbs: it takes a vacuum. fine: dots of color for every cell of dirt. wet: it gets hosed down, and dries again.
+export function createFilth({ width, height }, geometry, { fog = false, crumbs = false, fine = 2, wet = false } = {}) {
+  const across = Math.hypot(width, height)
+  const farthest = across > 5 ? across : 2.6 // how far the last shiny ring has to go
   const uniforms = {
     tDirt: { value: null },
     tColor: { value: null },
@@ -70,13 +73,20 @@ export function createFilth({ width, height }, geometry, { fog = false, crumbs =
           cover *= uSweep < 0. ? 1. : smoothstep(uSweep - .02, uSweep + .06, away);
           vec2 bubble = suds(at * 24.);
           vec2 tiny = suds(at * 80. + 9.);
-          float foam = texture2D(tDirt, vDesk).g;
+          float foam = ${wet ? '0.' : 'texture2D(tDirt, vDesk).g'};
           float foamy = smoothstep(.12, .3, foam - (bubble.x - .6) * .22);
           vec3 lather = mix(vec3(.8, .95, 1.), vec3(.3, .68, .92), smoothstep(.5, 1.05, bubble.x) * .85 + smoothstep(.6, 1., tiny.x) * .2);
           lather = mix(lather, vec3(1.), smoothstep(.3, .5, bubble.y) * .9);
           foamy *= uSweep < 0. ? 1. : 0.;
           diffuseColor.rgb = mix(mix(filth, lather, foamy), vec3(1., 1., .86), ring);
           diffuseColor.a = max(max(cover * .97, foamy * .96), ring * .9);
+          ${wet ? `// Wet stone is dark and a little shiny. The edges dry first.
+          float damp = smoothstep(crumbs * .5, crumbs * .5 + .22, texture2D(tDirt, vDesk).g);
+          float shine = smoothstep(.6, .72, noise3(vec3(at * 5., 2.) + vec3(0., uTime * .12, 0.))) * damp;
+          diffuseColor.rgb *= 1. - .34 * damp * cover;
+          float bare = damp * (1. - cover) * (uSweep < 0. ? 1. : cover);
+          diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.05, .04, .2), vec3(.75, .93, 1.), shine), max(0., 1. - cover - ring));
+          diffuseColor.a = max(diffuseColor.a, bare * mix(.36, .5, shine));` : ''}
           // Looking for leftovers: everything dirty glows, with a halo so even specks show up.
           float near = h;
           float glue = h > .03 ? 1. - texture2D(tColor, vDesk).a : 0.;
@@ -102,6 +112,9 @@ export function createFilth({ width, height }, geometry, { fog = false, crumbs =
   const layer = mesh(geometry, material, [0, 0, 0], [0, 0, 0], { cast: false })
   layer.renderOrder = 1
   let pixels
+  let water = null // how wet every bit of it is, from 0 to 1
+  let grid = null
+  let soaked = 0 // seconds until all of it is dry
   let finding = 0
   let time = 0
 
@@ -110,7 +123,10 @@ export function createFilth({ width, height }, geometry, { fog = false, crumbs =
     // Paints a brand new mess. done: it was already finished when the game was last closed.
     soil(picture, mess, done) {
       const { cols, rows } = picture
-      pixels = new Uint8Array(cols * rows * 2) // dirt, foam
+      pixels = new Uint8Array(cols * rows * 2) // dirt, foam or water
+      grid = { cols, rows }
+      water = wet && new Float32Array(cols * rows)
+      soaked = 0
       // Color is painted finer than the dirt grid, so slime and jam get smooth edges.
       const wide = Math.round(cols * fine)
       const tall = Math.round(rows * fine)
@@ -142,9 +158,22 @@ export function createFilth({ width, height }, geometry, { fog = false, crumbs =
     show({ cells, foam }) {
       for (let i = 0; i < cells.length; i++) {
         pixels[i * 2] = Math.min(255, cells[i] * 85)
-        pixels[i * 2 + 1] = foam[i] * 255
+        pixels[i * 2 + 1] = (water ? water[i] : foam[i]) * 255
       }
       uniforms.tDirt.value.needsUpdate = true
+    },
+    // Water, all around this spot.
+    splash([x, y], radius) {
+      if (!water) return
+      soaked = DRIES
+      const { cols, rows } = grid
+      const [cx, cy, r] = [(x / width) * cols, (y / height) * rows, (radius / width) * cols]
+      for (let row = Math.max(0, Math.floor(cy - r)); row < Math.min(rows, cy + r); row++) {
+        for (let col = Math.max(0, Math.floor(cx - r)); col < Math.min(cols, cx + r); col++) {
+          const near = 1 - Math.hypot(col + 0.5 - cx, row + 0.5 - cy) / r
+          if (near > 0) water[row * cols + col] = Math.max(water[row * cols + col], Math.min(1, near * 4))
+        }
+      }
     },
     // Clears the last of it in a shiny ring from this spot.
     sweep([x, y]) {
@@ -164,8 +193,13 @@ export function createFilth({ width, height }, geometry, { fog = false, crumbs =
       const seen = uniforms.uReveal
       if (seen.value > 0 && seen.value < EVERYWHERE) seen.value = seen.value > Math.hypot(width, height) ? EVERYWHERE : seen.value + dt * 1.1
       if (uniforms.uSweep.value >= 0) {
-        uniforms.uSweep.value += dt * 2.6
-        if (uniforms.uSweep.value > 2.6) layer.visible = false
+        uniforms.uSweep.value += dt * Math.min(4.2, farthest)
+        if (uniforms.uSweep.value > farthest) layer.visible = false
+      }
+      if (soaked > 0) {
+        soaked -= dt
+        for (let i = 0; i < water.length; i++) if (water[i]) pixels[i * 2 + 1] = (water[i] = Math.max(0, water[i] - dt / DRIES)) * 255
+        uniforms.tDirt.value.needsUpdate = true
       }
     },
   }

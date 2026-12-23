@@ -1,6 +1,7 @@
 // Muckingham on foot: one street, a lot of opinions, and Gee P.S. on Clean's palm, pointing the way.
 import * as THREE from 'three'
 import { ADOPTED, FOUND, GEE_PS } from './geelines.js'
+import { FLOORUNDER } from './flounderlines.js'
 import { EMPTY, LITTERALLY, NEIGHBORS, SOMEBODY, WAGGLES } from './townlines.js'
 import { FILLERS, PLACES, PLAZA, POND, STANDS, TOWN, TUB, WATER, bounded, createGuide, doorstep, ground, inset, onRunway, onStreet, standsAt, toSolids } from './townmap.js'
 import { FRONTS } from './townfronts.js'
@@ -13,7 +14,7 @@ import { createRamps, createWaggles } from './waggles.js'
 import { createWagon } from './wagon.js'
 import { createHeavens, createLand, createPond, createWords, greenery, trees } from './townland.js'
 import { house, laundromat } from './townhouses.js'
-import { homeOf, letsIn, nextStop, wantedBy } from './homes.js'
+import { homeOf, letsIn, nextStop } from './homes.js'
 import { group } from './look.js'
 import { melt, still } from './melt.js'
 import { sunshine } from './walls.js'
@@ -128,13 +129,15 @@ export function createTownPlace(game) {
   let mumbled = 0
   let checked = 0
   let evening = 0
+  let screamed = false // whether somebody behind a gate already did, this time
   const door = V()
   const seen = V(999, 0, 999)
   function whereTo() {
     const all = jobs()
-    const id = Object.keys(all).at(-1)
+    // Somebody who never called, and needs exactly what Clean has on his back.
+    const stranger = Object.values(JOBS).find(({ id, needs }) => needs && !all[id] && letsIn(id, all) && game.equipped(id))?.id
     const tired = session().doneForToday() || (homeOf(all) === 'family' && !game.visited('family'))
-    return nextStop(all, { tired, wanted: Boolean(id) && wantedBy(session(), id), shopping: Boolean(session().needs()) && session().offer(session().needs()).state === 'yours to buy', curious: !game.toldBefore('met Sir Plus') })
+    return nextStop(session(), { tired, stranger, ready: game.equipped, shopping: Boolean(session().needs()) && session().offer(session().needs()).state === 'yours to buy', curious: !game.toldBefore('met Sir Plus') })
   }
   function setGoal(next) {
     if (next === goal) return
@@ -432,6 +435,7 @@ export function createTownPlace(game) {
         quiet = 6
         calls = 1.2
         grass = checked = 0
+        screamed = false
         seen.set(999, 0, 999)
         evening = session().doneForToday() ? 1 : 0
         openUp()
@@ -568,7 +572,7 @@ export function createTownPlace(game) {
           gadget.nudge()
           gadget.jump()
         }
-        if (goal && !arrived && left < 4.5 && hello <= 0) {
+        if (goal && !arrived && left < 4.5 && hello <= 0 && !(screamed && screen.busy)) {
           arrived = true
           say(GEE_PS, wasSulking ? 'toldYou' : 'arrives')
           gadget.nudge(8)
@@ -584,6 +588,14 @@ export function createTownPlace(game) {
             quiet = 8
           } else if (!quiet) remark(x, z)
         }
+      }
+      // An open gate, a scream, and nobody there.
+      if (!screamed && free && !screen.busy && !jobs().floorunder && letsIn('floorunder', jobs()) && Math.hypot(PLACES.floorunder.x - x, PLACES.floorunder.z - z) < 9) {
+        screamed = true
+        quiet = 9
+        sound.scream(0.45)
+        say(FLOORUNDER, 'behind the gate')
+        screen.hint('Somebody SCREAMED behind that gate. Go and have a look', 9)
       }
       if (!met && free && !screen.busy && (calls -= dt) <= 0 && Math.hypot(binSpot.x - x, binSpot.z - z) < 14) {
         say(LITTERALLY, 'calling', false)

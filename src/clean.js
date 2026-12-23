@@ -3,7 +3,8 @@ import * as THREE from 'three'
 import { COLORS, Spring, box, clamp, ease, group, mesh, mix, smooth, toon } from './look.js'
 import { NoodleArm } from './noodle.js'
 import { pushOut } from './bump.js'
-import { createDuster, createSprayBottle, createVacuum } from './tools.js'
+import { createDuster, createLance, createSprayBottle, createVacuum } from './tools.js'
+import { createGood } from './goods.js'
 
 const EYES = 1.36
 const SITTING = 1.04 // the same, in a wagon
@@ -145,6 +146,17 @@ export function createClean(scene, camera) {
   bottle.visible = false
   arms[0].hand.add(rag, bottle)
   const NOZZLE = V(0, 0.135, -0.19)
+  const { lance, nozzle: tipOfIt, update: aimLance } = createLance()
+  lance.position.set(0, -0.045, -0.03)
+  lance.visible = false
+  arms[0].hand.add(lance)
+  // The rest of the power washer rides on his back, and looks over his shoulder when it has something to say.
+  const pierre = createGood('power washer')
+  const buddy = group(pierre.body)
+  pierre.body.scale.setScalar(0.44)
+  buddy.visible = false
+  scene.add(buddy)
+  let peeking = 0
   let tool = 'rag'
   let swap = 0
   // The long tools live in the room, held at one end.
@@ -210,7 +222,7 @@ export function createClean(scene, camera) {
     body,
     look,
     // Everything of his that's in front of his own nose.
-    parts: [...arms.flatMap(({ arm, hand }) => [arm, hand]), ...Object.values(longTools).map(({ root }) => root), hose],
+    parts: [...arms.flatMap(({ arm, hand }) => [arm, hand]), ...Object.values(longTools).map(({ root }) => root), hose, buddy],
     // Walks into a new place. bounds: its walls. at: where he stands and looks.
     // blocks: what's in his way with his feet at some height. ground: how high the floor is there. Without them, it's one flat room.
     // within(body): moves him back inside, if the walls aren't straight.
@@ -259,6 +271,10 @@ export function createClean(scene, camera) {
       recoil.speed = 3.2
       return arms[0].hand.localToWorld(NOZZLE.clone())
     },
+    // Where the water comes out.
+    nozzle: () => lance.localToWorld(tipOfIt.clone()),
+    // Into the picture for a moment, so it's all ready once he needs it.
+    showAll: () => (lance.visible = buddy.visible = true),
     cheer: () => (cheer = 2.4),
     jab: () => (jab = 1),
     // Sends the right hand to a spot and back. had: whether it left with the rag. done(): it's there.
@@ -293,13 +309,14 @@ export function createClean(scene, camera) {
     // wipe: { at: world point, drag: [dx, dz], normal } while scrubbing, otherwise null. normal: which way the surface faces, if it isn't level.
     // aimAt: the point the spray bottle should face, if any.
     // reach: { at, grounded } where the end of a long tool should go. running: the trigger is held.
+    // hosing: water is coming out of the lance. buddy: how wide open the mouth of whoever rides on his back is, or null if he has nothing to say.
     // carry: the free hand has something in it. weary: how tired Clean is, from 0 to 1.
     // wobble: how much the camera bobs and shakes, from 0 to 1.
     // full: how dirty the held tool is, from 0 to 1. bare: his rag is in the wash.
     // show: he's looking at something on his left palm.
     // ride: { at, speed, lean, rattle, grip } while he sits in something that moves by itself. grip: what his right hand holds on to.
     // hug(): asked every frame while he has something big in his arms. Says where on it each hand goes, and which way it faces.
-    update(dt, { walk, wipe, aimAt, reach, running, full, bare, hug, carry, show, ride, weary, scrubbing, calm, wobble, onStep, onLand }) {
+    update(dt, { walk, wipe, aimAt, reach, running, hosing, buddy: speaking = null, full, bare, hug, carry, show, ride, weary, scrubbing, calm, wobble, onStep, onLand }) {
       time += dt
       if (errand) {
         errand.left -= dt
@@ -386,7 +403,7 @@ export function createClean(scene, camera) {
       const long = ride ? null : longTools[tool] // he needs that hand to steer
       const arrived = !long || (wipe && tip.distanceTo(wipe.at) < 0.14)
       contact = ease(contact, wipe && arrived ? 1 : 0, wipe ? 26 : 12, dt)
-      cheer = Math.max(0, cheer - dt * (wipe || running ? 14 : 1)) // back to work cuts the party short
+      cheer = Math.max(0, cheer - dt * (wipe || running || hosing ? 14 : 1)) // back to work cuts the party short
       jab = Math.max(0, jab - dt * 3.4)
       swap = Math.max(0, swap - dt * 4.5)
       carrying = ease(carrying, carry ? 1 : 0, 16, dt)
@@ -397,18 +414,21 @@ export function createClean(scene, camera) {
       if (swap < 0.5) {
         rag.visible = !ride && tool === 'rag' && (outbound ? errand.had : !bare)
         bottle.visible = !ride && tool === 'spray'
+        lance.visible = !ride && tool === 'washer'
         for (const [name, { root }] of Object.entries(longTools)) {
           if (name === tool && !root.visible) tip.copy(arms[0].place).addScaledVector(forward, 0.3)
           root.visible = !ride && name === tool
         }
-        hose.visible = !ride && tool === 'vacuum'
+        hose.visible = !ride && (tool === 'vacuum' || tool === 'washer')
       }
       const held = hug?.()
       hugging = held ? ease(hugging, 1, 12, dt) : 0
       showing = ease(showing, show && !held ? 1 : 0, 9, dt)
+      if (hosing && !calm) recoil.speed += (Math.random() - 0.35) * 26 * dt * 6 // it pushes back
       const kick = recoil.update(dt)
+      aimLance(dt, { running: hosing, time, calm })
       trigger.rotation.x = clamp(kick * 4, 0, 0.6)
-      const spraying = main => main && bottle.visible
+      const spraying = main => main && (bottle.visible || lance.visible)
       const holding = main => main && Boolean(long) && swap < 0.5 // the far end of a long tool
       const joy = held ? 0 : smooth(0, 0.35, cheer) * smooth(2.4, 2.15, cheer)
       const handing = errand ? Math.min(1, 1.5 * Math.sin((1 - errand.left / errand.length) * Math.PI)) : 0
@@ -444,8 +464,8 @@ export function createClean(scene, camera) {
         if (main) goal.y -= Math.sin(swap * Math.PI) * 0.55
         if (spraying(main)) {
           goal.x -= 0.07
-          goal.y += 0.04 + kick * 0.12
-          goal.z += kick * 0.35
+          goal.y += (lance.visible ? -0.02 : 0.04) + kick * 0.12
+          goal.z += kick * 0.35 + (lance.visible ? 0.12 : 0)
         }
         if (holding(main)) {
           goal.x -= 0.05
@@ -498,7 +518,7 @@ export function createClean(scene, camera) {
         if (main && ride && !leaping) place.copy(goal) // at that speed, a hand that's a bit late is a hand that's gone
         hand.position.copy(place)
         hand.quaternion.slerp(turn, 1 - Math.exp(-26 * dt))
-        arm.pose(held ? 0.3 + 0.35 * hugging : main && ride ? 1.3 : spraying(main) ? 0.95 + kick - 0.8 * joy : holding(main) ? 1.35 : main ? 0.55 - 0.35 * contact - 0.3 * joy : 0.32 - 0.3 * joy - 0.2 * jab + 1.05 * Math.max(carrying, reaching > 0.9 && !flat ? 1 : 0) * (1 - flick) - 0.3 * flat, time, 0.05 + 0.4 * joy + 0.25 * flat)
+        arm.pose(held ? 0.3 + 0.35 * hugging : main && ride ? 1.3 : spraying(main) ? (lance.visible ? 1.3 : 0.95) + kick - 0.8 * joy : holding(main) ? 1.35 : main ? 0.55 - 0.35 * contact - 0.3 * joy : 0.32 - 0.3 * joy - 0.2 * jab + 1.05 * Math.max(carrying, reaching > 0.9 && !flat ? 1 : 0) * (1 - flick) - 0.3 * flat, time, 0.05 + 0.4 * joy + 0.25 * flat)
 
         const wrist = V(0, 0, 0.115).applyQuaternion(hand.quaternion).add(place)
         const shoulder = camera.position.clone().addScaledVector(right, side * 0.3).addScaledVector(forward, -0.05)
@@ -529,6 +549,26 @@ export function createClean(scene, camera) {
           loop.y -= 0.32 + 0.02 * Math.sin(time * 40) * (running ? 1 : 0)
           hose.stretch(away, loop, hand.localToWorld(grip.set(0, -0.052, 0.07)))
         }
+      }
+      if (lance.visible && !long && swap < 0.5) {
+        const { hand } = arms[0]
+        hand.updateMatrixWorld()
+        const over = camera.position.clone().addScaledVector(right, 0.42).addScaledVector(forward, -0.3)
+        over.y -= 0.16
+        const loop = arms[0].place.clone().addScaledVector(right, 0.34).addScaledVector(forward, -0.1)
+        loop.y -= 0.2 + (hosing && !calm ? 0.012 * Math.sin(time * 53) : 0)
+        hose.stretch(over, loop, hand.localToWorld(grip.set(0, -0.045, 0.075)))
+      }
+      peeking = ease(peeking, speaking === null ? 0 : 1, speaking === null ? 5 : 8, dt)
+      buddy.visible = peeking > 0.02
+      if (buddy.visible) {
+        // On the left, where there's nothing to be in the way of.
+        const wide = Math.min(1.7, camera.aspect) * 0.69
+        buddy.position.set(mix(-wide - 0.35, -wide + 0.2, peeking), -0.62 + (calm ? 0 : 0.02 * Math.sin(time * 9) * (speaking ?? 0)), -0.98).applyMatrix4(camera.matrixWorld)
+        buddy.quaternion.copy(camera.quaternion).multiply(tiltTurn.setFromEuler(tilt.set(0.1, 0.5, mix(0.5, -0.2, peeking))))
+        for (const lips of pierre.say) lips.scale.y = 0.28 + (speaking ?? 0) * 0.95
+        for (const eye of pierre.look) eye.update(dt, camera.position)
+        pierre.onUpdate(dt, time)
       }
       rag.drape(long ? 0 : contact, time, drag.x, drag.z, arms[0].sway.value * 0.1 + Math.sin(stride) * 0.05 * sway)
     },

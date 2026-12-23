@@ -12,14 +12,31 @@ export function leadsTo(from, jobs, way) {
   if (way === 'side') return 'room'
   return lastCaller(jobs) ? 'town' : null
 }
-// Whose door opens for him when he's in town: his own, and everybody's who ever called.
-// Sir Plus opens once there's money to be made.
-export const letsIn = (id, jobs) => id === 'room' || id === homeOf(jobs) || Boolean(jobs[id]) || (id === 'shop' && Object.values(jobs).includes('done'))
+// These never call. They open once there's money to be made, and wait for him to walk in.
+const JUST_OPEN = ['shop', 'floorunder']
+// Whose door opens for him when he's in town: his own, and everybody's he ever worked for.
+export const letsIn = (id, jobs) => id === 'room' || id === homeOf(jobs) || Boolean(jobs[id]) || (JUST_OPEN.includes(id) && Object.values(jobs).includes('done'))
 // Whether they still have something for him there: a job, a problem, a party or a present.
 export const wantedBy = (session, id) => session.jobs()[id] === 'accepted' || session.problems(id).some(({ solved }) => !solved)
   || (session.perfect(id) && (!session.celebrated(id) || session.treasure(id) === 'open'))
-// Where he should be going, if anywhere. tired: he's done for today. wanted: whoever called last still has something for him. shopping: there's a tool he can pay for. curious: he has never been in there.
-export const nextStop = (jobs, { tired, wanted, shopping, curious }) => (tired ? homeOf(jobs) : shopping && curious ? 'shop' : wanted ? lastCaller(jobs) : shopping ? 'shop' : null)
+// Whose house he's working on, or null: where the problem is that he picked, then a job he said yes to, then the newest house with anything left.
+// ready(id): whether he has the tool for a first job there.
+export function worksFor(session, ready = () => true) {
+  const jobs = session.jobs()
+  const needy = Object.keys(jobs).filter((id) => wantedBy(session, id) && (jobs[id] === 'done' || ready(id))).reverse()
+  return needy.find((id) => session.problems(id).some(({ chosen }) => chosen)) ?? needy.find((id) => jobs[id] === 'accepted') ?? needy[0] ?? null
+}
+// Where he should be going, if anywhere. tired: he's done for today. shopping: there's a tool he can pay for. curious: he has never been in the shop.
+// stranger: somebody he hasn't met, who needs a tool he has.
+export function nextStop(session, { tired, shopping, curious, ready, stranger } = {}) {
+  const jobs = session.jobs()
+  if (tired) return homeOf(jobs)
+  if (shopping && curious) return 'shop'
+  const house = worksFor(session, ready)
+  if (house && (session.chosen() || jobs[house] === 'accepted')) return house
+  if (shopping && Object.keys(jobs).some((id) => jobs[id] === 'accepted')) return 'shop' // the tool he said yes without
+  return stranger ?? house ?? (shopping ? 'shop' : null)
+}
 
 // Where he carries on, if this is where he was. A damaged save could say anything.
 export const wakesUpAt = (was, jobs, places) => (places.includes(was) && (was === 'town' ? lastCaller(jobs) : letsIn(was, jobs)) ? was : 'room')

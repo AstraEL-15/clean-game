@@ -3,6 +3,7 @@
 import * as THREE from 'three'
 import { ease } from './look.js'
 import { createDoors } from './doors.js'
+import { createNooks, inReach } from './nooks.js'
 import { sunshine } from './walls.js'
 
 const LAMPS = 3 // as many as three, always, so opening a door never makes the computer stop and think
@@ -13,7 +14,7 @@ const SHINE = 3.4 // how bright they are
 // sky: [color from above, color from below, how bright]. sun: { toward, wide, tall, at(room, body) } where the shadows are.
 // tune(lamp, dt, stays): how bright a lamp is right now, if there's something special going on. Can also move and tint it.
 export function createInterior(game, { scene, house, roots, rooms, looks, style, lit, sky: [above, below, bright], sun: { toward, wide, tall, at: middleOf }, tune }) {
-  const { camera, clean, particles, screen, sound, say, session, world } = game
+  const { camera, clean, world } = game
   scene.add(...Object.values(roots))
   // What's painted behind the windows makes way for the real thing.
   const views = []
@@ -72,28 +73,7 @@ export function createInterior(game, { scene, house, roots, rooms, looks, style,
   }
   scene.add(doors.root, sky, sun, sun.target, ...lamps.map((lamp) => lamp.light))
 
-  // Hidden money: looks, grabs, and lets the owner have an opinion about it.
-  const nooks = Object.entries(rooms).flatMap(([room, each]) => (each.nooks ?? []).map((nook) => ({ ...nook, room })))
-  const hidden = new Set()
-  const findable = ({ id, ready }) => hidden.has(id) && (ready?.() ?? true) // some are behind something else first
-  let glint = 2
-  function search(nook) {
-    nook.open()
-    const amount = session().find(nook.id)
-    clean.reachFor(() => nook.center, 0.6)
-    sound.fwump()
-    if (!amount) return
-    say(nook.who, 'found')
-    game.pocket(nook.from, amount)
-    particles.stars(nook.from, 16, 0.4)
-    screen.hint(`You found <b>$${amount}</b>! Finders keepers`, 5)
-    game.save()
-  }
-  // Whether something is right in front of him, and how far. far: as far as he can see or reach.
-  const inReach = (ray, { center, radius }, far = 2.95) => {
-    const along = center.clone().sub(ray.origin).dot(ray.direction)
-    return along > 0 && along < far && ray.distanceToPoint(center) < radius ? along : null
-  }
+  const nooks = createNooks(game, Object.entries(rooms).flatMap(([room, each]) => (each.nooks ?? []).map((nook) => ({ ...nook, room }))))
 
   return {
     roots, rooms, doors, lamps, shades, sun, sky, here, inReach,
@@ -115,11 +95,7 @@ export function createInterior(game, { scene, house, roots, rooms, looks, style,
       const door = house.way(here(), house.roomAt(at.x, at.z, at.y) ?? 'outside')
       return door ? new THREE.Vector3(door.x, door.floor + 1.75, door.z).lerp(new THREE.Vector3(clean.body.x, clean.body.y + 1.75, clean.body.z), 0.14) : at
     },
-    // The hiding place he's looking at, if there's still something in it: { words, run }.
-    nookAt(ray, far) {
-      const [found] = nooks.filter((nook) => findable(nook) && roots[nook.room].visible).map((each) => ({ each, along: inReach(ray, each, Math.min(2.95, far + 0.2)) })).filter(({ along }) => along).sort((a, b) => a.along - b.along)
-      return found ? { words: found.each.words, run: () => search(found.each) } : null
-    },
+    nookAt: (ray, far) => nooks.at(ray, far, ({ room }) => roots[room].visible),
     // Opens doors, and works out what he can see from here. Do this before anything else in the house moves.
     // flying: things in the air. residents: whoever lives here and is on the move.
     look(dt, { flying = [], residents = [], mouth, time }) {
@@ -146,15 +122,7 @@ export function createInterior(game, { scene, house, roots, rooms, looks, style,
       for (const picture of views) picture.visible = !drawn.includes('outside')
       light(dt)
       follow()
-      // Hidden things give themselves away, a little.
-      hidden.clear()
-      for (const id of session().hidden()) hidden.add(id)
-      for (const { id, restless } of nooks) restless(hidden.has(id))
-      const shy = nooks.filter((nook) => nook.room === room && findable(nook))
-      if (shy.length && (glint -= dt) < 0) {
-        glint = 2.6 + Math.random() * 2
-        particles.stars(shy[Math.floor(Math.random() * shy.length)].from, 2, 0.16)
-      }
+      nooks.update(dt, (nook) => nook.room === room)
     },
   }
 }

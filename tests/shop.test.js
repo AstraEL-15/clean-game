@@ -11,6 +11,7 @@ import { checkHouse } from './explore.js'
 const [WASHER, DUSTER] = ['power washer', 'long duster']
 const PAID = { jobs: { germaphobe: 'done' } }
 const shop = (pockets = {}, more = {}) => createSession({ surfaces: [], things: [], tools: [], wares: WARES, pockets: { ...PAID, ...pockets }, ...more })
+const needed = () => shop({}, { problems: PROBLEMS }) // somebody has problems left for him
 const priceOf = (id) => WARES.find((ware) => ware.id === id).price
 
 test('the power washer costs $40 and the long duster $10', () => {
@@ -127,19 +128,19 @@ test('the shop opens once he has earned something, and Gee P.S. goes there when 
   assert.equal(letsIn('shop', {}), false)
   assert.equal(letsIn('shop', { germaphobe: 'accepted' }), false)
   assert.equal(letsIn('shop', PAID.jobs), true)
-  assert.equal(nextStop(PAID.jobs, { tired: false, wanted: false, shopping: true }), 'shop')
-  assert.equal(nextStop(PAID.jobs, { tired: false, wanted: true, shopping: true }), 'germaphobe')
-  assert.equal(nextStop(PAID.jobs, { tired: true, wanted: false, shopping: true }), 'family')
+  assert.equal(nextStop(shop(), { shopping: true }), 'shop')
+  assert.equal(nextStop(needed(), { shopping: true }), 'germaphobe')
+  assert.equal(nextStop(shop(), { tired: true, shopping: true }), 'family')
 })
 
 test('the first time there is something to buy, he looks at the shop before he goes to work, but never instead of going to bed', () => {
-  assert.equal(nextStop(PAID.jobs, { tired: false, wanted: true, shopping: true, curious: true }), 'shop')
-  assert.equal(nextStop(PAID.jobs, { tired: true, wanted: true, shopping: true, curious: true }), 'family')
-  assert.equal(nextStop(PAID.jobs, { tired: false, wanted: true, shopping: false, curious: true }), 'germaphobe')
+  assert.equal(nextStop(needed(), { shopping: true, curious: true }), 'shop')
+  assert.equal(nextStop(needed(), { tired: true, shopping: true, curious: true }), 'family')
+  assert.equal(nextStop(needed(), { curious: true }), 'germaphobe')
 })
 
 // Everything he could ever buy for the house, all at once.
-const spots = WARES.filter(({ home, tool }) => home || tool === 'washer').map(({ id }) => ({ id, ...GOODS[id] }))
+const spots = WARES.filter(({ home }) => home).map(({ id }) => ({ id, ...GOODS[id] }))
 test('there is a spot at home for everything he can buy, and none of them are in each other\'s way', () => {
   for (const { id, room, x, z, floor = 0 } of spots) {
     assert.ok(room, `${id} has nowhere to go`)

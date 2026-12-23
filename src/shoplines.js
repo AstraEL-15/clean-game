@@ -23,7 +23,7 @@ export const SIR_PLUS = who('Sir Plus', 205, [
   'long duster': ['The long duster! For cobwebs, ceilings and people who are too tall!'],
   mint: ['One mint! PLUS the wrapper! That is TWO things!'],
   car: ['Ah. HER. I have too much of everything. But I only have ONE of those.', 'She is not surplus. She is the opposite. She is JUST ENOUGH.'],
-  thrown: ['My VISOR!'], sprayed: ['I will RUST! ...Do it again. It tickles my rivets.'], wiped: ['You are polishing me! PLUS you are strong!'], vacuumed: ['Not the PLUME! It is a duster! It was expensive!'], dusted: ['Plume to plume! We are BROTHERS now!'],
+  thrown: ['My VISOR!'], sprayed: ['I will RUST! ...Do it again. It tickles my rivets.'], washed: ['That is a power washer! I SOLD you that! PLUS I REGRET it!', 'My ARMOR is filling UP! I am a BUCKET!'], wiped: ['You are polishing me! PLUS you are strong!'], vacuumed: ['Not the PLUME! It is a duster! It was expensive!'], dusted: ['Plume to plume! We are BROTHERS now!'],
 })
 export const WELCOME = [
   [SIR_PLUS, 'HALT! Who goes th... wait. Are you a CUSTOMER?'],
@@ -48,7 +48,19 @@ export const FORTUNE = who('Miss Fortune', 265, [
   car: ['You are staring, darling. Good. Keep going.', 'Close your eyes. Hear that? That is me, NOT being driven. Yet.', 'One day you walk in here with a very heavy pocket. I will act surprised.'], sprayed: ['A wash? Through GLASS? Bold. I like bold.'], wiped: ['You missed a spot. Lower. There. Now look at me through it.'] })
 
 // Everything he can take home, by what it's called on the price tag. offer: how the button says it. moves: where it's going. pitch: what Sir Plus says about it.
-export const PIERRE = who('Pierre Pressure', 240, ['Do it. Press the trigger. EVERYBODY is doing it.', 'You see that driveway? It is LAUGHING at us.', 'No pressure. ...Hah! ALL the pressure!', 'I do not wash things. I CONVINCE them.'])
+export const PIERRE = who('Pierre Pressure', 240, ['Do it. Press the trigger. EVERYBODY is doing it.', 'You see that driveway? It is LAUGHING at us.', 'No pressure. ...Hah! ALL the pressure!', 'I do not wash things. I CONVINCE them.'], {
+  // On Clean's back, with an opinion about every stain.
+  start: ['Stand BACK, little stain. This is between HIM and ME.', 'Ahh. Wet concrete. The perfume of my YOUTH.', 'Point me at it. Then look away. It will not be PRETTY. Then it will be VERY pretty.'],
+  working: [
+    'Straight LINES! We are not ANIMALS!',
+    'Overlap a little! A good stripe LEANS on its neighbor!',
+    'You see that? It was brown. Now it is NOT. That is called ART.',
+    'I am not angry. I am PRESSURIZED.',
+    'Slowly! SLOWLY! You do not rush a SOUFFLE!',
+    'Resist all you want, little moss. It only makes me LOUDER.',
+  ],
+  done: ['VOILA! I am weeping. It is only water. It is ALWAYS only water.', 'FINI! Somebody frame it! Frame the whole DRIVEWAY!'],
+})
 export const TOOTS = who('Toots', 460, ['PFFFFRT. ...That was the SOFA.', 'Pardon me! Pardon YOU! Pardon EVERYBODY!', 'I was silent once. That was WORSE.', 'It is not rude. It is AIR. With opinions.'])
 export const GNELSON = who('Gnelson', 150, ['I did NOT move. I have never moved. Stop blinking so much.', 'I guard this garden. Mostly from YOU.', 'The G is silent. So am I. Until midnight.', 'You turned your back on me. Interesting choice.'])
 export const FLO = who('Flo Mingo', 520, ['I have been on this leg since TUESDAY.', 'Which leg? THIS leg! ...Oh no. I forgot which one is mine.', 'I am not pink. I am RAW GLAMOUR.', 'Yoga is just standing, honey. But EXPENSIVE.'])
@@ -63,7 +75,7 @@ export const GOODS_WHO = {
 }
 // What he says about each thing, and where it ends up.
 export const ABOUT = {
-  'power washer': { pitch: 'Pierre Pressure! He takes a driveway PERSONALLY!', moves: 'He is <b>yours to keep</b>, and waits in your garage at home until somebody has a filthy driveway' },
+  'power washer': { pitch: 'Pierre Pressure! He takes a driveway PERSONALLY!', moves: 'He is <b>yours to keep</b>, and rides along on your back. Press <kbd>5</kbd> to hold him, wherever you are' },
   'long duster': { pitch: 'The long duster! It is a stick PLUS a cloud!', moves: 'It is <b>yours to keep</b>. Press <kbd>4</kbd> to hold it, wherever you are' },
   mint: { pitch: 'Mints! For when you are pooped! I eat them for the CRINKLE!', moves: 'It is in your pocket. Press <kbd>F</kbd> when you get tired' },
   'fresh rag': { pitch: 'A clean rag, sealed for freshness! It has never seen ANYTHING!', moves: 'It is in your pocket. Press <kbd>F</kbd> when yours is filthy' },
@@ -78,7 +90,6 @@ export const ABOUT = {
 }
 // What his parents say the first time they see it at home.
 export const AT_HOME = {
-  'power washer': { who: 'Soda Pop', text: 'A POWER WASHER! In OUR garage! I sat next to him for an hour. We did not speak. It was BEAUTIFUL.' },
   'whoopee cushion': { who: 'Lemom', text: 'Sweetie, your father sat down and made a noise. He is VERY proud of himself.' },
   'garden gnome': { who: 'Lemom', text: 'That gnome was by the flowers this morning. And by the window. And by my BED.' },
   'lawn flamingo': { who: 'Soda Pop', text: 'I stood next to the flamingo. On one leg. She won.' },
