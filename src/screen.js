@@ -1,0 +1,85 @@
+// Everything drawn on top of the game: speech, hints, the aiming ring and the menu.
+const find = (id) => document.getElementById(id)
+
+export function createScreen({ onStart, onSpeed, onVolume, onLetter }) {
+  const says = find('says')
+  const [who, words] = says.children
+  const hint = find('hint')
+  const aim = find('aim')
+  const ring = aim.querySelector('.done')
+  const queue = []
+  let line = null
+  let hintTime = 0
+
+  find('go').addEventListener('click', onStart)
+  find('speed').addEventListener('input', (event) => onSpeed(+event.target.value))
+  find('volume').addEventListener('input', (event) => onVolume(+event.target.value))
+
+  return {
+    ready() {
+      find('go').disabled = false
+      find('go').textContent = 'Grab the rag'
+      find('go').focus({ preventScroll: true })
+    },
+    broken(message) {
+      find('title').textContent = "The room won't load"
+      find('blurb').textContent = message
+      find('go').hidden = true
+    },
+    menu(open, paused) {
+      find('menu').hidden = !open
+      aim.toggleAttribute('hidden', open)
+      if (paused) {
+        find('title').textContent = 'Tea break'
+        find('blurb').textContent = 'The dirt will wait. It has nowhere to be.'
+        find('go').textContent = 'Back to work'
+      }
+    },
+    // Shows a line, typed out letter by letter. Urgent lines interrupt; others wait for the current one to end.
+    say(speaker, text, urgent = true) {
+      queue.length = 0
+      if (urgent) line = null
+      queue.push({ speaker, text, shown: 0, rest: 1 + text.length * 0.02 })
+    },
+    get busy() { return Boolean(line || queue.length) },
+    hint(html, seconds = 5) {
+      hint.innerHTML = html
+      hint.classList.add('on')
+      hintTime = seconds
+    },
+    dismissHint: () => hintTime > 0.2 && (hintTime = 0.2),
+    aim(near, cleanliness, [x, y] = []) {
+      aim.classList.toggle('near', near)
+      ring.style.strokeDashoffset = 100 - cleanliness * 100
+      aim.style.left = x === undefined ? '' : `${x}px`
+      aim.style.top = y === undefined ? '' : `${y}px`
+    },
+    // Returns who is talking and how open their mouth is.
+    update(dt) {
+      if (hintTime > 0 && (hintTime -= dt) <= 0) hint.classList.remove('on')
+      if (!line && queue.length) {
+        line = queue.shift()
+        who.textContent = line.speaker.name
+        words.textContent = ''
+        says.classList.add('on')
+      }
+      if (!line) return { speaker: null, open: 0 }
+      const { text, speaker } = line
+      if (line.shown < text.length) {
+        const before = Math.floor(line.shown)
+        line.shown = Math.min(text.length, line.shown + dt * 34)
+        const now = Math.floor(line.shown)
+        if (now !== before) {
+          words.textContent = text.slice(0, now)
+          if (now % 3 === 0 && /\w/.test(text[now - 1])) onLetter(speaker)
+        }
+        return { speaker, open: 0.35 + 0.65 * Math.abs(Math.sin(line.shown * 0.95)) }
+      }
+      if ((line.rest -= dt) < 0) {
+        line = null
+        if (!queue.length) says.classList.remove('on')
+      }
+      return { speaker, open: 0 }
+    },
+  }
+}

@@ -1,0 +1,170 @@
+// Every sound is made here, in code. Scrubbing back and forth plays a little tune.
+const SCALE = [0, 2, 4, 7, 9] // five friendly notes that never clash
+const CHORDS = [[0, 4, 7], [9, 12, 16], [5, 9, 12], [7, 11, 14]]
+const note = (steps, base = 261.6) => base * 2 ** (steps / 12)
+
+export function createSound() {
+  let audio
+  let master
+  let noise
+  let scrub
+  let volume = 0.7
+  let step = 0
+  let beat = 0
+  let nextBeat = 0
+  let last = 0
+
+  function start() {
+    if (audio) return audio.resume?.()
+    const Context = window.AudioContext ?? window.webkitAudioContext
+    if (!Context) return
+    audio = new Context()
+    const limiter = audio.createDynamicsCompressor()
+    master = audio.createGain()
+    master.gain.value = volume
+    master.connect(limiter).connect(audio.destination)
+    noise = audio.createBuffer(1, audio.sampleRate * 2, audio.sampleRate)
+    const data = noise.getChannelData(0)
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
+    const source = audio.createBufferSource()
+    source.buffer = noise
+    source.loop = true
+    const band = audio.createBiquadFilter()
+    band.type = 'bandpass'
+    band.Q.value = 0.9
+    const gain = audio.createGain()
+    gain.gain.value = 0
+    source.connect(band).connect(gain).connect(master)
+    source.start()
+    scrub = { band, gain }
+    nextBeat = audio.currentTime + 0.3
+  }
+
+  function tone({ from, to = from, type = 'sine', after = 0, length = 0.2, loud = 0.2, attack = 0.006, vowel }) {
+    if (!audio) return
+    const t = audio.currentTime + after
+    const wave = audio.createOscillator()
+    const gain = audio.createGain()
+    wave.type = type
+    wave.frequency.setValueAtTime(Math.max(20, from), t)
+    wave.frequency.exponentialRampToValueAtTime(Math.max(20, to), t + length)
+    gain.gain.setValueAtTime(0.0001, t)
+    gain.gain.linearRampToValueAtTime(loud, t + attack)
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + length)
+    if (vowel) {
+      for (const [hz, amount] of vowel) {
+        const mouth = audio.createBiquadFilter()
+        const level = audio.createGain()
+        mouth.type = 'bandpass'
+        mouth.frequency.value = hz
+        mouth.Q.value = 5
+        level.gain.value = amount
+        wave.connect(mouth).connect(level).connect(gain)
+      }
+    } else wave.connect(gain)
+    gain.connect(master)
+    wave.start(t)
+    wave.stop(t + length + 0.05)
+  }
+
+  function hiss({ hz, length, loud, after = 0, q = 1, type = 'bandpass' }) {
+    if (!audio) return
+    const t = audio.currentTime + after
+    const source = audio.createBufferSource()
+    const filter = audio.createBiquadFilter()
+    const gain = audio.createGain()
+    source.buffer = noise
+    filter.type = type
+    filter.frequency.value = hz
+    filter.Q.value = q
+    gain.gain.setValueAtTime(loud, t)
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + length)
+    source.connect(filter).connect(gain).connect(master)
+    source.start(t, Math.random())
+    source.stop(t + length + 0.02)
+  }
+
+  const VOWELS = [[[730, 1.6], [1090, 1]], [[300, 1.8], [2200, 0.7]], [[570, 1.6], [850, 1]], [[520, 1.6], [1800, 0.8]]]
+
+  return {
+    start,
+    setVolume(value) {
+      volume = value
+      if (master) master.gain.setTargetAtTime(value, audio.currentTime, 0.03)
+    },
+
+    // speed in meters per second; cleanliness lifts the pitch
+    scrub(speed, cleanliness) {
+      if (!scrub) return
+      const strength = Math.min(1, speed / 2.2)
+      scrub.gain.gain.setTargetAtTime(strength * 0.2, audio.currentTime, 0.03)
+      scrub.band.frequency.setTargetAtTime(900 + strength * 1500 + cleanliness * 900, audio.currentTime, 0.04)
+    },
+
+    // One note each time the rag changes direction. The tune climbs as the desk gets cleaner.
+    squeak(height) {
+      if (!audio || audio.currentTime - last < 0.085) return
+      last = audio.currentTime
+      step = Math.max(0, Math.min(4, step + [-1, 1, 1, 2, -2][Math.floor(Math.random() * 5)]))
+      const place = Math.floor(height * 6) + step
+      const hz = note(SCALE[place % 5] + 12 * Math.floor(place / 5), 392)
+      tone({ from: hz * 0.93, to: hz * 1.02, type: 'triangle', length: 0.17, loud: 0.17 })
+      tone({ from: hz * 1.9, to: hz * 2.05, type: 'sine', length: 0.09, loud: 0.05 })
+    },
+
+    giggle(pitch = 330) {
+      const count = 4 + Math.floor(Math.random() * 4)
+      for (let i = 0; i < count; i++) {
+        const hz = pitch * (1.35 - i * 0.055 + Math.random() * 0.1)
+        tone({ from: hz * 1.12, to: hz * 0.88, type: 'sawtooth', after: i * 0.105, length: 0.085, loud: 0.17, vowel: VOWELS[1] })
+        hiss({ hz: 2600, length: 0.04, loud: 0.03, after: i * 0.105 })
+      }
+    },
+
+    babble(pitch) {
+      const hz = pitch * (0.88 + Math.random() * 0.34)
+      tone({ from: hz, to: hz * (0.88 + Math.random() * 0.22), type: 'sawtooth', length: 0.085, loud: 0.15, vowel: VOWELS[Math.floor(Math.random() * 4)] })
+    },
+
+    finished() {
+      ;[0, 4, 7, 12, 16, 19, 24].forEach((n, i) => {
+        tone({ from: note(n, 523.3), after: i * 0.075, length: 0.7, loud: 0.16, type: 'triangle' })
+        tone({ from: note(n, 1046.5), after: i * 0.075 + 0.02, length: 0.4, loud: 0.05 })
+      })
+      hiss({ hz: 6500, length: 0.9, loud: 0.05, after: 0.1, type: 'highpass' })
+    },
+
+    burp() {
+      tone({ from: 130, to: 62, type: 'sawtooth', length: 0.5, loud: 0.42, vowel: VOWELS[2] })
+      tone({ from: 71, to: 44, type: 'square', length: 0.45, loud: 0.1 })
+      for (let i = 0; i < 8; i++) tone({ from: 500 + Math.random() * 700, to: 1500, after: 0.25 + i * 0.06, length: 0.06, loud: 0.05 })
+    },
+
+    quack() {
+      for (const after of [0, 0.17]) tone({ from: 560, to: 380, type: 'sawtooth', after, length: 0.14, loud: 0.34, vowel: [[1100, 1.7], [2400, 1]] })
+    },
+
+    pop: () => tone({ from: 420, to: 1100, length: 0.07, loud: 0.12 }),
+    boing: () => tone({ from: 170, to: 420, length: 0.2, loud: 0.13, type: 'triangle' }),
+    thud(loud = 0.2) {
+      tone({ from: 150, to: 52, length: 0.14, loud })
+      hiss({ hz: 320, length: 0.07, loud: loud * 0.5 })
+    },
+    footstep: () => hiss({ hz: 420 + Math.random() * 160, length: 0.06, loud: 0.09, q: 1.6 }),
+
+    // A quiet music box behind everything, in the same key as the squeaks.
+    update() {
+      if (!audio || audio.state !== 'running') return
+      if (nextBeat < audio.currentTime - 1) nextBeat = audio.currentTime
+      while (nextBeat < audio.currentTime + 0.15) {
+        const chord = CHORDS[Math.floor(beat / 8) % 4]
+        const after = nextBeat - audio.currentTime
+        if (beat % 8 === 0) tone({ from: note(chord[0], 130.8), after, length: 1.5, loud: 0.075, type: 'triangle' })
+        if (beat % 8 === 5) tone({ from: note(chord[2], 130.8), after, length: 0.9, loud: 0.05, type: 'triangle' })
+        if ([0, 2, 3, 6, 7][beat % 5] % 2 === 0 || beat % 4 === 2) tone({ from: note(chord[beat % 3] + 12), after, length: 0.55, loud: 0.028 })
+        beat++
+        nextBeat += 0.27
+      }
+    },
+  }
+}

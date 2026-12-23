@@ -1,0 +1,304 @@
+// Clean himself: walking, jumping, looking, and two stretchy arms in big rubber gloves.
+import * as THREE from 'three'
+import { COLORS, Spring, box, clamp, ease, group, mesh, smooth, toon } from './look.js'
+
+const EYES = 1.36
+const RADIUS = 0.26
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
+
+// A bendy arm: a tube along a curve, reshaped every frame.
+class NoodleArm extends THREE.Mesh {
+  constructor(material) {
+    const around = 22
+    const along = 18
+    super(new THREE.CylinderGeometry(1, 1, 1, around, along, true), material)
+    this.around = around
+    this.along = along
+    this.castShadow = true
+    this.frustumCulled = false
+  }
+  stretch(from, bend, to) {
+    const p = this.geometry.attributes.position
+    const n = this.geometry.attributes.normal
+    const center = V()
+    const ahead = V()
+    const side = V()
+    const up = V()
+    const at = (t, out) =>
+      out.set(0, 0, 0).addScaledVector(from, (1 - t) ** 2).addScaledVector(bend, 2 * t * (1 - t)).addScaledVector(to, t * t)
+    let i = 0
+    for (let row = 0; row <= this.along; row++) {
+      const t = row / this.along
+      at(t, center)
+      at(Math.min(1, t + 0.02), ahead).sub(at(Math.max(0, t - 0.02), side)).normalize()
+      side.crossVectors(ahead, Math.abs(ahead.y) > 0.95 ? V(1, 0, 0) : V(0, 1, 0)).normalize()
+      up.crossVectors(side, ahead)
+      const thick = 0.05 - 0.012 * Math.sin(t * Math.PI)
+      for (let k = 0; k <= this.around; k++) {
+        const a = (k / this.around) * Math.PI * 2
+        const nx = side.x * Math.cos(a) + up.x * Math.sin(a)
+        const ny = side.y * Math.cos(a) + up.y * Math.sin(a)
+        const nz = side.z * Math.cos(a) + up.z * Math.sin(a)
+        p.setXYZ(i, center.x + nx * thick, center.y + ny * thick, center.z + nz * thick)
+        n.setXYZ(i, nx, ny, nz)
+        i++
+      }
+    }
+    p.needsUpdate = n.needsUpdate = true
+  }
+}
+
+// A cartoon rubber glove. Fingers point along -Z, palm faces down.
+function glove(side) {
+  const rubber = toon(COLORS.glove, { grain: 0.08, rim: 0.55 })
+  const shade = toon(COLORS.gloveDark, { grain: 0.08, rim: 0.4 })
+  const hand = group(
+    mesh(box(0.155, 0.075, 0.15, 0.036), rubber),
+    mesh(new THREE.CylinderGeometry(0.055, 0.066, 0.1, 20, 1, true), rubber, [0, 0, 0.11], [Math.PI / 2, 0, 0]),
+    mesh(new THREE.TorusGeometry(0.066, 0.015, 10, 24), shade, [0, 0, 0.16]),
+  )
+  const fingers = [-1, 0, 1].map((slot) => {
+    const finger = group(mesh(new THREE.CapsuleGeometry(0.029, 0.075, 6, 14), rubber, [0, 0, -0.045], [Math.PI / 2, 0, 0]))
+    finger.position.set(slot * 0.052, 0, -0.062)
+    finger.rotation.y = -slot * 0.17
+    hand.add(finger)
+    return finger
+  })
+  const thumb = group(mesh(new THREE.CapsuleGeometry(0.03, 0.055, 6, 14), rubber, [0, 0, -0.035], [Math.PI / 2, 0, 0]))
+  thumb.position.set(-side * 0.072, -0.004, 0.015)
+  thumb.rotation.y = side * 0.95
+  hand.add(thumb)
+  hand.scale.setScalar(0.88)
+  return {
+    hand,
+    pose(curl, time, wiggle) {
+      fingers.forEach((finger, i) => (finger.rotation.x = -curl + Math.sin(time * 11 + i * 1.1) * wiggle))
+      thumb.rotation.x = -curl * 0.6
+    },
+  }
+}
+
+// The rag: flat and crumply on a surface, floppy when it hangs.
+class Rag extends THREE.Mesh {
+  constructor() {
+    const checks = document.createElement('canvas')
+    checks.width = checks.height = 128
+    const g = checks.getContext('2d')
+    g.fillStyle = '#ffffff'
+    g.fillRect(0, 0, 128, 128)
+    g.fillStyle = 'rgba(255, 70, 120, .5)'
+    for (let i = 0; i < 4; i++) {
+      g.fillRect(i * 32 + 8, 0, 16, 128)
+      g.fillRect(0, i * 32 + 8, 128, 16)
+    }
+    const map = new THREE.CanvasTexture(checks)
+    map.colorSpace = THREE.SRGBColorSpace
+    super(new THREE.PlaneGeometry(1, 1, 16, 16), toon(0xffffff, { map, side: THREE.DoubleSide, rim: 0.1 }))
+    this.castShadow = this.receiveShadow = true
+    this.frustumCulled = false
+    this.spots = Array.from({ length: this.geometry.attributes.position.count }, (_, i) => [
+      this.geometry.attributes.position.getX(i),
+      this.geometry.attributes.position.getY(i),
+    ])
+  }
+  drape(flat, time, dragX, dragZ, swing) {
+    const p = this.geometry.attributes.position
+    this.spots.forEach(([u, v], i) => {
+      const r = Math.hypot(u, v)
+      const a = Math.atan2(v, u)
+      const ruffle = Math.sin(a * 5 + r * 9) * 0.5 + 0.5
+      // On the desk.
+      const lag = r * r * 0.9
+      const fx = u * 0.31 - dragX * lag
+      const fz = v * 0.31 - dragZ * lag
+      const fy = -0.036 + ruffle * r * 0.032 * (1 + Math.min(1.5, Math.hypot(dragX, dragZ) * 14)) + Math.max(0, r - 0.5) * 0.02
+      // Hanging from the fist.
+      const fold = 0.028 + r * 0.1 * (0.7 + 0.45 * Math.sin(a * 5))
+      const hx = Math.cos(a) * fold + swing * r * 0.5
+      const hz = Math.sin(a) * fold - 0.05
+      const hy = 0.03 - r * 0.42 + Math.sin(time * 2 + a * 2) * r * 0.012
+      p.setXYZ(i, hx + (fx - hx) * flat, hy + (fy - hy) * flat, hz + (fz - hz) * flat)
+    })
+    p.needsUpdate = true
+    this.geometry.computeVertexNormals()
+  }
+}
+
+export function createClean(scene, camera, room, colliders) {
+  camera.rotation.order = 'YXZ'
+  const body = V(0.1, 0, 1.35)
+  const velocity = V()
+  const look = { yaw: 0, pitch: -0.2 }
+  const skin = toon(COLORS.soap, { rim: 0.8, grain: 0.1 })
+  const arms = [1, -1].map((side) => {
+    const arm = new NoodleArm(skin)
+    const parts = glove(side)
+    scene.add(arm, parts.hand)
+    return { side, arm, ...parts, place: V(side * 0.35, 1, 0.8), sway: new Spring(0, 130, 11), lift: new Spring(0, 130, 11) }
+  })
+  const rag = new Rag()
+  arms[0].hand.add(rag)
+
+  const dip = new Spring(0, 210, 13)
+  let stride = 0
+  let bob = 0
+  let contact = 0
+  let cheer = 0
+  let jab = 0
+  let grounded = true
+  let time = 0
+  const drag = V()
+  const right = V()
+  const forward = V()
+  const goal = V()
+  const turn = new THREE.Quaternion()
+  const tilt = new THREE.Euler()
+  const tiltTurn = new THREE.Quaternion()
+
+  function keepOutOfThings() {
+    for (const c of colliders) {
+      const x = clamp(body.x, c.minX, c.maxX)
+      const z = clamp(body.z, c.minZ, c.maxZ)
+      const dx = body.x - x
+      const dz = body.z - z
+      const d = Math.hypot(dx, dz)
+      if (d >= RADIUS) continue
+      if (d > 0.0001) {
+        body.x = x + (dx / d) * RADIUS
+        body.z = z + (dz / d) * RADIUS
+      } else {
+        const ways = [[c.minX - RADIUS, null], [c.maxX + RADIUS, null], [null, c.minZ - RADIUS], [null, c.maxZ + RADIUS]]
+        const [nx, nz] = ways.sort((a, b) => Math.abs((a[0] ?? a[1]) - (a[0] === null ? body.z : body.x)) - Math.abs((b[0] ?? b[1]) - (b[0] === null ? body.z : body.x)))[0]
+        body.x = nx ?? body.x
+        body.z = nz ?? body.z
+      }
+    }
+    body.x = clamp(body.x, room.minX + RADIUS, room.maxX - RADIUS)
+    body.z = clamp(body.z, room.minZ + RADIUS, room.maxZ - RADIUS)
+  }
+
+  return {
+    body,
+    look,
+    get contact() { return contact },
+    turn(dx, dy) {
+      look.yaw -= dx
+      look.pitch = clamp(look.pitch - dy, -1.35, 1.25)
+      for (const arm of arms) {
+        arm.sway.speed += dx * 5
+        arm.lift.speed -= dy * 5
+      }
+    },
+    cheer: () => (cheer = 2.4),
+    jab: () => (jab = 1),
+    hop() {
+      if (!grounded) return false
+      velocity.y = 3.5
+      grounded = false
+      dip.speed += 0.5
+      return true
+    },
+
+    // wipe: { at: world point, drag: [dx, dz] } while scrubbing, otherwise null.
+    update(dt, { walk, wipe, scrubbing, calm, onStep, onLand }) {
+      time += dt
+      const steps = Math.max(1, Math.ceil(dt / 0.012))
+      const length = Math.hypot(walk.x, walk.z) || 1
+      const sin = Math.sin(look.yaw)
+      const cos = Math.cos(look.yaw)
+      const wx = ((walk.x * cos + walk.z * sin) / Math.max(1, length)) * 2.7
+      const wz = ((-walk.x * sin + walk.z * cos) / Math.max(1, length)) * 2.7
+      for (let i = 0; i < steps; i++) {
+        const h = dt / steps
+        velocity.x = ease(velocity.x, wx, grounded ? 13 : 4, h)
+        velocity.z = ease(velocity.z, wz, grounded ? 13 : 4, h)
+        body.x += velocity.x * h
+        body.z += velocity.z * h
+        if (!grounded) {
+          velocity.y -= 11 * h
+          body.y += velocity.y * h
+          if (body.y <= 0) {
+            body.y = 0
+            dip.speed -= 1.3
+            grounded = true
+            velocity.y = 0
+            onLand()
+          }
+        }
+        keepOutOfThings()
+      }
+      const pace = grounded ? Math.hypot(velocity.x, velocity.z) : 0
+      const before = Math.floor(stride / Math.PI)
+      stride += pace * dt * 4.3
+      if (Math.floor(stride / Math.PI) !== before && pace > 0.6) onStep()
+      bob = ease(bob, clamp(pace / 2.7), 9, dt)
+      const sway = calm ? 0 : bob
+
+      camera.position.set(body.x, body.y + EYES + dip.update(dt) * 0.6 + Math.abs(Math.sin(stride)) * 0.032 * sway, body.z)
+      camera.rotation.set(look.pitch, look.yaw, Math.sin(stride) * 0.006 * sway)
+      camera.updateMatrixWorld()
+      right.set(1, 0, 0).applyQuaternion(camera.quaternion)
+      forward.set(0, 0, -1).applyQuaternion(camera.quaternion)
+
+      contact = ease(contact, wipe ? 1 : 0, wipe ? 26 : 12, dt)
+      cheer = Math.max(0, cheer - dt)
+      jab = Math.max(0, jab - dt * 3.4)
+      const joy = smooth(0, 0.35, cheer) * smooth(2.4, 2.15, cheer)
+      drag.x = ease(drag.x, wipe ? clamp(wipe.drag[0], -0.09, 0.09) : 0, 20, dt)
+      drag.z = ease(drag.z, wipe ? clamp(wipe.drag[1], -0.09, 0.09) : 0, 20, dt)
+
+      for (const arm of arms) {
+        const { side, hand, place } = arm
+        const main = side === 1
+        const swaying = arm.sway.update(dt) * 0.05
+        const lifting = arm.lift.update(dt) * 0.05
+        const step = Math.sin(stride + (main ? 0 : Math.PI)) * 0.028 * sway
+        // Where the hand wants to be, as seen by Clean.
+        goal.set(
+          side * (0.35 + 0.02 * joy) + swaying,
+          -0.31 + step + lifting + Math.sin(time * 1.6 + side) * 0.006 + joy * (0.27 + 0.05 * Math.sin(time * 13 + side)),
+          -0.68 - Math.abs(step) - joy * 0.05,
+        )
+        if (!main) {
+          goal.y -= 0.05 * contact
+          goal.x -= 0.03 * Math.sin(time * 9) * contact * (scrubbing ? 1 : 0)
+          const poke = Math.sin(jab * Math.PI)
+          goal.x += poke * 0.27
+          goal.y += poke * 0.2
+          goal.z -= poke * 0.42
+        }
+        goal.applyMatrix4(camera.matrixWorld)
+        tilt.set(0.35 + joy * 0.95, side * 0.22 + (main ? 0 : -Math.sin(jab * Math.PI) * 0.2), -side * 0.25 + joy * Math.sin(time * 12) * 0.35)
+        turn.copy(camera.quaternion).multiply(tiltTurn.setFromEuler(tilt))
+
+        if (main && contact > 0.001) {
+          if (wipe) arm.surface = wipe.at.clone()
+          if (arm.surface) {
+            goal.lerp(arm.surface, contact)
+            tilt.set(-0.06 + drag.z * 1.5, look.yaw - drag.x * 3.5, -drag.x * 2.5, 'YXZ')
+            turn.slerp(tiltTurn.setFromEuler(tilt), contact)
+            tilt.order = 'XYZ'
+          }
+        }
+        // Near-instant on the desk so the rag is always where the cleaning is; loose and bouncy otherwise.
+        const grip = main ? 24 + 60 * contact : 24
+        place.x = ease(place.x, goal.x, grip, dt)
+        place.y = ease(place.y, goal.y, grip, dt)
+        place.z = ease(place.z, goal.z, grip, dt)
+        hand.position.copy(place)
+        hand.quaternion.slerp(turn, 1 - Math.exp(-26 * dt))
+        arm.pose(main ? 0.55 - 0.35 * contact - 0.3 * joy : 0.32 - 0.3 * joy - 0.2 * jab, time, 0.05 + 0.4 * joy)
+
+        const wrist = V(0, 0, 0.115).applyQuaternion(hand.quaternion).add(place)
+        const shoulder = camera.position.clone().addScaledVector(right, side * 0.3).addScaledVector(forward, -0.05)
+        shoulder.y -= 0.5
+        // Leave the cuff straight, then bend toward the shoulder.
+        const reach = shoulder.distanceTo(wrist)
+        const bend = V(0, 0.06 * contact, 1).applyQuaternion(hand.quaternion).multiplyScalar(reach * 0.5).add(wrist)
+        bend.addScaledVector(right, side * 0.03 * Math.sin(time * 3))
+        arm.arm.stretch(shoulder, bend, wrist)
+      }
+      rag.drape(contact, time, drag.x, drag.z, arms[0].sway.value * 0.1 + Math.sin(stride) * 0.05 * sway)
+    },
+  }
+}
