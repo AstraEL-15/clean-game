@@ -204,6 +204,13 @@ export const WRAP_STAR = {
   given: ['Yo! Fresh out the bowl! Keep me in your POCKET, I am a BIG DEAL!'],
   eaten: ['Yo! I am a mint, I got the glow! Unwrap me slow, and there I g-- *crunch*', "They call me a wrapper 'cause I'm-- *crunch*", 'One mic! One mint! One-- *crunch*'],
 }
+// A bag of popcorn who knows people.
+export const DON_POPPERONI = {
+  name: 'Don Popperoni',
+  pitch: 118,
+  given: ['Somebody did you a favor today, kid. One day I will come and ask for one back. It will be about BUTTER.'],
+  eaten: ['Listen to me, kid. Nobody eats the Don and-- *crunch*', 'My whole family is in this bag. Show some resp-- *crunch*', 'It was nothing personal. It was only sal-- *crunch*'],
+}
 export const SEALED_RAG = {
   name: 'Sealed rag',
   pitch: 250,

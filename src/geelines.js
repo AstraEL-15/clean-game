@@ -92,6 +92,8 @@ export const GEE_PS = {
   'by tin': ['Eight in one bed. Head to tail. P.S. They say the trick is oil.'],
   'by pond': ['Loch Mess. Something lives in it. P.S. I think it is laundry.', 'Do not drop me in there. P.S. I cannot swim. I can only sink in the right direction.'],
   'by plaza': ['The middle of town! All roads lead here. There is one road. P.S. I find that restful.'],
+  // When somebody hands Clean a parcel.
+  parcel: ['We are the MAIL now. P.S. I always wanted a little hat.', 'A parcel. I can see the door from here. P.S. I cannot. I am in your hand.', 'Handle with care. P.S. That goes for me as well.'],
   // His street. Gee P.S. keeps his voice down.
   'by slasher': ['(psst) This is HIS end of the street. Walk softly. P.S. My beep is off. My heart is on vibrate.', '(psst) If anybody asks, I am a phone. P.S. I would never.'],
   // About the wagon. He has notes.

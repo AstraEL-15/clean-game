@@ -40,7 +40,7 @@ for (const [name, { chats, boils, words }] of Object.entries(FOLKS)) {
   test(`${name}: there is a tip, a snack and something free to be had`, () => {
     const extras = all.flatMap(({ replies }) => replies)
     assert.ok(extras.some(({ tip }) => tip))
-    for (const treat of Object.keys(TREATS)) assert.ok(extras.some(({ gives }) => gives === treat), treat)
+    for (const treat of ['mint', 'fresh rag']) assert.ok(extras.some(({ gives }) => gives === treat), treat)
   })
 
   test(`${name}: of all the ways to say sorry, one is always right`, () => {

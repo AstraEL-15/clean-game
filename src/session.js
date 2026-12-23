@@ -2,6 +2,7 @@
 // It takes player actions and reports what a player would notice.
 import { createEmergency } from './emergency.js'
 import { createFriendship } from './friendship.js'
+import { createMeetings } from './meetings.js'
 import { packDirt, packLines, unpackDirt, unpackLines } from './packing.js'
 import { createPerfection } from './perfection.js'
 import { TREATS, createPocket } from './pocket.js'
@@ -160,7 +161,7 @@ function cellAt(grid, x, y) {
 // practice: how many chores Clean has ever finished.
 // saved: what save() gave last time, if there was a last time.
 // pockets: what pockets() gave in the place he just came from. It wins over anything saved here.
-export function createSession({ surfaces, things, room, snacks = [], calls = [], tools = Object.keys(TOOLS), job, cash = [], problems = [], houses = {}, folks = {}, practice = 0, saved, pockets }) {
+export function createSession({ surfaces, things, room, snacks = [], calls = [], tools = Object.keys(TOOLS), job, cash = [], problems = [], houses = {}, folks = {}, practice = 0, saved, pockets, random }) {
   // A remembered number, or what it would be in a new game if the save makes no sense.
   const recall = (was, otherwise, most = Infinity) => (Number.isFinite(was) ? Math.min(most, Math.max(0, was)) : otherwise)
   const own = { ...plain(saved), ...plain(pockets) }
@@ -196,6 +197,7 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
   const perfection = createPerfection({ houses, problems, jobs, solved }, own)
   const friendship = createFriendship(folks, own.friends)
   const pocket = createPocket(own.pocket)
+  const meetings = createMeetings(own.out, random)
   const isOver = (id) => solved.has(id) && !perfection.isBack(id)
   const isOpen = ({ id, house }) => jobs[house] === 'done' && !isOver(id)
   const today = { problem: problems.find(({ id }) => id === plain(own.today).problem && !isOver(id))?.id ?? null, over: plain(own.today).over === true, fed: plain(own.today).fed === true }
@@ -300,7 +302,7 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
     }
   }
 
-  const inPockets = () => ({ practice, energy, carried: { ...carried }, money, kept: [...kept], found: [...found], jobs: { ...jobs }, story: knowsStory, day, solved: [...solved], today: { ...today }, trouble: Object.fromEntries([...emergencies].map(([id, each]) => [id, each.save()])), friends: friendship.save(), pocket: pocket.save(), bought: trade.save(), ...perfection.save() })
+  const inPockets = () => ({ practice, energy, carried: { ...carried }, money, kept: [...kept], found: [...found], jobs: { ...jobs }, story: knowsStory, day, solved: [...solved], today: { ...today }, trouble: Object.fromEntries([...emergencies].map(([id, each]) => [id, each.save()])), friends: friendship.save(), pocket: pocket.save(), bought: trade.save(), out: meetings.save(), ...perfection.save() })
   const remembered = (some) => Object.fromEntries(some.map(([id, grid]) => [id, remember(grid)]))
 
   return {
@@ -499,6 +501,25 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
         bare = false
       }
       return true
+    },
+
+    // Who he can bump into in town: { id, who, at, kind, line, to, had }, or null. outing: he comes out of somebody's door, and there's somebody new. See meetings.js.
+    meeting: meetings.now,
+    outing: (about) => meetings.outing({ ...about, jobs }),
+    // He stops for them. Says what they had for him, or null if they've already met.
+    meet() {
+      const came = meetings.meet()
+      if (!came) return null
+      money += came.amount
+      if (came.treat) pocket.put(came.treat)
+      return came
+    },
+    // The parcel he's carrying for somebody: { from, to, pays }, or null.
+    errand: meetings.errand,
+    deliver(to) {
+      const pays = meetings.deliver(to)
+      money += pays
+      return pays
     },
 
     // The tools Clean can use here.

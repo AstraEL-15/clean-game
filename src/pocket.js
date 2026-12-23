@@ -3,6 +3,7 @@
 // energy: how much of it that gives back.
 export const TREATS = {
   mint: { energy: 0.45 },
+  popcorn: { energy: 0.3 },
   'fresh rag': {},
 }
 

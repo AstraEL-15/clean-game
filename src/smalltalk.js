@@ -6,7 +6,7 @@ import { CLEAN_SINGING, SONGS } from './herchats.js'
 const EARSHOT = 3.6 // walk further than this from where you were asked, and you've left it unanswered
 
 // A little speech bubble over somebody's head: there's something to talk about.
-function createMark() {
+export function createMark() {
   const draw = (paint, ink, words) => painting(256, 220, (g) => {
     g.clearRect(0, 0, 256, 220)
     g.lineWidth = 14
