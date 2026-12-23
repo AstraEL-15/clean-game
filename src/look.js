@@ -76,11 +76,11 @@ export function toon(color, { grain = 0.2, rim = 0.3, patch, ...options } = {}) 
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\nvarying vec3 vLocal;\n${NOISE}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-        float paint = noise3(vLocal * 8.) * .6 + noise3(vLocal * 34.) * .4;
-        diffuseColor.rgb *= 1. + (paint - .5) * ${grain.toFixed(3)};`)
+        ${grain ? `float paint = noise3(vLocal * 8.) * .6 + noise3(vLocal * 34.) * .4;
+        diffuseColor.rgb *= 1. + (paint - .5) * ${grain.toFixed(3)};` : ''}`)
       .replace('#include <opaque_fragment>', `
-        float edgeLight = pow(1. - saturate(dot(normalize(vViewPosition), normal)), 3.);
-        outgoingLight += diffuseColor.rgb * edgeLight * ${rim.toFixed(3)};
+        ${rim ? `float edgeLight = pow(1. - saturate(dot(normalize(vViewPosition), normal)), 3.);
+        outgoingLight += diffuseColor.rgb * edgeLight * ${rim.toFixed(3)};` : ''}
         #include <opaque_fragment>`)
     patch?.(shader)
   }

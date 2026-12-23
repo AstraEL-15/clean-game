@@ -1,0 +1,205 @@
+// Pretend hands for checking the game in a browser: import this from the console on localhost.
+const T = window.testing
+const send = (target, event) => target.dispatchEvent(event)
+export const mouse = (type, x, y) => send(type === 'mousedown' ? T.renderer.domElement : window, new MouseEvent(type, { clientX: x, clientY: y, button: 0, bubbles: true }))
+export const key = (type, code) => send(window, new KeyboardEvent(type, { code, bubbles: true, cancelable: true }))
+export const tap = (code) => { key('keydown', code); key('keyup', code) }
+// A quick click keeps scrubbing on, so hold for real before letting go.
+export const release = async () => { await new Promise((r) => setTimeout(r, 260)); mouse('mouseup', 0, 0) }
+export const start = () => { document.getElementById('go').click(); T.renderer.setAnimationLoop(null) }
+
+export function stand(x, z, yaw, pitch) {
+  T.clean.body.set(x, 0, z)
+  Object.assign(T.clean.look, { yaw, pitch })
+  mouse('mousemove', innerWidth / 2, innerHeight / 2)
+  T.run(0.6)
+}
+// Points the head straight at a spot, as a locked mouse would.
+export function face(id, spot) {
+  const at = T.places[id].toWorld(spot)
+  const eye = T.camera.position
+  T.clean.look.yaw = Math.atan2(eye.x - at.x, eye.z - at.z)
+  T.clean.look.pitch = Math.atan2(at.y - eye.y, Math.hypot(at.x - eye.x, at.z - eye.z))
+  mouse('mousemove', innerWidth / 2, innerHeight / 2)
+}
+
+export const log = []
+let seconds = 0
+let hinted = ''
+let said = null
+export function step(frames = 1) {
+  for (let i = 0; i < frames; i++) {
+    T.run(1 / 60)
+    seconds += 1 / 60
+    const hint = document.getElementById('hint')
+    const [who, words] = document.getElementById('says').children
+    if (hint.classList.contains('on') && hint.textContent !== hinted) log.push(`${seconds.toFixed(1)} hint: ${(hinted = hint.textContent)}`)
+    if (words.textContent && !(said && words.textContent.startsWith(said))) log.push('')
+    if (words.textContent) log[(said && words.textContent.startsWith(said)) ? log.findLastIndex((l) => l.includes(' says: ')) : log.length - 1] = `${seconds.toFixed(1)} ${who.textContent} says: ${words.textContent}`
+    said = words.textContent || said
+  }
+  return seconds
+}
+// Moves the aim through spots on a surface at a steady speed (meters per second).
+export function sweep(id, spots, speed = 1.3, done = () => false) {
+  for (let i = 1; i < spots.length; i++) {
+    const [a, b] = [spots[i - 1], spots[i]]
+    const count = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / speed * 60))
+    for (let n = 1; n <= count; n++) {
+      face(id, [a[0] + ((b[0] - a[0]) * n) / count, a[1] + ((b[1] - a[1]) * n) / count])
+      step()
+      if (done()) return true
+    }
+  }
+  return false
+}
+export const cleanliness = (id) => +T.session().cleanliness(id).toFixed(3)
+export const middle = () => [innerWidth / 2, innerHeight / 2]
+
+// Cleans one whole surface, the way a patient person would.
+const rows = (from, to, top, bottom, gap) => {
+  const path = []
+  for (let y = top, i = 0; y <= bottom; y += gap, i++) path.push(i % 2 ? [to, y] : [from, y], i % 2 ? [from, y] : [to, y])
+  return path
+}
+async function work(id, code, path, speed) {
+  tap(code)
+  step(30)
+  face(id, path[0])
+  step(15)
+  mouse('mousedown', ...middle())
+  for (let pass = 0; pass < 5 && !sweep(id, path, speed, () => T.session().cleanliness(id) >= 1); pass++);
+  await release()
+  return cleanliness(id)
+}
+export async function cleanDesk(seed) {
+  const { makeMess } = await import('/src/content.js')
+  stand(0.1, -0.64, 0, -0.5)
+  tap('Digit2')
+  step(30)
+  for (const germ of makeMess(seed).germs) {
+    face('desk', [germ.x, germ.y])
+    step(5)
+    mouse('mousedown', ...middle())
+    sweep('desk', [[germ.x - 0.06, germ.y], [germ.x + 0.06, germ.y], [germ.x, germ.y - 0.05]], 0.4)
+    await release()
+  }
+  return work('desk', 'Digit1', rows(0.05, 1.85, 0.05, 0.88, 0.11), 1.1)
+}
+export async function cleanRug() {
+  stand(0, 1.6, 0, -0.5)
+  return work('rug', 'Digit3', rows(0.05, 2.85, 0.05, 1.88, 0.2), 1.6)
+}
+export async function cleanCeiling(seed) {
+  const { makeWebs } = await import('/src/content.js')
+  let done = 0
+  for (const web of makeWebs(seed).webs) {
+    // A step back from underneath, toward the middle of the room, like a person would.
+    const [wx, wz] = [web.x - 2.7, web.y - 2.25]
+    const back = Math.hypot(wx, wz - 0.4) || 1
+    const toward = back > 0.9 ? 1 : -1
+    stand(Math.max(-1.9, Math.min(1.7, wx - (toward * wx * 1.25) / back)), Math.max(-0.6, Math.min(1.9, wz - (toward * (wz - 0.4) * 1.25) / back)), 0, 0.5)
+    const r = web.radius
+    const inside = (v, most) => Math.max(0.08, Math.min(most - 0.08, v))
+    const path = rows(inside(web.x - r, 5.4), inside(web.x + r, 5.4), inside(web.y - r, 4.75), inside(web.y + r, 4.75), 0.24)
+    tap('Digit4')
+    step(30)
+    face('ceiling', path[0])
+    step(15)
+    mouse('mousedown', ...middle())
+    sweep('ceiling', path, 1.8, () => T.session().cleanliness('ceiling') >= 1)
+    await release()
+    done = cleanliness('ceiling')
+  }
+  return done
+}
+
+// How long frames really take, waiting for the graphics card each time. `slow` lists stalls as [frame, thinking ms, total ms].
+export function timing(frames, each = () => {}) {
+  const gl = T.renderer.getContext()
+  const pixel = new Uint8Array(4)
+  const draw = T.renderer.render.bind(T.renderer)
+  const all = []
+  const slow = []
+  for (let i = 0; i < frames; i++) {
+    each(i)
+    const start = performance.now()
+    let thought = 0
+    T.renderer.render = (...what) => { thought = performance.now() - start; draw(...what) }
+    T.run(1 / 60)
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
+    const total = performance.now() - start
+    all.push(total)
+    if (total > 25) slow.push([i, Math.round(thought), Math.round(total)])
+  }
+  T.renderer.render = draw
+  all.sort((a, b) => a - b)
+  return { average: +(all.reduce((a, b) => a + b) / frames).toFixed(1), p95: +all[Math.floor(frames * 0.95)].toFixed(1), slow }
+}
+export async function speedCheck() {
+  start()
+  T.renderer.setPixelRatio(2)
+  const out = { size: `${T.renderer.domElement.width}x${T.renderer.domElement.height}` }
+  stand(0, 1.3, 0, -1.0)
+  timing(40)
+  out.rugCloseUp = timing(150)
+  T.rug.root.visible = false
+  out.withoutRug = timing(90)
+  T.rug.root.visible = true
+  out.rugAgain = timing(90)
+  tap('Digit3')
+  out.takingOutVacuum = timing(30)
+  face('rug', [1.4, 0.6])
+  mouse('mousedown', ...middle())
+  out.vacuuming = timing(180, (i) => face('rug', [1.4 + 0.9 * Math.sin(i * 0.05), 1 + 0.6 * Math.sin(i * 0.11)]))
+  await release()
+  stand(0, 1.2, 0, 0.7)
+  tap('Digit4')
+  out.takingOutDuster = timing(30)
+  mouse('mousedown', ...middle())
+  out.dusting = timing(180, (i) => face('ceiling', [2.7 + 0.7 * Math.sin(i * 0.05), 1.4 + 0.4 * Math.sin(i * 0.11)]))
+  await release()
+  const before = performance.now()
+  tap('KeyR')
+  out.newMess = Math.round(performance.now() - before)
+  return out
+}
+
+// Compares ways of drawing the same view, taking turns so a busy computer slows them all equally. Returns ms per frame.
+export function compare(ways, rounds = 24, batch = 6) {
+  const gl = T.renderer.getContext()
+  const pixel = new Uint8Array(4)
+  const times = Object.fromEntries(Object.keys(ways).map((name) => [name, []]))
+  for (let round = 0; round < rounds; round++) {
+    for (const [name, set] of Object.entries(ways)) {
+      set()
+      T.renderer.render(T.scene, T.camera)
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
+      const start = performance.now()
+      for (let i = 0; i < batch; i++) T.renderer.render(T.scene, T.camera)
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
+      times[name].push((performance.now() - start) / batch)
+    }
+  }
+  return Object.fromEntries(Object.entries(times).map(([name, all]) => [name, +all.sort((a, b) => a - b)[Math.floor(all.length / 2)].toFixed(1)]))
+}
+
+// Cleans the whole room, one surface at a time, and says how it went.
+export async function cleanRoom(seed) {
+  const from = step()
+  const done = [await cleanDesk(seed), await cleanRug(), await cleanCeiling(seed)]
+  step(20)
+  return { seed, done, seconds: Math.round(step() - from), hint: document.getElementById('hint').textContent }
+}
+// Starts a second copy of the game as someone who asked their computer for less motion would see it.
+export async function calmCopy() {
+  const frame = Object.assign(document.createElement('iframe'), { style: 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:99' })
+  document.body.append(frame)
+  const page = await (await fetch('/')).text()
+  const inside = frame.contentDocument
+  inside.open()
+  inside.write(page.replace('<head>', '<head><script>{ const ask = matchMedia.bind(window); window.matchMedia = (q) => q.includes("reduced-motion") ? { matches: true, addEventListener() {} } : ask(q) }</script>'))
+  inside.close()
+  while (!frame.contentWindow.testing) await new Promise((r) => setTimeout(r, 100))
+  return frame.contentWindow
+}

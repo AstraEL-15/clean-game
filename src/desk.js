@@ -1,7 +1,7 @@
 // Deskmond, a very ticklish desk. Draws the dirt the rules keep track of, and does all his wriggling.
 import * as THREE from 'three'
 import { COLORS, GooglyEye, Spring, box, clamp, ease, group, lumpy, mesh, mix, painting, smooth, toon } from './look.js'
-import { DESK } from './content.js'
+import { DESK, DESKMOND } from './content.js'
 
 const TOP = 0.86
 const CENTER = new THREE.Vector3(0.1, 0, -1.62)
@@ -339,6 +339,9 @@ export function createDesk() {
       for (const germ of germs) if (!germ.scared) germ.rude = 1.4
     },
     find: () => (finding = 3.2),
+
+    who: DESKMOND,
+    size: DESK,
 
     // Where a look lands on the desktop, forgiving near the edges. Coordinates match the rules.
     aim(ray, reach = 2.6) {

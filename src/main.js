@@ -1,8 +1,10 @@
 // Puts it all together: input, the rules, the room, Clean and the sounds.
 import * as THREE from 'three'
 import { createSession } from './session.js'
-import { DESK, DESKMOND, makeMess } from './content.js'
+import { CEILING, DESK, DESKMOND, MATT, RUG, WEBSTER, makeCrumbs, makeMess, makeWebs } from './content.js'
 import { createDesk } from './desk.js'
+import { createRug } from './rug.js'
+import { createCeiling } from './ceiling.js'
 import { createRoom } from './room.js'
 import { createClean } from './clean.js'
 import { createParticles } from './particles.js'
@@ -13,13 +15,32 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
 const sound = createSound()
 const pick = (lines, count) => lines[count % lines.length]
 
+const TOOLS = ['rag', 'spray', 'vacuum', 'duster']
+const FOLLOW = { rag: 34, vacuum: 15, duster: 13 } // how closely each tool keeps up with your aim
+const REACTION = { rag: 'wiped', spray: 'sprayed', vacuum: 'vacuumed', duster: 'dusted' }
+const RIGHT_TOOL = {
+  desk: 'Deskmond needs the rag. Press <kbd>1</kbd>',
+  rug: 'Crumbs need the vacuum. Press <kbd>3</kbd>',
+  ceiling: 'Too high! Press <kbd>4</kbd> for the long duster',
+}
+const NEXT = {
+  desk: 'Deskmond is still filthy. Press <kbd>1</kbd> and give him a rub',
+  rug: 'Now the rug. Press <kbd>3</kbd> and vacuum up breakfast',
+  ceiling: 'Now look up! Press <kbd>4</kbd> and dust those cobwebs',
+}
+const LEGEND = {
+  desk: '<b style="color:#4df2ff">Blue</b>: rag. <b style="color:#ff7db0">Pink</b>: spray, then rag.',
+  rug: '<b style="color:#ffd21f">Yellow</b>: vacuum.',
+  ceiling: '<b style="color:#6dff7a">Green</b>: duster.',
+}
+
 let playing = false
 let started = false
 let locked = false // the mouse belongs to the game
 let mouseSpeed = 1
 const cursor = { x: innerWidth / 2, y: innerHeight / 2 }
 const keys = new Set()
-const scrub = { on: false, latched: false, since: 0 }
+const scrub = { on: false, latched: false, since: 0, useful: false }
 const squirts = { on: false, wait: 0 }
 let tool = 'rag'
 
@@ -51,7 +72,15 @@ scene.background = new THREE.Color(0x55c8f5)
 const camera = new THREE.PerspectiveCamera(72, 1, 0.04, 30)
 const room = createRoom(scene)
 const desk = createDesk()
-scene.add(desk.root)
+const rug = createRug()
+const ceiling = createCeiling()
+const places = { desk, rug, ceiling }
+scene.add(desk.root, rug.root, ceiling.root)
+rug.onCrumb = () => {
+  sound.rattle()
+  clean.gulp()
+}
+ceiling.onLanded = (at) => particles.fluff(at, new THREE.Vector3(0, 0.9, 0), 4)
 desk.onGermScared = () => sound.eek()
 desk.onGermGone = (at) => {
   sound.germPop()
@@ -75,13 +104,29 @@ resize()
 let session
 let toldToWipe = false
 let messes = 0
-let wiped = null // where the rag is, in desk coordinates
+let wiped = null // { id, spot }: where the tool in use is, in that surface's own coordinates
 function newMess() {
-  const mess = makeMess(messes++)
-  session = createSession({ surfaces: [{ id: 'desk', ...DESK, dirt: mess.dirt, sticky: mess.sticky, lines: DESKMOND.whileCleaning }] })
-  desk.soil(session.dirtPicture('desk'), mess)
+  const seed = messes++
+  const mess = { desk: makeMess(seed), rug: makeCrumbs(seed), ceiling: makeWebs(seed) }
+  session = createSession({
+    surfaces: [
+      { id: 'desk', ...DESK, dirt: mess.desk.dirt, sticky: mess.desk.sticky, lines: DESKMOND.whileCleaning },
+      { id: 'rug', ...RUG, mess: 'crumbs', dirt: mess.rug.dirt, lines: MATT.whileCleaning },
+      { id: 'ceiling', ...CEILING, mess: 'cobwebs', dirt: mess.ceiling.dirt, lines: WEBSTER.whileCleaning },
+    ],
+  })
+  for (const [id, place] of Object.entries(places)) place.soil(session.dirtPicture(id), mess[id])
   wiped = null
   toldToWipe = false
+}
+const unfinished = () => Object.keys(places).filter((id) => session.cleanliness(id) < 1)
+
+// Everyone works through their own lines in order.
+const told = new Map()
+function nextLine(who, kind) {
+  const key = `${who.name} ${kind}`
+  told.set(key, (told.get(key) ?? -1) + 1)
+  return pick(who[kind] ?? who.poked, told.get(key))
 }
 
 const pokeables = [
@@ -94,8 +139,6 @@ const pokeables = [
     },
   },
 ]
-const pokes = new Map()
-const soaked = new Map()
 const SQUIRT = 0.17 // seconds between squirts while you hold the trigger
 
 // --- Input ---------------------------------------------------------------
@@ -110,7 +153,7 @@ function play() {
   try {
     renderer.domElement.requestPointerLock?.()?.catch?.(() => {})
   } catch { /* cursor mode still works */ }
-  if (messes === 1 && session.cleanliness('desk') === 0) screen.hint('Walk up to him, <kbd>hold click</kbd> and rub', 8)
+  if (messes === 1 && session.cleanliness('desk') === 0) screen.hint('Walk up to the desk, <kbd>hold click</kbd> and rub', 8)
 }
 
 function pause() {
@@ -119,6 +162,7 @@ function pause() {
   stopScrubbing()
   keys.clear()
   sound.scrub(0, 0)
+  sound.vacuum(false, 0)
   if (document.pointerLockElement) document.exitPointerLock()
   screen.menu(true, true)
 }
@@ -136,39 +180,69 @@ function choose(next) {
   sound.pop()
 }
 
-let coldCount = 0
+// What you're pointing at: a cleanable surface, or someone in front of it.
+function lookedAt(ray, deskReach) {
+  let best = null
+  for (const [id, place] of Object.entries(places)) {
+    const spot = id === 'desk' ? place.aim(ray, deskReach) : place.aim(ray)
+    if (!spot) continue
+    const along = place.toWorld(spot).distanceTo(ray.origin)
+    if (!best || along < best.along) best = { id, spot, along }
+  }
+  return best
+}
+function someoneBefore(hit, ray) {
+  const target = pokeTarget(ray)
+  return target && (!hit || target.along < hit.along) ? target : null
+}
+
+// Why the held tool won't work there, or null if it will.
+function refusal(id) {
+  const { problem } = session.stroke({ surface: id, tool, from: [0, 0], to: [0, 0], dt: 0 })
+  return problem === 'sticky' ? null : problem
+}
+
+function complain(id) {
+  const { who } = places[id]
+  places[id].poke()
+  screen.say(who, nextLine(who, REACTION[tool]))
+  screen.hint(RIGHT_TOOL[id], 6)
+  if (tool === 'vacuum') sound.slurp()
+  else if (id === 'desk') sound.giggle(300)
+  else sound.pop()
+}
+
 let sprayed = 0
 let lastSoaking = -9
 function squirt() {
   const ray = gazeRay()
-  const spot = desk.aim(ray, 3)
+  const hit = lookedAt(ray, 3)
+  const someone = someoneBefore(hit, ray)
   const nozzle = clean.squirt()
   sound.squirt()
-  if (spot) {
-    session.stroke({ surface: 'desk', tool: 'spray', from: spot, to: spot, dt: SQUIRT })
+  if (hit?.id === 'desk' && !someone) {
+    session.stroke({ surface: 'desk', tool: 'spray', from: hit.spot, to: hit.spot, dt: SQUIRT })
     desk.show(session.dirtPicture('desk'))
-    const at = desk.toWorld(spot, 0.02)
+    const at = desk.toWorld(hit.spot, 0.02)
     particles.mist(nozzle, at)
     if (++sprayed % 4 === 0 && !toldToWipe) {
       toldToWipe = true
       screen.hint('Nice and foamy! Press <kbd>1</kbd> and wipe it all away', 6)
     }
     particles.bubbles(at, 2, 0.5)
-    if (time - lastSoaking > 9 && !screen.busy) screen.say(DESKMOND, pick(DESKMOND.sprayed, coldCount++))
+    if (time - lastSoaking > 9 && !screen.busy) screen.say(DESKMOND, nextLine(DESKMOND, 'sprayed'))
     if (time - lastSoaking > 1.2) desk.poke()
     lastSoaking = time
     return
   }
-  const target = pokeTarget(ray)
-  particles.mist(nozzle, target ? ray.origin.clone().addScaledVector(ray.direction, target.along * 0.9) : ray.origin.clone().addScaledVector(ray.direction, 2.2))
-  if (target && time - lastSoaking > 1.2) {
-    lastSoaking = time
-    const { thing } = target
-    const count = soaked.get(thing) ?? 0
-    soaked.set(thing, count + 1)
-    thing.react(world)
-    screen.say(thing.who, pick(thing.who.sprayed, count))
-  }
+  const far = someone ? someone.along * 0.9 : Math.min(hit?.along ?? 2.2, 2.2)
+  particles.mist(nozzle, ray.origin.clone().addScaledVector(ray.direction, far))
+  if (time - lastSoaking < 1.2) return
+  if (someone) {
+    someone.thing.react(world)
+    screen.say(someone.thing.who, nextLine(someone.thing.who, 'sprayed'))
+  } else if (hit) complain(hit.id)
+  if (someone || hit) lastSoaking = time
 }
 
 document.addEventListener('pointerlockchange', () => {
@@ -194,21 +268,32 @@ renderer.domElement.addEventListener('mousedown', (event) => {
   }
   if (scrub.latched) return stopScrubbing()
   const ray = gazeRay()
-  if (desk.aim(ray)) {
+  const hit = lookedAt(ray)
+  const someone = someoneBefore(hit, ray)
+  const long = tool === 'vacuum' || tool === 'duster'
+  if (someone) bother(someone, ray)
+  else if (hit && refusal(hit.id)) {
+    complain(hit.id)
+    if (!long) clean.jab()
+  }
+  // The rag only starts on something it can wipe. Long tools run wherever you point them.
+  scrub.useful = Boolean(hit && !someone && !refusal(hit.id))
+  if (scrub.useful || long) {
     scrub.on = true
     scrub.since = performance.now()
-  } else poke(ray)
+  }
 })
 addEventListener('mouseup', () => {
   squirts.on = false
   if (!scrub.on || scrub.latched) return
-  if (performance.now() - scrub.since < 220) scrub.latched = true
+  if (scrub.useful && performance.now() - scrub.since < 220) scrub.latched = true
   else stopScrubbing()
 })
-addEventListener('wheel', () => {
+addEventListener('wheel', (event) => {
   if (!playing || performance.now() - lastWheel < 260) return
   lastWheel = performance.now()
-  choose(tool === 'rag' ? 'spray' : 'rag')
+  const step = event.deltaY < 0 ? TOOLS.length - 1 : 1
+  choose(TOOLS[(TOOLS.indexOf(tool) + step) % TOOLS.length])
 }, { passive: true })
 addEventListener('contextmenu', (event) => event.preventDefault())
 addEventListener('keydown', (event) => {
@@ -218,15 +303,14 @@ addEventListener('keydown', (event) => {
   if (event.repeat) return
   keys.add(event.code)
   if (event.code === 'Space' && clean.hop()) sound.boing()
-  if (event.code === 'Digit1') choose('rag')
-  if (event.code === 'Digit2') choose('spray')
+  if (/^Digit[1-4]$/.test(event.code)) choose(TOOLS[event.code.at(-1) - 1])
   if (event.code === 'KeyQ') {
-    if (session.cleanliness('desk') === 1) screen.hint("Nothing left to find. He's spotless.", 4)
-    else {
-      desk.find()
+    const left = unfinished()
+    if (left.length) {
+      for (const id of left) places[id].find()
       sound.chime()
-      screen.hint('<b style="color:#4df2ff">Blue</b> just needs wiping. <b style="color:#ff7db0">Pink</b> is sticky, so spray it first.', 5)
-    }
+      screen.hint(left.map((id) => LEGEND[id]).join(' '), 6)
+    } else screen.hint('Nothing left to find. The whole room is spotless.', 4)
   }
   if (event.code === 'KeyR') {
     stopScrubbing()
@@ -261,17 +345,47 @@ function pokeTarget(ray) {
   return best
 }
 
-function poke(ray) {
-  const target = pokeTarget(ray)
-  if (!target) return
-  const { thing, along } = target
-  const count = pokes.get(thing) ?? 0
-  pokes.set(thing, count + 1)
-  clean.jab()
-  sound.pop()
+// Pokes someone, or goes for them with a long tool.
+function bother({ thing, along }, ray) {
+  if (tool === 'vacuum') sound.slurp()
+  else {
+    if (tool === 'rag') clean.jab()
+    sound.pop()
+  }
   thing.react(world)
   particles.stars(ray.origin.clone().addScaledVector(ray.direction, along * 0.85), 5, 0.2)
-  screen.say(thing.who, pick(thing.who.poked, count))
+  screen.say(thing.who, nextLine(thing.who, tool === 'rag' ? 'poked' : REACTION[tool]))
+}
+
+// Where the end of a long tool goes when it isn't cleaning.
+const colliders = [...room.colliders, ...desk.colliders]
+function restingReach(ray, hit, fits) {
+  const { bounds } = room
+  const inRoom = (at) => at.set(
+    Math.min(bounds.maxX - 0.1, Math.max(bounds.minX + 0.1, at.x)),
+    Math.min(CEILING.up - 0.06, Math.max(0.01, at.y)),
+    Math.min(bounds.maxZ - 0.1, Math.max(bounds.minZ + 0.1, at.z)),
+  )
+  if (fits) return { at: places[hit.id].toWorld(hit.spot, tool === 'duster' ? 0.24 : 0), grounded: true }
+  const someone = scrub.on && someoneBefore(hit, ray)
+  if (someone) return { at: inRoom(ray.origin.clone().addScaledVector(ray.direction, someone.along * 0.85)), grounded: false }
+  if (scrub.on && hit?.id === 'desk') return { at: desk.toWorld(hit.spot, 0.06), grounded: false }
+  const ahead = new THREE.Vector3(-Math.sin(clean.look.yaw), 0, -Math.cos(clean.look.yaw))
+  if (tool === 'duster') {
+    const at = camera.position.clone().addScaledVector(ray.direction, 1.05).addScaledVector(new THREE.Vector3(-ahead.z, 0, ahead.x), 0.34)
+    at.y += 0.27
+    return { at: inRoom(at), grounded: false }
+  }
+  // The vacuum rolls along the floor and stops at furniture.
+  const down = ray.direction.y < -0.02 ? (0.02 - ray.origin.y) / ray.direction.y : 9
+  const far = Math.min(1.9, Math.max(0.75, down < 9 ? down * Math.hypot(ray.direction.x, ray.direction.z) : 1.4))
+  const at = clean.body.clone().setY(0.01)
+  for (let step = 0; step < 24; step++) {
+    const next = at.clone().addScaledVector(ahead, far / 24)
+    if (colliders.some((c) => next.x > c.minX - 0.1 && next.x < c.maxX + 0.1 && next.z > c.minZ - 0.1 && next.z < c.maxZ + 0.1)) break
+    at.copy(next)
+  }
+  return { at: inRoom(at), grounded: true }
 }
 
 // --- The loop --------------------------------------------------------------
@@ -283,8 +397,8 @@ let quiet = 0
 let waits = 0
 let slow = 0
 let stuck = false
-let stuckCount = 0
 let lastStuck = -9
+let fruitless = 0 // seconds of cleaning that cleaned nothing
 newMess()
 
 function tick(dt) {
@@ -302,96 +416,122 @@ function tick(dt) {
   if (!playing && !started) clean.look.yaw = calm ? 0.1 : Math.sin(time * 0.35) * 0.1
 
   const ray = gazeRay()
-  const target = playing ? desk.aim(ray) : null
-  const cleaning = scrub.on && target && session.cleanliness('desk') < 1
-  const buffing = scrub.on && target && !cleaning
+  const hit = playing ? lookedAt(ray) : null
+  const fits = Boolean(hit) && tool !== 'spray' && !refusal(hit.id)
 
   let wipe = null
   let speed = 0
-  if (cleaning || buffing) {
-    if (!wiped) wiped = [...target]
-    const before = [...wiped]
-    const follow = 1 - Math.exp(-(stuck ? 5 : 34) * dt) // slime grabs the rag
-    wiped[0] += (target[0] - wiped[0]) * follow
-    wiped[1] += (target[1] - wiped[1]) * follow
-    const dx = wiped[0] - before[0]
-    const dy = wiped[1] - before[1]
+  if (scrub.on && fits) {
+    const { id } = hit
+    const place = places[id]
+    if (wiped?.id !== id) wiped = { id, spot: [...hit.spot] }
+    const { spot } = wiped
+    const before = [...spot]
+    const follow = 1 - Math.exp(-(stuck ? 5 : FOLLOW[tool]) * dt) // slime grabs the rag
+    spot[0] += (hit.spot[0] - spot[0]) * follow
+    spot[1] += (hit.spot[1] - spot[1]) * follow
+    const dx = spot[0] - before[0]
+    const dy = spot[1] - before[1]
     speed = Math.hypot(dx, dy) / Math.max(dt, 0.001)
 
     if (clean.contact > 0.5) {
-      if (cleaning) {
-        const was = session.cleanliness('desk')
-        const wasStuck = stuck
-        stuck = session.stroke({ surface: 'desk', tool: 'rag', from: before, to: wiped, dt }).stuck
-        if (stuck && !wasStuck && time - lastStuck > 0.9) {
-          sound.schlup()
-          if (time - lastStuck > 7) {
-            screen.say(DESKMOND, pick(DESKMOND.stuck, stuckCount++))
-            screen.hint('Too sticky for a dry rag. Press <kbd>2</kbd> and spray it first', 6)
-            desk.jeer()
-            sound.jeer()
-          }
-          lastStuck = time
+      const was = session.cleanliness(id)
+      const wasStuck = stuck
+      stuck = session.stroke({ surface: id, tool, from: before, to: spot, dt }).problem === 'sticky'
+      if (stuck && !wasStuck && time - lastStuck > 0.9) {
+        sound.schlup()
+        if (time - lastStuck > 7) {
+          screen.say(DESKMOND, nextLine(DESKMOND, 'stuck'))
+          screen.hint('Too sticky for a dry rag. Press <kbd>2</kbd> and spray it first', 6)
+          desk.jeer()
+          sound.jeer()
         }
-        const gained = session.cleanliness('desk') - was
-        desk.show(session.dirtPicture('desk'))
-        desk.rub(dx, dy, dt)
-        if (!stuck && time - lastStuck > 6) screen.dismissHint()
-        const at = desk.toWorld(wiped, 0.03)
+        lastStuck = time
+      }
+      const gained = session.cleanliness(id) - was
+      const at = place.toWorld(spot, 0.03)
+      if (was < 1 || id === 'rug') place.show(session.dirtPicture(id)) // a clean rug still takes new lines
+      if (was < 1) {
+        place.rub(dx, dy, dt, at)
+        fruitless = gained > 0.00002 ? 0 : fruitless + dt
+        if (was > 0.8 && fruitless > 1.6) {
+          screen.hint('So close! Press <kbd>Q</kbd> to find the last bits', 6)
+          fruitless = -8 // leave the hint up a while
+        } else if (!stuck && time - lastStuck > 6 && fruitless >= 0) screen.dismissHint()
         const flick = new THREE.Vector3(dx, 0, dy).multiplyScalar(0.35 / Math.max(dt, 0.001)).clampLength(0, 1.6)
-        const amount = gained * 260
-        particles.dust(at, flick, Math.floor(amount + Math.random()))
-        if (Math.random() < dt * (4 + speed * 5)) particles.bubbles(at, 1, 0.5)
+        const amount = Math.floor(gained * { desk: 260, rug: 90, ceiling: 420 }[id] + Math.random())
+        if (id === 'ceiling') {
+          particles.fluff(at, flick.multiplyScalar(0.6), amount)
+          if (amount && Math.random() < 0.4) particles.dust(at, new THREE.Vector3(), 1)
+        } else particles.dust(at, flick, amount)
+        if (id === 'desk' && Math.random() < dt * (4 + speed * 5)) particles.bubbles(at, 1, 0.5)
         if (gained < 0.0004 && speed > 0.5 && Math.random() < dt * 9) particles.stars(at, 1, 0.2)
-      } else if (Math.random() < speed * dt * 9) particles.stars(desk.toWorld(wiped, 0.03), 1, 0.25)
+      } else if (Math.random() < speed * dt * 9) particles.stars(at, 1, 0.25)
       if (speed > 0.35) {
         const [hx, hy] = [dx, dy].map((d) => d / (Math.hypot(dx, dy) || 1))
         if (heading.x * hx + heading.y * hy < 0.1) {
-          sound.squeak(session.cleanliness('desk'))
-          if (cleaning && Math.random() < 0.13) sound.giggle(290 + Math.random() * 80)
+          sound.squeak(session.cleanliness(id))
+          if (was < 1 && Math.random() < 0.13) {
+            if (id === 'desk') sound.giggle(290 + Math.random() * 80)
+            if (id === 'rug') sound.giggle(170 + Math.random() * 40)
+          }
         }
         heading.set(hx, hy)
       }
     }
     // A little circling when you hold still, so the hand always looks busy.
-    const idle = calm ? 0 : Math.max(0, 1 - speed * 2.5) * 0.02
-    const spot = [wiped[0] + Math.cos(time * 19) * idle, wiped[1] + Math.sin(time * 19) * idle]
-    wipe = { at: desk.toWorld(spot, 0.05), drag: [dx / Math.max(dt, 0.001) * 0.03, dy / Math.max(dt, 0.001) * 0.03] }
+    const idle = calm || tool !== 'rag' ? 0 : Math.max(0, 1 - speed * 2.5) * 0.02
+    const held = [spot[0] + Math.cos(time * 19) * idle, spot[1] + Math.sin(time * 19) * idle]
+    wipe = {
+      at: place.toWorld(held, tool === 'vacuum' ? 0 : 0.05),
+      drag: [dx / Math.max(dt, 0.001) * 0.03, dy / Math.max(dt, 0.001) * 0.03],
+    }
   } else {
     wiped = null
     stuck = false
   }
+  const running = playing && scrub.on && tool === 'vacuum'
+  sound.vacuum(running, wipe ? Math.min(1, 0.35 + speed * 0.5) : 0)
   if (playing && squirts.on && (squirts.wait -= dt) <= 0) {
     squirts.wait += SQUIRT
     squirt()
   }
-  sound.scrub(wipe && clean.contact > 0.5 ? speed : 0, session.cleanliness('desk'))
+  sound.scrub(wipe && clean.contact > 0.5 ? speed * { rag: 1, vacuum: 0, duster: 0.45 }[tool] : 0, wiped ? session.cleanliness(wiped.id) : 0)
 
   for (const event of session.takeEvents()) {
-    if (event.type === 'said') screen.say(DESKMOND, event.text, session.cleanliness('desk') === 1)
+    const place = places[event.surface]
+    if (event.type === 'said') screen.say(place.who, event.text, session.cleanliness(event.surface) === 1)
     if (event.type === 'finished') {
-      const at = wiped ?? [DESK.width / 2, DESK.height / 2]
-      desk.celebrate(at)
+      const middle = [place.size.width / 2, place.size.height / 2]
+      place.celebrate(wiped?.spot ?? middle)
       clean.cheer()
       sound.finished()
       stopScrubbing()
-      const middle = desk.toWorld([DESK.width / 2, DESK.height / 2], 0.1)
-      particles.stars(middle, 46, 1.8)
-      particles.bubbles(middle, 60, 1.7)
-      screen.hint('Spotless! Press <kbd>R</kbd> and Cleaner will mess him up again.', 12)
+      const left = unfinished()
+      for (const party of left.length ? [place] : Object.values(places)) {
+        const at = party.toWorld([party.size.width / 2, party.size.height / 2], 0.1)
+        particles.stars(at, left.length ? 46 : 30, 1.8)
+        particles.bubbles(at, left.length ? 60 : 50, 1.7)
+      }
+      if (left.length) screen.hint(NEXT[left[0]], 14)
+      else screen.hint('The WHOLE ROOM is spotless! Press <kbd>R</kbd> and Cleaner will mess it all up again.', 14)
     }
   }
 
-  // Deskmond gets chatty if you just stand there.
-  quiet = playing && !wipe && !screen.busy && session.cleanliness('desk') < 1 ? quiet + dt : 0
+  // Whoever is still dirty gets chatty if you just stand there.
+  const dirty = unfinished()
+  quiet = playing && !wipe && !screen.busy && dirty.length ? quiet + dt : 0
   if (quiet > (waits ? 16 : 7)) {
-    screen.say(DESKMOND, pick(DESKMOND.waiting, waits++))
+    const { who } = places[pick(dirty, waits++)]
+    screen.say(who, nextLine(who, 'waiting'))
     quiet = 0
   }
 
   clean.update(dt, {
     walk, wipe, scrubbing: speed > 0.2, calm,
-    aimAt: tool === 'spray' && playing ? (target ? desk.toWorld(target) : ray.origin.clone().addScaledVector(ray.direction, 2.2)) : null,
+    aimAt: tool === 'spray' && playing ? (hit ? places[hit.id].toWorld(hit.spot) : ray.origin.clone().addScaledVector(ray.direction, 2.2)) : null,
+    reach: wipe ? { at: wipe.at, grounded: true } : restingReach(ray, hit, fits),
+    running, webs: session.cleanliness('ceiling') % 1, // he shakes the duster out when it's all done
     onStep: () => sound.footstep(),
     onLand: () => {
       sound.thud(0.22)
@@ -399,13 +539,16 @@ function tick(dt) {
     },
   })
   camera.getWorldDirection(world.gaze)
-  world.lookAt.copy(wipe ? wipe.at : camera.position)
+  world.lookAt.copy(wipe ? wipe.at : running ? clean.tip : camera.position)
   const mouth = screen.update(dt)
-  desk.talking = mouth.speaker === DESKMOND ? mouth.open : 0
-  desk.update(dt, { lookAt: world.lookAt, camera, calm })
+  const nozzle = running && clean.tip.y < 0.3 ? clean.tip : null
+  for (const place of Object.values(places)) {
+    place.talking = mouth.speaker === place.who ? mouth.open : 0
+    place.update(dt, { lookAt: world.lookAt, camera, calm, nozzle })
+  }
   room.update(dt, time, world)
   particles.update(dt, camera)
-  screen.aim(Boolean(target) || Boolean(playing && pokeTarget(ray)), target ? session.cleanliness('desk') : 0, locked ? undefined : [cursor.x, cursor.y])
+  screen.aim(Boolean(hit) || Boolean(playing && pokeTarget(ray)), hit ? session.cleanliness(hit.id) : 0, locked ? undefined : [cursor.x, cursor.y])
   sound.update()
 }
 
@@ -424,12 +567,13 @@ renderer.setAnimationLoop((now) => {
   }
 })
 renderer.domElement.addEventListener('webglcontextlost', () => pause())
+renderer.compile(scene, camera) // get every tool ready now, so none of them stutters when first picked up
 screen.ready()
 
 // A test helper that only exists while making the game.
 if (['localhost', '127.0.0.1'].includes(location.hostname)) {
   window.testing = {
-    clean, desk, room, choose, squirts, screen, renderer, scene, camera, scrub, cursor,
+    clean, desk, rug, ceiling, room, places, particles, choose, squirts, screen, renderer, scene, camera, scrub, cursor,
     session: () => session,
     run(seconds, fps = 60) {
       for (let i = 0; i < seconds * fps; i++) tick(1 / fps)

@@ -118,10 +118,10 @@ test('a dry rag cannot shift sticky jam, but wipes it once it has been sprayed',
 
 test('the rag gets stuck on dry jam, but not on dust or on foamy jam', () => {
   const game = newGame(jammy)
-  assert.equal(scrub(game, 0.4, 0.5, 0.01).stuck, false)
-  assert.equal(scrub(game, 1.5, 0.5, 0.01).stuck, true)
+  assert.equal(scrub(game, 0.4, 0.5, 0.01).problem, null)
+  assert.equal(scrub(game, 1.5, 0.5, 0.01).problem, 'sticky')
   spray(game, 1.5, 0.5)
-  assert.equal(scrub(game, 1.5, 0.5, 0.01).stuck, false)
+  assert.equal(scrub(game, 1.5, 0.5, 0.01).problem, null)
 })
 
 test('spraying leaves foam but cleans nothing by itself', () => {
@@ -147,4 +147,51 @@ test('a table never finishes itself while its sticky dirt has not been sprayed, 
   spray(game, 1.5, 0.5)
   cleanUntil(game, 1)
   assert.equal(game.cleanliness('table'), 1)
+})
+
+const rug = { id: 'rug', width: 2, height: 1, mess: 'crumbs', dirt: () => 1 }
+const use = (game, tool, surface, from, to = from, dt = 1) => game.stroke({ surface, tool, from, to, dt })
+
+test('each tool only removes the mess it suits, and says so otherwise', () => {
+  const game = createSession({ surfaces: [table, rug] })
+  const spot = [0.5, 0.5]
+  assert.equal(use(game, 'rag', 'rug', spot).problem, 'wrong tool')
+  assert.equal(use(game, 'spray', 'rug', spot).problem, 'wrong tool')
+  assert.equal(use(game, 'duster', 'rug', spot).problem, 'wrong tool')
+  assert.equal(game.dirtAt('rug', ...spot), 1)
+  assert.equal(use(game, 'vacuum', 'table', spot).problem, 'wrong tool')
+  assert.equal(game.dirtAt('table', ...spot), 1)
+
+  assert.equal(use(game, 'vacuum', 'rug', spot).problem, null)
+  assert.equal(game.dirtAt('rug', ...spot), 0)
+})
+
+test('the ceiling is too high for the rag, but the long duster reaches it', () => {
+  const ceiling = { id: 'ceiling', width: 2, height: 1, mess: 'cobwebs', up: 2.75, dirt: () => 1 }
+  const game = createSession({ surfaces: [ceiling] })
+  assert.equal(use(game, 'rag', 'ceiling', [0.5, 0.5]).problem, 'too high')
+  assert.equal(use(game, 'vacuum', 'ceiling', [0.5, 0.5]).problem, 'too high')
+  assert.equal(game.dirtAt('ceiling', 0.5, 0.5), 1)
+  assert.equal(use(game, 'duster', 'ceiling', [0.5, 0.5]).problem, null)
+  assert.equal(game.dirtAt('ceiling', 0.5, 0.5), 0)
+})
+
+const push = (game, from, to) => use(game, 'vacuum', 'rug', from, to, 0.2)
+
+test('vacuuming leaves a line that points the way you pushed, and pulling back flips it', () => {
+  const game = createSession({ surfaces: [rug] })
+  assert.equal(game.lineAt('rug', 1, 0.5), null)
+  push(game, [0.5, 0.5], [1.5, 0.5])
+  assert.deepEqual(game.lineAt('rug', 1, 0.5), [1, 0])
+  assert.equal(game.lineAt('rug', 1, 0.9), null)
+  push(game, [1.5, 0.5], [0.5, 0.5])
+  assert.deepEqual(game.lineAt('rug', 1, 0.5), [-1, 0])
+})
+
+test('a clean rug still takes new lines, so you can show off', () => {
+  const game = createSession({ surfaces: [rug] })
+  for (let pass = 0; pass < 6; pass++) for (let y = 0.05; y < 1; y += 0.1) push(game, [0, y], [2, y])
+  assert.equal(game.cleanliness('rug'), 1)
+  push(game, [1, 0.1], [1, 0.9])
+  assert.deepEqual(game.lineAt('rug', 1, 0.5), [0, 1])
 })

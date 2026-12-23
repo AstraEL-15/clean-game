@@ -8,6 +8,8 @@ export function createSound() {
   let master
   let noise
   let scrub
+  let vacuum
+  let lastRattle = 0
   let volume = 0.7
   let step = 0
   let beat = 0
@@ -37,6 +39,35 @@ export function createSound() {
     source.connect(band).connect(gain).connect(master)
     source.start()
     scrub = { band, gain }
+    // The vacuum's motor: a grumpy hum plus rushing air.
+    const motor = audio.createGain()
+    motor.gain.value = 0
+    motor.connect(master)
+    const hum = [1, 2.02, 3.01].map((times, i) => {
+      const wave = audio.createOscillator()
+      const level = audio.createGain()
+      const soft = audio.createBiquadFilter()
+      soft.type = 'lowpass'
+      soft.frequency.value = 900
+      wave.type = i ? 'sawtooth' : 'triangle'
+      wave.frequency.value = 40 * times
+      level.gain.value = [0.5, 0.12, 0.05][i]
+      wave.connect(soft).connect(level).connect(motor)
+      wave.start()
+      return { wave, times }
+    })
+    const air = audio.createBufferSource()
+    const airBand = audio.createBiquadFilter()
+    const airLevel = audio.createGain()
+    air.buffer = noise
+    air.loop = true
+    airBand.type = 'bandpass'
+    airBand.frequency.value = 1100
+    airBand.Q.value = 0.5
+    airLevel.gain.value = 0.42
+    air.connect(airBand).connect(airLevel).connect(motor)
+    air.start()
+    vacuum = { motor, hum, airBand }
     nextBeat = audio.currentTime + 0.3
   }
 
@@ -91,6 +122,28 @@ export function createSound() {
     setVolume(value) {
       volume = value
       if (master) master.gain.setTargetAtTime(value, audio.currentTime, 0.03)
+    },
+
+    // Spins up and winds down. load: 0 to 1, how much it is working.
+    vacuum(running, load) {
+      if (!vacuum) return
+      const t = audio.currentTime
+      vacuum.motor.gain.setTargetAtTime(running ? 0.2 : 0, t, running ? 0.06 : 0.16)
+      for (const { wave, times } of vacuum.hum) wave.frequency.setTargetAtTime((running ? 112 - 18 * load : 36) * times, t, running ? 0.09 : 0.2)
+      vacuum.airBand.frequency.setTargetAtTime(1000 + 900 * load, t, 0.05)
+    },
+    // A crumb rattling up the pipe.
+    rattle() {
+      if (!audio || audio.currentTime - lastRattle < 0.022) return
+      lastRattle = audio.currentTime
+      const hz = 900 + Math.random() * 1500
+      tone({ from: hz, to: hz * 1.6, length: 0.045, loud: 0.11, type: 'square', vowel: [[1800, 1.2], [3600, 0.8]] })
+      tone({ from: hz * 0.5, to: hz * 0.8, after: 0.05, length: 0.04, loud: 0.05, type: 'triangle' })
+    },
+    // Someone nearly eaten by the vacuum.
+    slurp() {
+      tone({ from: 180, to: 900, length: 0.28, loud: 0.2, type: 'sawtooth', vowel: [[700, 1.4], [1900, 0.9]] })
+      tone({ from: 1100, to: 260, after: 0.3, length: 0.09, loud: 0.16, type: 'triangle' })
     },
 
     // speed in meters per second; cleanliness lifts the pitch

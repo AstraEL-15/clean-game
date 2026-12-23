@@ -91,7 +91,11 @@ export function createParticles(scene) {
   const mist = new Pool(new THREE.SphereGeometry(1, 8, 6), new THREE.MeshBasicMaterial({ color: 0xe4faff, transparent: true, opacity: 0.8, depthWrite: false }), 220, {
     gravity: -1.2, shape: (t) => 0.5 + t,
   })
-  const pools = [bubbles, dust, stars, mist]
+  // Bits of cobweb, drifting down slowly.
+  const fluff = new Pool(new THREE.IcosahedronGeometry(1, 1), toon(0xe9dcf2, { grain: 0.5, rim: 0.6 }), 110, {
+    gravity: -0.9, drag: 1.5, wobble: 0.5, shape: (t) => popIn(t) * (1 - t ** 4),
+  })
+  const pools = [bubbles, dust, stars, mist, fluff]
   for (const pool of pools) scene.add(pool.mesh)
   bubbles.mesh.renderOrder = 3
 
@@ -105,6 +109,9 @@ export function createParticles(scene) {
     },
     stars(at, count, spread = 1) {
       for (let i = 0; i < count; i++) stars.add(at.clone().add(scatter(spread, 0.1, spread * 0.5)), scatter(1, 1.5, 1), 0.4 + Math.random() * 0.7, 0.025 + Math.random() * 0.05)
+    },
+    fluff(at, push, count) {
+      for (let i = 0; i < count; i++) fluff.add(at.clone().add(scatter(0.24, -0.06, 0.24)), scatter(0.5, -0.3, 0.5).add(push), 1 + Math.random() * 1.2, 0.006 + Math.random() ** 2 * 0.02)
     },
     // A cone of droplets that lands on the target.
     mist(from, to, count = 26) {

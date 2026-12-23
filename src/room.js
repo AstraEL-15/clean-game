@@ -372,12 +372,6 @@ export function createRoom(scene) {
   add(bulb)
   updates.push((dt, t) => bulb.rotation.set(Math.sin(t * 0.9) * 0.05, 0, Math.sin(t * 1.17) * 0.07))
 
-  // Fluffy round rug.
-  const rug = add(mesh(lumpy(new THREE.CylinderGeometry(1.02, 1.08, 0.05, 48, 1), 0.02, 7), toon(COLORS.pink, { grain: 0.7 }), [0.1, 0.02, 0.35]))
-  rug.scale.set(1.25, 1, 0.8)
-  const rugRing = add(mesh(new THREE.TorusGeometry(0.7, 0.035, 8, 48), toon(COLORS.cream, { grain: 0.6 }), [0.1, 0.045, 0.35], [Math.PI / 2, 0, 0]))
-  rugRing.scale.set(1.25, 0.8, 0.5)
-
   // Washington, a washing machine with a big appetite.
   {
     const enamel = toon(0xf3f8ff)

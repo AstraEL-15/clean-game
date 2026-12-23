@@ -6,18 +6,23 @@ const FINISHES_ITSELF_AT = 0.95
 const SOAKED = 0.3 // how foamy sticky dirt must be before it lets go
 const STUCK_AT = 0.3 // how much of the rag must be on dry stickiness before it won't budge
 
+// Each tool suits one kind of mess and does nothing to the others.
 const TOOLS = {
   // Rubbing in place cleans by time. Moving cleans by distance, so quick swipes count too.
-  rag: { radius: 0.115, perSecond: 2, perMeter: 6.6, touch: wipe },
-  spray: { radius: 0.17, perSecond: 6, perMeter: 0, touch: soak },
+  rag: { suits: 'dust', reachesUp: 2.2, radius: 0.115, perSecond: 2, perMeter: 6.6, touch: wipe },
+  spray: { suits: 'dust', reachesUp: 2.2, radius: 0.17, perSecond: 6, perMeter: 0, touch: soak },
+  vacuum: { suits: 'crumbs', reachesUp: 1.2, radius: 0.15, perSecond: 5, perMeter: 10, touch: wipe, combs: true },
+  duster: { suits: 'cobwebs', reachesUp: 4, radius: 0.2, perSecond: 3, perMeter: 9, touch: wipe },
 }
 
-function createGrid({ id, width, height, dirt, sticky = () => false, lines = [] }) {
+// up: how many meters above the floor the surface is.
+function createGrid({ id, width, height, mess = 'dust', up = 0, dirt, sticky = () => false, lines: speech = [] }) {
   const cols = Math.round(width * CELLS_PER_METER)
   const rows = Math.round(height * CELLS_PER_METER)
   const cells = new Float32Array(cols * rows)
   const glued = new Uint8Array(cols * rows)
   const foam = new Float32Array(cols * rows)
+  const lines = new Float32Array(cols * rows * 2) // which way the carpet was last brushed
   for (let row = 0; row < rows; row++) {
     for (let col = 0; col < cols; col++) {
       const x = (col + 0.5) / CELLS_PER_METER
@@ -28,7 +33,7 @@ function createGrid({ id, width, height, dirt, sticky = () => false, lines = [] 
   }
   const total = cells.reduce((sum, cell) => sum + cell, 0)
   const gluedTotal = cells.reduce((sum, cell, i) => sum + cell * glued[i], 0)
-  return { id, cols, rows, cells, glued, foam, total, left: total, gluedTotal, gluedLeft: gluedTotal, finished: false, linesLeft: [...lines] }
+  return { id, mess, up, cols, rows, cells, glued, foam, lines, total, left: total, gluedTotal, gluedLeft: gluedTotal, finished: false, linesLeft: [...speech] }
 }
 
 // Returns true where the dirt is too sticky to move.
@@ -45,29 +50,43 @@ function soak(grid, i, amount) {
   grid.foam[i] = Math.min(1, grid.foam[i] + amount)
 }
 
+// Lays the carpet down in one direction, the way a vacuum does.
+function comb(grid, x, y, radius, [dx, dy]) {
+  eachCell(grid, x, y, radius, (i) => {
+    grid.lines[i * 2] = dx
+    grid.lines[i * 2 + 1] = dy
+  })
+}
+
 // Returns how much of the tool was held fast, from 0 to 1.
 function press(grid, x, y, { radius, touch }, amount) {
   let held = 0
   let touched = 0
+  eachCell(grid, x, y, radius, (i, distance) => {
+    const softness = Math.min(1, (1 - distance) * 2.5) // full strength in the middle, gentle at the rim
+    touched++
+    if (touch(grid, i, amount * softness)) held++
+  })
+  return touched ? held / touched : 0
+}
+
+// Visits every cell under a round tool. Distance runs from 0 in the middle to 1 at the rim.
+function eachCell(grid, x, y, radius, visit) {
   const cx = x * CELLS_PER_METER
   const cy = y * CELLS_PER_METER
   const r = radius * CELLS_PER_METER
   for (let row = Math.max(0, Math.floor(cy - r)); row < Math.min(grid.rows, cy + r); row++) {
     for (let col = Math.max(0, Math.floor(cx - r)); col < Math.min(grid.cols, cx + r); col++) {
       const distance = Math.hypot(col + 0.5 - cx, row + 0.5 - cy) / r
-      if (distance >= 1) continue
-      const softness = Math.min(1, (1 - distance) * 2.5) // full strength in the middle, gentle at the rim
-      touched++
-      if (touch(grid, row * grid.cols + col, amount * softness)) held++
+      if (distance < 1) visit(row * grid.cols + col, distance)
     }
   }
-  return touched ? held / touched : 0
 }
 
-function at(grid, layer, x, y) {
+function cellAt(grid, x, y) {
   const col = Math.min(grid.cols - 1, Math.floor(x * CELLS_PER_METER))
   const row = Math.min(grid.rows - 1, Math.floor(y * CELLS_PER_METER))
-  return grid[layer][row * grid.cols + col]
+  return row * grid.cols + col
 }
 
 export function createSession({ surfaces }) {
@@ -95,27 +114,32 @@ export function createSession({ surfaces }) {
   }
 
   return {
+    // Uses a tool from one spot to another. Says what went wrong, if anything: 'too high', 'wrong tool' or 'sticky'.
     stroke({ surface, tool, from, to, dt }) {
-      const { radius, perSecond, perMeter } = TOOLS[tool]
+      const { suits, reachesUp, radius, perSecond, perMeter, combs } = TOOLS[tool]
       const grid = grids.get(surface)
-      if (grid.finished) return { stuck: false }
+      if (grid.up > reachesUp) return { problem: 'too high' }
+      if (suits !== grid.mess) return { problem: 'wrong tool' }
       let held = 0
       const distance = Math.hypot(to[0] - from[0], to[1] - from[1])
       const steps = Math.max(1, Math.ceil(distance / (radius / 5)))
       const amount = (perSecond * dt + perMeter * distance) / steps
       for (let step = 1; step <= steps; step++) {
         const t = step / steps
-        held = press(grid, from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t, TOOLS[tool], amount)
+        const x = from[0] + (to[0] - from[0]) * t
+        const y = from[1] + (to[1] - from[1]) * t
+        if (combs && distance > 0) comb(grid, x, y, radius, [(to[0] - from[0]) / distance, (to[1] - from[1]) / distance])
+        if (!grid.finished) held = press(grid, x, y, TOOLS[tool], amount)
       }
-      if (nearlyDone(grid)) finish(grid)
+      if (!grid.finished && nearlyDone(grid)) finish(grid)
       speak(grid)
-      return { stuck: held > STUCK_AT }
+      return { problem: held > STUCK_AT ? 'sticky' : null }
     },
 
     // The live dirt picture, for drawing only.
     dirtPicture(surface) {
-      const { cols, rows, cells, foam } = grids.get(surface)
-      return { cols, rows, cells, foam }
+      const { cols, rows, cells, foam, lines } = grids.get(surface)
+      return { cols, rows, cells, foam, lines }
     },
 
     cleanliness: (surface) => cleanliness(grids.get(surface)),
@@ -126,7 +150,15 @@ export function createSession({ surfaces }) {
       return taken
     },
 
-    dirtAt: (surface, x, y) => at(grids.get(surface), 'cells', x, y),
-    foamAt: (surface, x, y) => at(grids.get(surface), 'foam', x, y),
+    dirtAt: (surface, x, y) => grids.get(surface).cells[cellAt(grids.get(surface), x, y)],
+    foamAt: (surface, x, y) => grids.get(surface).foam[cellAt(grids.get(surface), x, y)],
+
+    // The direction the carpet was last vacuumed in, or null if it never was.
+    lineAt(surface, x, y) {
+      const grid = grids.get(surface)
+      const i = cellAt(grid, x, y) * 2
+      const [dx, dy] = [grid.lines[i], grid.lines[i + 1]]
+      return dx || dy ? [dx, dy] : null
+    },
   }
 }

@@ -1,6 +1,7 @@
 // Clean himself: walking, jumping, looking, and two stretchy arms in big rubber gloves.
 import * as THREE from 'three'
 import { COLORS, Spring, box, clamp, ease, group, mesh, smooth, toon } from './look.js'
+import { createDuster, createVacuum } from './tools.js'
 
 const EYES = 1.36
 const RADIUS = 0.26
@@ -8,11 +9,12 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
 
 // A bendy arm: a tube along a curve, reshaped every frame.
 class NoodleArm extends THREE.Mesh {
-  constructor(material) {
+  constructor(material, thick = 0.05) {
     const around = 22
     const along = 18
     super(new THREE.CylinderGeometry(1, 1, 1, around, along, true), material)
     this.around = around
+    this.thick = thick
     this.along = along
     this.castShadow = true
     this.frustumCulled = false
@@ -33,7 +35,7 @@ class NoodleArm extends THREE.Mesh {
       at(Math.min(1, t + 0.02), ahead).sub(at(Math.max(0, t - 0.02), side)).normalize()
       side.crossVectors(ahead, Math.abs(ahead.y) > 0.95 ? V(1, 0, 0) : V(0, 1, 0)).normalize()
       up.crossVectors(side, ahead)
-      const thick = 0.05 - 0.012 * Math.sin(t * Math.PI)
+      const thick = this.thick * (1 - 0.24 * Math.sin(t * Math.PI))
       for (let k = 0; k <= this.around; k++) {
         const a = (k / this.around) * Math.PI * 2
         const nx = side.x * Math.cos(a) + up.x * Math.sin(a)
@@ -162,6 +164,18 @@ export function createClean(scene, camera, room, colliders) {
   const NOZZLE = V(0, 0.135, -0.19)
   let tool = 'rag'
   let swap = 0
+  // The long tools live in the room, held at one end.
+  const longTools = { vacuum: createVacuum(), duster: createDuster() }
+  const hose = new NoodleArm(toon(COLORS.ink, { rim: 0.7 }), 0.028)
+  for (const { root } of Object.values(longTools)) {
+    root.visible = false
+    scene.add(root)
+  }
+  hose.visible = false
+  scene.add(hose)
+  const tip = V()
+  const grip = V()
+  const reachGoal = V()
   const recoil = new Spring(0, 320, 15)
   const toTarget = new THREE.Matrix4()
 
@@ -208,6 +222,8 @@ export function createClean(scene, camera, room, colliders) {
     body,
     look,
     get contact() { return contact },
+    tip,
+    gulp: () => longTools.vacuum.gulp(),
     turn(dx, dy) {
       look.yaw -= dx
       look.pitch = clamp(look.pitch - dy, -1.35, 1.25)
@@ -238,7 +254,8 @@ export function createClean(scene, camera, room, colliders) {
 
     // wipe: { at: world point, drag: [dx, dz] } while scrubbing, otherwise null.
     // aimAt: the point the spray bottle should face, if any.
-    update(dt, { walk, wipe, aimAt, scrubbing, calm, onStep, onLand }) {
+    // reach: { at, grounded } where the end of a long tool should go. running: the trigger is held. webs: how full the duster is.
+    update(dt, { walk, wipe, aimAt, reach, running, webs, scrubbing, calm, onStep, onLand }) {
       time += dt
       const steps = Math.max(1, Math.ceil(dt / 0.012))
       const length = Math.hypot(walk.x, walk.z) || 1
@@ -278,17 +295,25 @@ export function createClean(scene, camera, room, colliders) {
       right.set(1, 0, 0).applyQuaternion(camera.quaternion)
       forward.set(0, 0, -1).applyQuaternion(camera.quaternion)
 
-      contact = ease(contact, wipe ? 1 : 0, wipe ? 26 : 12, dt)
-      cheer = Math.max(0, cheer - dt)
+      const long = longTools[tool]
+      const arrived = !long || (wipe && tip.distanceTo(wipe.at) < 0.14)
+      contact = ease(contact, wipe && arrived ? 1 : 0, wipe ? 26 : 12, dt)
+      cheer = Math.max(0, cheer - dt * (wipe || running ? 14 : 1)) // back to work cuts the party short
       jab = Math.max(0, jab - dt * 3.4)
       swap = Math.max(0, swap - dt * 4.5)
       if (swap < 0.5) {
         rag.visible = tool === 'rag'
         bottle.visible = tool === 'spray'
+        for (const [name, { root }] of Object.entries(longTools)) {
+          if (name === tool && !root.visible) tip.copy(arms[0].place).addScaledVector(forward, 0.3)
+          root.visible = name === tool
+        }
+        hose.visible = tool === 'vacuum'
       }
       const kick = recoil.update(dt)
       trigger.rotation.x = clamp(kick * 4, 0, 0.6)
       const spraying = main => main && bottle.visible
+      const holding = main => main && Boolean(long) && swap < 0.5 // the far end of a long tool
       const joy = smooth(0, 0.35, cheer) * smooth(2.4, 2.15, cheer)
       drag.x = ease(drag.x, wipe ? clamp(wipe.drag[0], -0.09, 0.09) : 0, 20, dt)
       drag.z = ease(drag.z, wipe ? clamp(wipe.drag[1], -0.09, 0.09) : 0, 20, dt)
@@ -319,6 +344,11 @@ export function createClean(scene, camera, room, colliders) {
           goal.y += 0.04 + kick * 0.12
           goal.z += kick * 0.35
         }
+        if (holding(main)) {
+          goal.x -= 0.05
+          goal.y += tool === 'duster' ? 0.02 : -0.03
+          goal.z += 0.1
+        }
         goal.applyMatrix4(camera.matrixWorld)
         tilt.set(0.35 + joy * 0.95, side * 0.22 + (main ? 0 : -Math.sin(jab * Math.PI) * 0.2), -side * 0.25 + joy * Math.sin(time * 12) * 0.35)
         if (spraying(main) && !joy) tilt.set(kick * 0.9, 0.12, -0.06)
@@ -328,7 +358,12 @@ export function createClean(scene, camera, room, colliders) {
           turn.setFromRotationMatrix(toTarget).multiply(tiltTurn.setFromEuler(tilt.set(kick * 0.9, 0, 0)))
         }
 
-        if (main && contact > 0.001) {
+        if (holding(main)) {
+          toTarget.lookAt(place, tip, up)
+          turn.setFromRotationMatrix(toTarget)
+        }
+
+        if (main && !long && contact > 0.001) {
           if (wipe) arm.surface = wipe.at.clone()
           if (arm.surface) {
             goal.lerp(arm.surface, contact)
@@ -338,13 +373,13 @@ export function createClean(scene, camera, room, colliders) {
           }
         }
         // Near-instant on the desk so the rag is always where the cleaning is; loose and bouncy otherwise.
-        const grip = main ? 24 + 60 * contact : 24
-        place.x = ease(place.x, goal.x, grip, dt)
-        place.y = ease(place.y, goal.y, grip, dt)
-        place.z = ease(place.z, goal.z, grip, dt)
+        const hold = main && !long ? 24 + 60 * contact : 24
+        place.x = ease(place.x, goal.x, hold, dt)
+        place.y = ease(place.y, goal.y, hold, dt)
+        place.z = ease(place.z, goal.z, hold, dt)
         hand.position.copy(place)
         hand.quaternion.slerp(turn, 1 - Math.exp(-26 * dt))
-        arm.pose(spraying(main) ? 0.95 + kick - 0.8 * joy : main ? 0.55 - 0.35 * contact - 0.3 * joy : 0.32 - 0.3 * joy - 0.2 * jab, time, 0.05 + 0.4 * joy)
+        arm.pose(spraying(main) ? 0.95 + kick - 0.8 * joy : holding(main) ? 1.35 : main ? 0.55 - 0.35 * contact - 0.3 * joy : 0.32 - 0.3 * joy - 0.2 * jab, time, 0.05 + 0.4 * joy)
 
         const wrist = V(0, 0, 0.115).applyQuaternion(hand.quaternion).add(place)
         const shoulder = camera.position.clone().addScaledVector(right, side * 0.3).addScaledVector(forward, -0.05)
@@ -355,7 +390,27 @@ export function createClean(scene, camera, room, colliders) {
         bend.addScaledVector(right, side * 0.03 * Math.sin(time * 3))
         arm.arm.stretch(shoulder, bend, wrist)
       }
-      rag.drape(contact, time, drag.x, drag.z, arms[0].sway.value * 0.1 + Math.sin(stride) * 0.05 * sway)
+      if (long && swap < 0.5) {
+        const { hand, place } = arms[0]
+        if (joy > 0.01) { // waves it about like a flag
+          reachGoal.copy(camera.position).addScaledVector(forward, 1.15).addScaledVector(right, 0.25 + 0.3 * Math.sin(time * 9))
+          reachGoal.y += 0.12 + 0.1 * Math.sin(time * 18)
+          reachGoal.lerp(reach.at, 1 - joy)
+        } else reachGoal.copy(reach.at)
+        const quick = wipe ? 38 : 13
+        tip.set(ease(tip.x, reachGoal.x, quick, dt), ease(tip.y, reachGoal.y, quick, dt), ease(tip.z, reachGoal.z, quick, dt))
+        hand.updateMatrixWorld()
+        hand.localToWorld(grip.set(0, -0.052, -0.02))
+        long.place(dt, { hand: grip, tip, camera, running, calm, webs, drag, pressed: contact, grounded: reach.grounded && joy < 0.01 })
+        if (tool === 'vacuum') {
+          const away = camera.position.clone().addScaledVector(right, 0.5).addScaledVector(forward, -0.35)
+          away.y -= 0.95
+          const loop = place.clone().addScaledVector(right, 0.42).addScaledVector(forward, -0.12)
+          loop.y -= 0.32 + 0.02 * Math.sin(time * 40) * (running ? 1 : 0)
+          hose.stretch(away, loop, hand.localToWorld(grip.set(0, -0.052, 0.07)))
+        }
+      }
+      rag.drape(long ? 0 : contact, time, drag.x, drag.z, arms[0].sway.value * 0.1 + Math.sin(stride) * 0.05 * sway)
     },
   }
 }

@@ -10,6 +10,7 @@ export function createScreen({ onStart, onSpeed, onVolume, onLetter }) {
   const queue = []
   let line = null
   let hintTime = 0
+  let paused = true
 
   find('go').addEventListener('click', onStart)
   find('speed').addEventListener('input', (event) => onSpeed(+event.target.value))
@@ -26,11 +27,12 @@ export function createScreen({ onStart, onSpeed, onVolume, onLetter }) {
       find('blurb').textContent = message
       find('go').hidden = true
     },
-    menu(open, paused) {
+    menu(open, onBreak) {
       find('menu').hidden = !open
+      says.hidden = hint.hidden = paused = open // speech waits, so nobody's joke gets lost
       aim.toggleAttribute('hidden', open)
       find('tools').hidden = open
-      if (paused) {
+      if (onBreak) {
         find('title').textContent = 'Tea break'
         find('blurb').textContent = 'The dirt will wait. It has nowhere to be.'
         find('go').textContent = 'Back to work'
@@ -61,6 +63,7 @@ export function createScreen({ onStart, onSpeed, onVolume, onLetter }) {
     },
     // Returns who is talking and how open their mouth is.
     update(dt) {
+      if (paused) return { speaker: null, open: 0 }
       if (hintTime > 0 && (hintTime -= dt) <= 0) hint.classList.remove('on')
       if (!line && queue.length) {
         line = queue.shift()
