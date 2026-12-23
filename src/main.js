@@ -1,16 +1,13 @@
-// Puts it all together: input, the rules, the room, Clean and the sounds.
+// Puts it all together: input, the rules, the places to be, Clean and the sounds.
 import * as THREE from 'three'
 import { createSession } from './session.js'
-import { BANANO, BEDWARD, BINJAMIN, CANDICE, CEILING, DESK, DESKMOND, MATT, PLAN, POSTER, RANKS, RUG, SNACKS, SOCK, WEBSTER, makeCrumbs, makeMess, makeScatter, makeWebs } from './content.js'
-import { createDesk } from './desk.js'
-import { createRug } from './rug.js'
-import { createCeiling } from './ceiling.js'
-import { createBin, createPointer } from './bin.js'
-import { createBed } from './bed.js'
-import { createLaundry } from './laundry.js'
+import { POSTER, RANKS } from './content.js'
+import { createPointer } from './bin.js'
 import { memory } from './memory.js'
-import { SNACK_TIME, createSnacks } from './snacks.js'
-import { createRoom } from './room.js'
+import { JOBS } from './jobs.js'
+import { createBackRoom } from './backroom.js'
+import { createGermaphobePlace } from './germaphobe.js'
+import { createCash } from './cash.js'
 import { createClean } from './clean.js'
 import { createParticles } from './particles.js'
 import { createSound } from './sound.js'
@@ -23,34 +20,10 @@ const pick = (lines, count) => lines[count % lines.length]
 const TOOLS = ['rag', 'spray', 'vacuum', 'duster']
 const FOLLOW = { rag: 34, vacuum: 15, duster: 13 } // how closely each tool keeps up with your aim
 const REACTION = { rag: 'wiped', spray: 'sprayed', vacuum: 'vacuumed', duster: 'dusted' }
-const RIGHT_TOOL = {
-  desk: 'Deskmond needs the rag. Press <kbd>1</kbd>',
-  rug: 'Crumbs need the vacuum. Press <kbd>3</kbd>',
-  ceiling: 'Too high! Press <kbd>4</kbd> for the long duster',
-}
-const NEXT = {
-  desk: 'Deskmond is still filthy. Press <kbd>1</kbd> and give him a rub',
-  rug: 'Now the rug. Press <kbd>3</kbd> and vacuum up breakfast',
-  ceiling: 'Now look up! Press <kbd>4</kbd> and dust those cobwebs',
-  laundry: 'The laundry escaped! Press <kbd>E</kbd> to grab it, then <kbd>E</kbd> to throw it in the basket',
-  bed: 'Bedward is a mess. Press <kbd>E</kbd> on his covers to pull them up',
-}
-const LEGEND = {
-  desk: '<b style="color:#4df2ff">Blue</b>: rag. <b style="color:#ff7db0">Pink</b>: spray, then rag.',
-  rug: '<b style="color:#ffd21f">Yellow</b>: vacuum.',
-  ceiling: '<b style="color:#6dff7a">Green</b>: duster.',
-  laundry: '<b style="color:#ff9d52">Orange</b>: press E.',
-  bed: '<b style="color:#ff9d52">Orange</b>: press E.',
-}
-
-const ALL_DONE = 'The WHOLE ROOM is spotless! Press <kbd>R</kbd> and Cleaner will mess it all up again.'
-
-const FULL = {
-  rag: 'Your rag is FILTHY. Click on <b>Washington</b>, the washing machine, to wash it',
-  vacuum: "The vacuum is STUFFED. Click on <b>Bin-jamin</b>, the purple bin, to empty him",
-  duster: 'The duster is all cobweb. Click on <b>Bin-jamin</b>, the purple bin, to shake it out',
-}
 const FULL_WORD = { rag: 'dirty', vacuum: 'full', duster: 'full' }
+// Every place there is, by the name it's saved under. The first one is home.
+const PLACES = { room: createBackRoom, germaphobe: createGermaphobePlace }
+const PUFFS = { dust: 260, crumbs: 90, cobwebs: 420, fog: 0 } // how much flies up as each kind of mess comes off
 const CLEAN_IT = { rag: 'wash the rag', vacuum: 'empty the vacuum', duster: 'shake out the duster' }
 
 let playing = false
@@ -93,58 +66,83 @@ renderer.toneMapping = THREE.NeutralToneMapping
 renderer.toneMappingExposure = 1.02
 document.body.prepend(renderer.domElement)
 
-const scene = new THREE.Scene()
-scene.background = new THREE.Color(0x55c8f5)
 const camera = new THREE.PerspectiveCamera(72, 1, 0.04, 30)
-const room = createRoom(scene)
-const desk = createDesk()
-const rug = createRug()
-const ceiling = createCeiling()
-const places = { desk, rug, ceiling }
-const bin = createBin()
+const crew = new THREE.Group() // whatever comes along from place to place: Clean, bubbles, the pointing arrow
+const clean = createClean(crew, camera)
+const particles = createParticles(crew)
 const pointer3d = createPointer()
-const bed = createBed()
-const laundry = createLaundry({
-  onBounce(at, bump) {
+crew.add(pointer3d.root)
+let owed = 0 // money that is still in the air
+let wages = 0 // what a customer is about to pay him, once she's done talking
+const cash = createCash(crew, (worth) => {
+  owed = Math.max(0, owed - worth)
+  sound.coin(worth)
+})
+const world = { camera, particles, sound, calm, lookAt: new THREE.Vector3(), gaze: new THREE.Vector3(), session: () => session }
+
+// Everyone works through their own lines in order, and nobody forgets which ones they told you.
+const told = new Map()
+function nextLine(who, kind) {
+  const key = `${who.name} ${kind}`
+  told.set(key, (told.get(key) ?? -1) + 1)
+  return pick(who[kind] ?? who.poked, told.get(key))
+}
+function say(who, kind, urgent = true) {
+  if (!screen.talking) screen.say(who, nextLine(who, kind), urgent) // nobody wastes a good line on a conversation
+}
+
+// What every place needs from the game.
+const mouthAt = new THREE.Vector3()
+const game = {
+  camera, cash, clean, particles, screen, sound, say, world,
+  session: () => session,
+  time: () => time,
+  // Just under Clean's nose, where snacks go.
+  mouthSpot: () => camera.localToWorld(mouthAt.set(-0.09, -0.17, -0.42)),
+  // The soap grows a bit with every bite.
+  fillUp: (bite) => (energyShown += (session.energy() - energyShown) / (3 - bite)),
+  bounced(at, bump) {
     sound.flop(Math.min(1, bump / 6))
     if (bump > 2) particles.dust(at, new THREE.Vector3(), 2)
   },
-})
-const snackKind = (item) => (item.kind === 'can' ? CANDICE : BANANO)
-const snacks = createSnacks({
-  onBite(item, count) {
-    if (item.kind === 'can') sound.glug(count)
-    else sound.bite(count)
-    particles.stars(clean.freeHandAt, 3, 0.12)
-    energyShown += (session.energy() - energyShown) / (3 - count) // the soap grows a bit with every bite
-    if (count === 2) {
-      sound.ahh()
-      particles.bubbles(clean.freeHandAt, 14, 0.8)
-    }
+  crumb() {
+    sound.rattle()
+    clean.gulp()
   },
-  // The peel sails into Bin-jamin.
-  onFling(item, flight) {
-    clean.fling()
-    sound.whoosh()
-    bin.take(world, flight + 0.1)
+  germGone(at) {
+    sound.germPop()
+    particles.stars(at, 4, 0.08)
+    particles.bubbles(at, 3, 0.5)
   },
-  onEaten: () => screen.say(BINJAMIN, nextLine(BINJAMIN, 'leftovers'), false),
-})
-scene.add(desk.root, rug.root, ceiling.root, bin.root, pointer3d.root, bed.root, laundry.root, snacks.root)
-rug.onCrumb = () => {
-  sound.rattle()
-  clean.gulp()
+  // Money flies out of a spot and into Clean's pocket. Says how long that takes.
+  pocket(from, amount) {
+    owed += amount
+    return cash.pay(from, amount)
+  },
+  // Hands over his pay the same way.
+  payUp(from) {
+    const amount = wages
+    wages = 0
+    return game.pocket(from, amount)
+  },
+  // Shows the tools he can pick from here. some: only these, while the rest are still on their way.
+  showTools(some = session.tools()) {
+    const { kept } = session.pockets()
+    screen.tools(some, kept)
+    clean.owns(kept)
+  },
+  save: () => save(),
+  visited: (name) => Boolean(records[name].room),
+  // Every surface is a chore that belongs to whoever it is.
+  choresFrom: (places) => Object.fromEntries(Object.entries(places).map(([id, place]) => {
+    const middle = [place.size.width / 2, place.size.height / 2]
+    return [id, { who: place.who, find: place.find, middle: () => place.toWorld(middle, 0.1), celebrate: (spot) => place.celebrate(spot ?? middle) }]
+  })),
 }
-ceiling.onLanded = (at) => particles.fluff(at, new THREE.Vector3(0, 0.9, 0), 4)
-desk.onGermScared = () => sound.eek()
-desk.onGermGone = (at) => {
-  sound.germPop()
-  particles.stars(at, 4, 0.08)
-  particles.bubbles(at, 3, 0.5)
-}
-const particles = createParticles(scene)
-const colliders = [...room.colliders, ...desk.colliders, bin.collider, bed.collider, snacks.collider]
-const clean = createClean(scene, camera, room.bounds, colliders)
+// Places are built the first time Clean goes there.
+const built = {}
+let at = '' // the name of the place he's in
+let home
 
 let sharpness = Math.min(devicePixelRatio, 2)
 function resize() {
@@ -159,52 +157,60 @@ resize()
 
 let session
 let toldToWipe = false
-let messes = 0 // how many rooms there have been, which also decides what the next one looks like
 let wiped = null // { id, spot }: where the tool in use is, in that surface's own coordinates
-// practice: chores Clean has ever finished, kept from one mess to the next. saved: this same mess, the way it was left last time.
-function newMess({ practice = session?.practice(), saved } = {}) {
-  const seed = messes++
-  const mess = { desk: makeMess(seed), rug: makeCrumbs(seed), ceiling: makeWebs(seed) }
-  session = createSession({
-    room: PLAN,
-    things: makeScatter(seed),
-    snacks: SNACKS,
-    practice,
-    saved,
-    surfaces: [
-      { id: 'desk', ...DESK, dirt: mess.desk.dirt, sticky: mess.desk.sticky, lines: DESKMOND.whileCleaning },
-      { id: 'rug', ...RUG, mess: 'crumbs', dirt: mess.rug.dirt, lines: MATT.whileCleaning },
-      { id: 'ceiling', ...CEILING, mess: 'cobwebs', dirt: mess.ceiling.dirt, lines: WEBSTER.whileCleaning },
-    ],
-  })
-  for (const [id, place] of Object.entries(places)) place.soil(session.dirtPicture(id), mess[id], session.cleanliness(id) === 1)
-  laundry.scatter(session.things())
-  bed.reset(session.covers(), session.cleanliness('bed') === 1)
-  snacks.restock(session.snacks())
+
+// What was saved, by name: a room each, and Clean's pockets. Kept here too, for browsers that refuse to remember.
+const records = Object.fromEntries([...Object.keys(PLACES), 'pockets'].map((name) => [name, memory.read(name)]))
+const messOf = ({ mess }) => (Number.isInteger(mess) && mess >= 0 && mess < 1e6 ? mess : 0) // which mess it is, which also decides what it looks like
+
+// Walks Clean into a place, the way he last left it. through: he came in by the door.
+function enter(name, { through = false, pockets } = {}) {
+  home?.scene.remove(crew)
+  at = name
+  home = built[name] ??= PLACES[name](game)
+  layout = layOut(home.plan)
+  home.scene.add(crew)
+  clean.enter({ bounds: home.plan.bounds, colliders: home.colliders, at: through ? home.arrive : home.start })
+  begin({ mess: messOf(records[name]), saved: records[name].room, pockets })
+  renderer.compile(home.scene, camera) // get everything ready now, so nothing stutters when it's first seen
+}
+let mess = 0
+function begin(setup) {
+  const { show, ...room } = home.open((mess = setup.mess))
+  session = createSession({ ...room, saved: setup.saved, pockets: setup.pockets })
+  show()
   energyShown = session.energy()
   promotion = null
   thrown = null
   wiped = null
   toldToWipe = false
   screen.rank(RANKS[session.rank()])
+  if (!session.tools().includes(tool)) choose('rag')
+  game.showTools()
 }
-const unfinished = () => Object.keys(chores).filter((id) => session.cleanliness(id) < 1)
+// Messes this place up again. Clean gets his breath back and clean tools, and keeps everything he earned.
+const messUp = () => begin({ mess: mess + 1, pockets: { ...session.pockets(), energy: 1, carried: {} } })
+const unfinished = () => Object.keys(home.chores).filter((id) => session.cleanliness(id) < 1)
 
-// Everyone works through their own lines in order, and nobody forgets which ones they told you.
-const told = new Map()
-
-const past = memory.read('room')
 function pickUpWhereWeLeftOff() {
-  if (Number.isInteger(past.mess) && past.mess >= 0 && past.mess < 1e6) messes = past.mess
-  if (Array.isArray(past.told)) for (const line of past.told) if (Array.isArray(line) && Number.isInteger(line[1]) && line[1] >= 0) told.set(String(line[0]), line[1])
-  newMess({ saved: past.room })
+  const { pockets, room } = records
+  const lines = pockets.told ?? room.told // older saves kept these with the room
+  if (Array.isArray(lines)) for (const line of lines) if (Array.isArray(line) && Number.isInteger(line[1]) && line[1] >= 0) told.set(String(line[0]), line[1])
+  // Only customers who exist. A damaged save could name anyone.
+  if (pockets.jobs && typeof pockets.jobs === 'object') pockets.jobs = Object.fromEntries(Object.entries(pockets.jobs).filter(([id]) => Object.hasOwn(JOBS, id)))
+  // Nobody can be at a customer's who never called.
+  const was = Object.hasOwn(PLACES, pockets.at) && pockets.jobs?.[pockets.at] ? pockets.at : 'room'
+  enter(was, { pockets })
 }
 let unsaved = 0 // seconds of play since the last save
 function save() {
   unsaved = 0
-  memory.write('room', { version: 1, mess: messes - 1, told: [...told], room: session.save() })
+  records[at] = { version: 1, mess, done: Object.keys(home.chores).filter((id) => session.cleanliness(id) === 1), room: session.save() }
+  records.pockets = { version: 1, at, told: [...told], ...session.pockets() }
+  memory.write(at, records[at])
+  memory.write('pockets', records.pockets)
 }
-const untouched = () => messes === 1 && !session.practice() && !told.size
+const untouched = () => at === 'room' && !mess && !session.practice() && !told.size
 
 function describe() {
   const rank = `Clean is ${RANKS[session.rank()]}.`
@@ -213,50 +219,99 @@ function describe() {
   screen.menuWords({
     saves: memory.works,
     fresh: untouched(),
-    ...(untouched() ? { title: 'This room is filthy', blurb: 'The desk is sticky, the rug is full of breakfast, the laundry has escaped, and somebody lives on the ceiling. Sort it all out.', go: 'Grab the rag' }
+    ...(untouched() ? home.words.fresh
       : started ? { title: 'Tea break', blurb: `The dirt will wait. It has nowhere to be. ${rank}${next}`, go: 'Back to work' }
-        : { title: 'You came back!', blurb: `${unfinished().length ? 'So did the dirt. It never left.' : 'The room is still spotless. It missed you.'} ${rank}${next}`, go: 'Back to work' }),
+        : { title: 'You came back!', blurb: `${unfinished().length ? home.words.dirty : home.words.spotless} ${rank}${next}`, go: 'Back to work' }),
   })
 }
 
 function startOver() {
-  memory.forget('room')
+  for (const name of Object.keys(records)) {
+    memory.forget(name)
+    records[name] = {}
+  }
   told.clear()
-  messes = 0
+  screen.hush()
+  onCall = null
+  cash.catchAll()
+  owed = wages = 0
   started = false
-  newMess({ practice: 0 })
+  enter('room')
   describe()
 }
-function nextLine(who, kind) {
-  const key = `${who.name} ${kind}`
-  told.set(key, (told.get(key) ?? -1) + 1)
-  return pick(who[kind] ?? who.poked, told.get(key))
+
+// --- The phone, the job's list and getting there ----------------------------
+
+let onCall = null // the job somebody is on the phone about
+let ringIn = 0
+function answer() {
+  if (onCall) return screen.hurry()
+  const job = JOBS[session.answer()]
+  if (!job) return
+  onCall = job
+  sound.pickup()
+  screen.converse(job.call.map((text) => ({ speaker: job.who, text })), {
+    onEnd() {
+      onCall = null
+      sound.hangup()
+      screen.hint(`Your first job! Go to the purple door and press <kbd>E</kbd>`, 12)
+    },
+  })
+  save()
 }
 
-const pokeables = [
-  ...room.pokeables,
-  bin,
-  bed,
-  ...snacks.pokeables,
-  {
-    who: DESKMOND, get center() { return desk.face.center }, radius: desk.face.radius,
-    react() {
-      desk.poke()
-      sound.giggle(300)
-    },
-  },
-]
-const lostSock = pokeables.find((thing) => thing.who === SOCK)
-const basketTop = new THREE.Vector3(PLAN.basket.x, PLAN.basket.rim + 0.1, PLAN.basket.z)
+// What the sticky note says: the job he's on, until he's paid and gone.
+function jobList() {
+  const [id, state] = Object.entries(session.jobs()).at(-1) ?? []
+  const job = JOBS[id]
+  if (!job || onCall) return null
+  const here = at === id
+  const did = here ? (task) => session.cleanliness(task) === 1 : (task) => Boolean(records[id].done?.includes?.(task))
+  const paid = state === 'done'
+  if (paid && (!here || mess || !job.tasks.every((task) => did(task.id)))) return null
+  return { title: job.list, pays: job.pays, paid: paid && !wages, tasks: job.tasks.map(({ id: task, words }) => ({ words, done: did(task) })) }
+}
 
-// Everything there is to do: who it belongs to, how to find it, where its middle is and how it celebrates.
-const chores = {
-  ...Object.fromEntries(Object.entries(places).map(([id, place]) => {
-    const middle = [place.size.width / 2, place.size.height / 2]
-    return [id, { who: place.who, find: place.find, middle: () => place.toWorld(middle, 0.1), celebrate: (spot) => place.celebrate(spot ?? middle) }]
-  })),
-  bed,
-  laundry: { who: SOCK, find: laundry.find, middle: () => basketTop.clone(), celebrate: () => lostSock.react(world) },
+const SUDS = 0.55 // seconds for the suds to close in, and to open up again
+let trip = null // { to, time, there } while he's on his way
+function setOff(to) {
+  save()
+  stopScrubbing()
+  keys.clear()
+  sound.door()
+  const [title, aside] = to === 'room' ? ['Walking home', "You didn't touch a single railing. She'd be proud."] : JOBS[to].walk
+  trip = { to, time: 0, there: false, words: [title, aside] }
+}
+function travel(dt) {
+  trip.time += dt
+  const { time: gone, there, to, words } = trip
+  if (!there) {
+    screen.trip(Math.min(1, gone / SUDS), words)
+    // One frame of nothing but suds first: building a whole house takes a moment.
+    if (gone < SUDS + 0.1) return
+    cash.catchAll()
+    owed = wages = 0
+    const pockets = session.pockets()
+    screen.hush()
+    screen.dismissHint()
+    enter(to, { through: true, pockets })
+    save()
+    Object.assign(trip, { there: true, time: 0 })
+    return
+  }
+  const left = 1 - Math.max(0, gone - 1.5) / SUDS
+  screen.trip(left)
+  if (left > 0) return
+  trip = null
+  sound.door()
+  home.arrived?.()
+}
+const free = () => playing && !trip // whether Clean can do anything right now
+const doorway = new THREE.Vector3()
+function doorJob(ray) {
+  const to = screen.talking ? null : home.leadsTo()
+  if (!to || !ray.intersectBox(home.door.box, doorway) || doorway.distanceTo(ray.origin) > 2.4) return null
+  return { words: to === 'room' ? 'go home' : `go to ${JOBS[to].place}`, run: () => setOff(to) }
 }
 const SQUIRT = 0.17 // seconds between squirts while you hold the trigger
 
@@ -273,10 +328,11 @@ function play() {
     renderer.domElement.requestPointerLock?.()?.catch?.(() => {})
   } catch { /* cursor mode still works */ }
   const left = unfinished()
-  if (messes === 1 && !session.cleanliness('desk')) screen.hint('Walk up to the desk, <kbd>hold click</kbd> and rub', 8)
-  else if (left.length) screen.hint(NEXT[left[0]], 8)
-  else screen.hint(ALL_DONE, 8)
-  if (untouched()) screen.say(DESKMOND, nextLine(DESKMOND, 'hello'))
+  if (!home.ready()) screen.hint(home.words.meet, 8)
+  else if (untouched()) screen.hint('Walk up to the desk, <kbd>hold click</kbd> and rub', 8)
+  else if (left.length) screen.hint(home.words.next[left[0]], 8)
+  else screen.hint(home.words.allDone, 8)
+  if (untouched()) home.hello()
 }
 
 function pause() {
@@ -298,6 +354,7 @@ function stopScrubbing() {
 
 function choose(next) {
   if (next === tool) return
+  if (!session.tools().includes(next)) return
   tool = next
   stopScrubbing()
   emptying = null
@@ -307,10 +364,10 @@ function choose(next) {
 }
 
 // What you're pointing at: a cleanable surface, or someone in front of it.
-function lookedAt(ray, deskReach) {
+function lookedAt(ray, reach) {
   let best = null
-  for (const [id, place] of Object.entries(places)) {
-    const spot = id === 'desk' ? place.aim(ray, deskReach) : place.aim(ray)
+  for (const [id, place] of Object.entries(home.places)) {
+    const spot = ['dust', 'fog'].includes(place.mess) ? place.aim(ray, reach) : place.aim(ray)
     if (!spot) continue
     const along = place.toWorld(spot).distanceTo(ray.origin)
     if (!best || along < best.along) best = { id, spot, along }
@@ -328,7 +385,7 @@ const helps = (someone) => Boolean(someone?.thing.cleans?.includes(tool)) && ses
 let emptying = null // { into, left } while the vacuum or duster is being emptied
 function cleanTool({ thing }) {
   session.freshen(tool)
-  screen.say(thing.who, nextLine(thing.who, `${tool}Cleaned`))
+  say(thing.who, `${tool}Cleaned`)
   screen.dismissHint()
   if (tool === 'rag') {
     clean.lend(1.3)
@@ -344,21 +401,22 @@ function cleanTool({ thing }) {
 // --- The free hand: grab, throw, and make the bed ---
 
 const cube = ({ minX, maxX, minZ, maxZ, top }) => new THREE.Box3(new THREE.Vector3(minX, 0, minZ), new THREE.Vector3(maxX, top, maxZ))
-const { basket: hoop } = PLAN
-const targets = {
-  basket: cube({ minX: hoop.x - hoop.radius, maxX: hoop.x + hoop.radius, minZ: hoop.z - hoop.radius, maxZ: hoop.z + hoop.radius, top: hoop.rim }),
-  bed: cube(PLAN.bed),
+// Where thrown things can come down in this place.
+function layOut({ basket, bed, bounds, solids }) {
+  const { x, z, radius, rim } = basket
+  return {
+    targets: { basket: cube({ minX: x - radius, maxX: x + radius, minZ: z - radius, maxZ: z + radius, top: rim }), ...(bed && { bed: cube(bed) }) },
+    walls: cube({ ...bounds, top: bounds.height }),
+    furniture: solids.map(cube),
+  }
 }
-const walls = cube({ ...PLAN.bounds, top: PLAN.bounds.height })
-const furniture = PLAN.solids.map(cube)
-const GOES = { basket: 'toss it in the basket', bed: 'throw it on the bed' }
+let layout
 let thrown = null // { id, told } the last thing to leave the hand
 let throws = 0
-let lastTug = -9
 
 // Where a throw in this direction should come down, and which box it's meant for.
 function landing(ray) {
-  let best = { at: ray.intersectBox(walls, new THREE.Vector3()) ?? ray.at(2, new THREE.Vector3()), on: null }
+  let best = { at: ray.intersectBox(layout.walls, new THREE.Vector3()) ?? ray.at(2, new THREE.Vector3()), on: null }
   let along = best.at.distanceTo(ray.origin)
   const consider = (area, on) => {
     const at = ray.intersectBox(area, new THREE.Vector3())
@@ -366,8 +424,8 @@ function landing(ray) {
     along = at.distanceTo(ray.origin)
     best = { at, on }
   }
-  for (const [on, area] of Object.entries(targets)) consider(area, on)
-  for (const area of furniture) consider(area, null)
+  for (const [on, area] of Object.entries(layout.targets)) consider(area, on)
+  for (const area of layout.furniture) consider(area, null)
   return best
 }
 
@@ -386,77 +444,42 @@ function thingBefore(ray, things) {
   return best?.thing ?? null
 }
 
-const nextCover = () => Object.entries(session.covers()).find(([, up]) => up < 1)?.[0]
-
-// What the free hand would do here: throw, grab or tug.
+// What the free hand would do here: { words, run }. grabs: the loose thing it would pick up.
 function handJob(ray) {
   const id = session.held()
   const things = session.things()
   if (id) {
-    const { on } = landing(ray)
+    const at = landing(ray)
     const { goes } = things.find((thing) => thing.id === id)
-    return { does: 'throw', id, words: on === goes ? GOES[goes] : throws < 3 ? 'throw' : '' }
+    return { words: at.on === goes ? home.words.goes[goes] : throws < 3 ? 'throw' : '', run: () => toss(id, at) }
   }
-  const thing = thingBefore(ray, things)
-  if (thing) return { does: 'grab', id: thing.id, thing, words: `grab the ${thing.id}` }
-  const snack = snacks.busy ? null : snacks.aim(ray)
-  if (snack) return { does: 'eat', snack, words: snack.kind === 'can' ? 'drink Can-dice' : 'eat a Banano' }
-  const cover = nextCover()
-  if (cover && bed.aim(ray)) return { does: 'tug', words: `pull up the ${cover}` }
-  return null
+  const thing = home.ready() ? thingBefore(ray, things) : null
+  if (thing) return { words: `grab the ${plainly(thing.id)}`, grabs: thing.id, run: () => grab(thing) }
+  return home.hand(ray) ?? doorJob(ray)
 }
+const plainly = (id) => id.replace(/ \d+$/, '') // nobody grabs "the tissue 3"
 
 function useHand() {
-  if (!playing) return
-  const ray = gazeRay()
-  const job = handJob(ray)
-  if (!job) return
-  if (job.does === 'throw') {
-    const from = clean.freeHandAt
-    const inside = (value, low, high) => Math.min(high - 0.12, Math.max(low + 0.12, value))
-    session.toss({
-      from: [inside(from.x, PLAN.bounds.minX, PLAN.bounds.maxX), Math.max(0.12, from.y), inside(from.z, PLAN.bounds.minZ, PLAN.bounds.maxZ)],
-      to: landing(ray).at.toArray(),
-    })
-    thrown = { id: job.id, told: false }
-    throws++
-    clean.fling()
-    sound.whoosh()
-  } else if (job.does === 'grab') {
-    session.grab(job.id)
-    const at = new THREE.Vector3(job.thing.x, job.thing.y + 0.12, job.thing.z)
-    clean.reachFor(() => at)
-    sound.pop()
-    if (!throws && job.thing.goes === 'basket') screen.hint('Got it! Look at the basket and press <kbd>E</kbd> to throw', 7)
-  } else if (job.does === 'eat') {
-    const { snack } = job
-    const who = snackKind(snack)
-    if (session.eat(snack.id)) {
-      snacks.eat(snack.id)
-      clean.reachFor(() => snacks.handSpot(snack, mouthSpot()), SNACK_TIME)
-      sound.pop()
-      screen.say(who, nextLine(who, 'eaten'))
-      screen.dismissHint()
-    } else {
-      snacks.refuse(snack.id)
-      sound.boing()
-      screen.say(who, nextLine(who, 'full'))
-    }
-  } else if (time - lastTug > 0.32) {
-    lastTug = time
-    const cover = session.tug()
-    bed.tug(cover)
-    clean.reachFor(bed.edge, 0.6)
-    sound.fwump()
-    particles.dust(bed.middle(), new THREE.Vector3(0, 0.5, 0), 8)
-    screen.say(BEDWARD, nextLine(BEDWARD, cover))
-    if (!nextCover() && session.cleanliness('bed') < 1) screen.hint(BEDWARD.missing, 9)
-  }
+  if (free()) handJob(gazeRay())?.run()
 }
-
-// Just under Clean's nose, where snacks go.
-const mouthAt = new THREE.Vector3()
-const mouthSpot = () => camera.localToWorld(mouthAt.set(-0.09, -0.17, -0.42))
+function toss(id, { at: where, on }) {
+  const { bounds } = home.plan
+  const from = clean.freeHandAt
+  const inside = (value, low, high) => Math.min(high - 0.12, Math.max(low + 0.12, value))
+  session.toss({ from: [inside(from.x, bounds.minX, bounds.maxX), Math.max(0.12, from.y), inside(from.z, bounds.minZ, bounds.maxZ)], to: where.toArray() })
+  thrown = { id, told: false }
+  throws++
+  home.tossed?.(on)
+  clean.fling()
+  sound.whoosh()
+}
+function grab({ id, goes, x, y, z }) {
+  session.grab(id)
+  const place = new THREE.Vector3(x, y + 0.12, z)
+  clean.reachFor(() => place)
+  sound.pop()
+  if (!throws && goes === 'basket') screen.hint(`Got it! Look at ${home.words.basket} and press <kbd>E</kbd> to throw`, 7)
+}
 
 // Laundry in someone's face gets an opinion. Its own basket and bed don't count.
 function checkHits(things) {
@@ -464,41 +487,29 @@ function checkHits(things) {
   const thing = things.find((each) => each.id === thrown.id)
   if (thing.state !== 'flying') return
   spot.set(thing.x, thing.y, thing.z)
-  const target = pokeables.find((each) => !each.gone && each.center.distanceTo(spot) < each.radius + 0.06)
-  if (!target || (target === lostSock && thing.goes === 'basket') || (target === bed && thing.goes === 'bed')) return
+  const target = (home.targets ?? home.pokeables).find((each) => !each.gone && each.center.distanceTo(spot) < each.radius + 0.06)
+  if (!target || home.belongs(thing, target)) return
   thrown.told = true
   target.react(world)
   particles.stars(spot, 6, 0.2)
-  screen.say(target.who, nextLine(target.who, 'thrown'))
-}
-
-function landed({ thing, in: where }) {
-  if (where === 'basket') {
-    sound.swish()
-    particles.stars(basketTop, 12, 0.5)
-    lostSock.react(world)
-    screen.say(SOCK, nextLine(SOCK, thing === 'red sock' ? 'twin' : 'laundered'))
-  } else {
-    sound.fwump()
-    bed.bounce()
-    particles.fluff(new THREE.Vector3(PLAN.bed.minX + 0.5, PLAN.bed.top + 0.2, PLAN.bed.minZ + 0.36), new THREE.Vector3(0, 1.4, 0), 18)
-    screen.say(BEDWARD, nextLine(BEDWARD, 'pillowed'))
-  }
+  say(target.who, 'thrown')
 }
 
 // Why the held tool won't work there, or null if it will.
 function refusal(id) {
+  if (!home.ready()) return 'not yet'
   const { problem } = session.stroke({ surface: id, tool, from: [0, 0], to: [0, 0], dt: 0 })
   return problem === 'sticky' ? null : problem
 }
 
 function complain(id) {
-  const { who } = places[id]
-  places[id].poke()
-  screen.say(who, nextLine(who, REACTION[tool]))
-  screen.hint(RIGHT_TOOL[id], 6)
+  if (!home.ready()) return home.notYet()
+  const place = home.places[id]
+  place.poke()
+  say(place.who, REACTION[tool])
+  screen.hint(home.words.rightTool[id], 6)
   if (tool === 'vacuum') sound.slurp()
-  else if (id === 'desk') sound.giggle(300)
+  else if (place.mess === 'dust') sound.giggle(place.giggle)
   else sound.pop()
 }
 
@@ -510,18 +521,19 @@ function squirt() {
   const someone = someoneBefore(hit, ray)
   const nozzle = clean.squirt()
   sound.squirt()
-  if (hit?.id === 'desk' && !someone) {
-    session.stroke({ surface: 'desk', tool: 'spray', from: hit.spot, to: hit.spot, dt: SQUIRT })
-    desk.show(session.dirtPicture('desk'))
-    const at = desk.toWorld(hit.spot, 0.02)
+  const place = home.places[hit?.id]
+  if (place && ['dust', 'fog'].includes(place.mess) && !someone) {
+    session.stroke({ surface: hit.id, tool: 'spray', from: hit.spot, to: hit.spot, dt: SQUIRT })
+    place.show(session.dirtPicture(hit.id))
+    const at = place.toWorld(hit.spot, 0.02)
     particles.mist(nozzle, at)
     if (++sprayed % 4 === 0 && !toldToWipe) {
       toldToWipe = true
       screen.hint('Nice and foamy! Press <kbd>1</kbd> and wipe it all away', 6)
     }
     particles.bubbles(at, 2, 0.5)
-    if (time - lastSoaking > 9 && !screen.busy) screen.say(DESKMOND, nextLine(DESKMOND, 'sprayed'))
-    if (time - lastSoaking > 1.2) desk.poke()
+    if (time - lastSoaking > 9 && !screen.busy) say(place.who, 'sprayed')
+    if (time - lastSoaking > 1.2) place.poke()
     lastSoaking = time
     return
   }
@@ -530,7 +542,7 @@ function squirt() {
   if (time - lastSoaking < 1.2) return
   if (someone) {
     someone.thing.react(world)
-    screen.say(someone.thing.who, nextLine(someone.thing.who, 'sprayed'))
+    say(someone.thing.who, 'sprayed')
   } else if (hit) complain(hit.id)
   if (someone || hit) lastSoaking = time
 }
@@ -547,14 +559,14 @@ document.addEventListener('visibilitychange', () => document.hidden && started &
 addEventListener('mousemove', (event) => {
   cursor.x = event.clientX
   cursor.y = event.clientY
-  if (!playing || !locked) return
+  if (!free() || !locked) return
   // Browsers sometimes report one giant jump; ignore the excess.
   const limit = (value) => Math.max(-180, Math.min(180, value))
   clean.turn(limit(event.movementX) * 0.0021 * settings.speed, limit(event.movementY) * 0.0021 * settings.speed)
 })
 renderer.domElement.addEventListener('mousedown', (event) => {
   if (event.button === 2) return useHand()
-  if (!playing || event.button !== 0 || emptying || clean.lent) return
+  if (!free() || event.button !== 0 || emptying || clean.lent) return
   if (tool === 'spray') {
     squirts.on = true
     squirts.wait = 0
@@ -585,37 +597,37 @@ addEventListener('mouseup', () => {
   else stopScrubbing()
 })
 addEventListener('wheel', (event) => {
-  if (!playing || performance.now() - lastWheel < 260) return
+  if (!free() || performance.now() - lastWheel < 260) return
   lastWheel = performance.now()
-  const step = event.deltaY < 0 ? TOOLS.length - 1 : 1
-  choose(TOOLS[(TOOLS.indexOf(tool) + step) % TOOLS.length])
+  const there = session.tools()
+  const step = event.deltaY < 0 ? there.length - 1 : 1
+  choose(there[(there.indexOf(tool) + step) % there.length])
 }, { passive: true })
 addEventListener('contextmenu', (event) => event.preventDefault())
 addEventListener('keydown', (event) => {
   if (!playing || event.metaKey || event.ctrlKey || event.altKey) return
   if (event.code === 'Escape') return pause()
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.code)) event.preventDefault()
-  if (event.repeat) return
+  if (event.repeat || trip) return
   keys.add(event.code)
   if (event.code === 'Space' && clean.hop()) sound.boing()
   if (/^Digit[1-4]$/.test(event.code)) choose(TOOLS[event.code.at(-1) - 1])
   if (event.code === 'KeyE') useHand()
-  if (event.code === 'KeyQ') {
+  if (event.code === 'KeyP') screen.talking && !onCall ? screen.hurry() : answer()
+  if (event.code === 'KeyQ' && !home.ready()) screen.hint(home.words.meet, 6)
+  else if (event.code === 'KeyQ') {
     const left = unfinished()
     if (left.length) {
-      for (const id of left) chores[id].find()
+      for (const id of left) home.chores[id].find()
       sound.chime()
-      screen.hint([...new Set(left.map((id) => LEGEND[id]))].join(' '), 6)
+      screen.hint([...new Set(left.map((id) => home.words.legend[id]))].join(' '), 6)
     } else screen.hint('Nothing left to find. The whole room is spotless.', 4)
   }
-  if (event.code === 'KeyR') {
+  if (event.code === 'KeyR' && !screen.talking && home.mayMess()) {
     stopScrubbing()
-    newMess()
+    messUp()
     save()
-    sound.thud(0.4)
-    for (let i = 0; i < 40; i++) particles.dust(desk.toWorld([Math.random() * DESK.width, Math.random() * DESK.height], 0.03), new THREE.Vector3(0, 0.9, 0), 2)
-    desk.poke()
-    screen.say(DESKMOND, pick(['Oh, COME ON. I just got pretty!', "He's back. He used BOTH pinkies.", 'I was clean for a whole minute. Personal best.'], messes))
+    home.messAgain(mess)
   }
 })
 addEventListener('keyup', (event) => keys.delete(event.code))
@@ -633,7 +645,7 @@ function gazeRay() {
 
 function pokeTarget(ray) {
   let best = null
-  for (const thing of pokeables) {
+  for (const thing of home.pokeables) {
     if (thing.gone) continue
     const center = thing.center
     const along = center.clone().sub(ray.origin).dot(ray.direction)
@@ -652,21 +664,21 @@ function bother({ thing, along }, ray) {
   }
   thing.react(world)
   particles.stars(ray.origin.clone().addScaledVector(ray.direction, along * 0.85), 5, 0.2)
-  screen.say(thing.who, nextLine(thing.who, tool === 'rag' ? 'poked' : REACTION[tool]))
+  say(thing.who, tool === 'rag' ? 'poked' : REACTION[tool])
 }
 
 // Where the end of a long tool goes when it isn't cleaning.
 function restingReach(ray, hit, fits) {
-  const { bounds } = room
+  const { colliders, plan: { bounds } } = home
   const inRoom = (at) => at.set(
     Math.min(bounds.maxX - 0.1, Math.max(bounds.minX + 0.1, at.x)),
-    Math.min(CEILING.up - 0.06, Math.max(0.01, at.y)),
+    Math.min(bounds.height - 0.06, Math.max(0.01, at.y)),
     Math.min(bounds.maxZ - 0.1, Math.max(bounds.minZ + 0.1, at.z)),
   )
-  if (fits) return { at: places[hit.id].toWorld(hit.spot, tool === 'duster' ? 0.24 : 0), grounded: true }
+  if (fits) return { at: home.places[hit.id].toWorld(hit.spot, tool === 'duster' ? 0.24 : 0), grounded: true }
   const someone = scrub.on && someoneBefore(hit, ray)
   if (someone) return { at: inRoom(ray.origin.clone().addScaledVector(ray.direction, someone.along * 0.85)), grounded: false }
-  if (scrub.on && hit?.id === 'desk') return { at: desk.toWorld(hit.spot, 0.06), grounded: false }
+  if (scrub.on && hit && home.places[hit.id].mess !== 'cobwebs' && home.places[hit.id].mess !== 'crumbs') return { at: home.places[hit.id].toWorld(hit.spot, 0.06), grounded: false }
   const ahead = new THREE.Vector3(-Math.sin(clean.look.yaw), 0, -Math.cos(clean.look.yaw))
   if (tool === 'duster') {
     const at = camera.position.clone().addScaledVector(ray.direction, 1.05).addScaledVector(new THREE.Vector3(-ahead.z, 0, ahead.x), 0.34)
@@ -687,7 +699,6 @@ function restingReach(ray, hit, fits) {
 
 // --- The loop --------------------------------------------------------------
 
-const world = { camera, particles, sound, calm, lookAt: new THREE.Vector3(), gaze: new THREE.Vector3(), session: () => session }
 const heading = new THREE.Vector2()
 const pointAt = new THREE.Vector3()
 let time = 0
@@ -709,10 +720,11 @@ describe()
 function tick(dt) {
   time += dt
   const walk = {
-    x: playing ? down('KeyD', 'ArrowRight') - down('KeyA', 'ArrowLeft') : 0,
-    z: playing ? down('KeyS', 'ArrowDown') - down('KeyW', 'ArrowUp') : 0,
+    x: free() ? down('KeyD', 'ArrowRight') - down('KeyA', 'ArrowLeft') : 0,
+    z: free() ? down('KeyS', 'ArrowDown') - down('KeyW', 'ArrowUp') : 0,
   }
-  if (playing && !locked) {
+  if (trip) travel(dt)
+  if (free() && !locked) {
     // Cursor mode: the outer edges of the window turn your head.
     const edge = (value) => Math.sign(value) * Math.max(0, Math.abs(value) - 0.62) ** 1.4
     const pace = dt * settings.speed * (scrub.on ? 0.8 : 6)
@@ -721,7 +733,7 @@ function tick(dt) {
   if (!playing && !started) clean.look.yaw = calm ? 0.1 : Math.sin(time * 0.35) * 0.1
 
   const ray = gazeRay()
-  const hit = playing ? lookedAt(ray) : null
+  const hit = free() ? lookedAt(ray) : null
   const fits = Boolean(hit) && tool !== 'spray' && !refusal(hit.id)
 
   const weary = session.weariness()
@@ -729,7 +741,7 @@ function tick(dt) {
   let speed = 0
   if (scrub.on && fits) {
     const { id } = hit
-    const place = places[id]
+    const place = home.places[id]
     if (wiped?.id !== id) {
       wiped = { id, spot: [...hit.spot] }
       rubbed = 0
@@ -750,32 +762,32 @@ function tick(dt) {
       if (stuck && !wasStuck && time - lastStuck > 0.9) {
         sound.schlup()
         if (time - lastStuck > 7) {
-          screen.say(DESKMOND, nextLine(DESKMOND, 'stuck'))
+          say(place.who, 'stuck')
           screen.hint('Too sticky for a dry rag. Press <kbd>2</kbd> and spray it first', 6)
-          desk.jeer()
+          place.jeer()
           sound.jeer()
         }
         lastStuck = time
       }
       const gained = session.cleanliness(id) - was
       const at = place.toWorld(spot, 0.03)
-      if (was < 1 || id === 'rug') place.show(session.dirtPicture(id)) // a clean rug still takes new lines
+      if (was < 1 || place.mess === 'crumbs') place.show(session.dirtPicture(id)) // a clean rug still takes new lines
       if (was < 1) {
         place.rub(dx, dy, dt, at)
         // On his first day everybody has advice.
-        if (!session.rank() && !stuck && (rubbed += dt) > 4 && !screen.busy && !told.has(`${place.who.name} newbie`)) screen.say(place.who, nextLine(place.who, 'newbie'))
+        if (!session.rank() && !stuck && (rubbed += dt) > 4 && !screen.busy && !told.has(`${place.who.name} newbie`)) say(place.who, 'newbie')
         fruitless = gained > 0.00002 ? 0 : fruitless + dt
         if (was > 0.8 && fruitless > 1.6) {
           screen.hint('So close! Press <kbd>Q</kbd> to find the last bits', 6)
           fruitless = -8 // leave the hint up a while
         } else if (!stuck && time - lastStuck > 6 && fruitless >= 0 && session.fullness(tool) < 1 && time - lastTired > 9) screen.dismissHint()
         const flick = new THREE.Vector3(dx, 0, dy).multiplyScalar(0.35 / Math.max(dt, 0.001)).clampLength(0, 1.6)
-        const amount = Math.floor(gained * { desk: 260, rug: 90, ceiling: 420 }[id] + Math.random())
-        if (id === 'ceiling') {
+        const amount = Math.floor(gained * PUFFS[place.mess] + Math.random())
+        if (place.mess === 'cobwebs') {
           particles.fluff(at, flick.multiplyScalar(0.6), amount)
           if (amount && Math.random() < 0.4) particles.dust(at, new THREE.Vector3(), 1)
         } else particles.dust(at, flick, amount)
-        if (id === 'desk' && Math.random() < dt * (4 + speed * 5)) particles.bubbles(at, 1, 0.5)
+        if ((place.mess === 'dust' || place.mess === 'fog') && Math.random() < dt * (4 + speed * 5)) particles.bubbles(at, 1, 0.5)
         if (gained < 0.0004 && speed > 0.5 && Math.random() < dt * 9) particles.stars(at, 1, 0.2)
       } else if (Math.random() < speed * dt * 9) particles.stars(at, 1, 0.25)
       if (speed > 0.35) {
@@ -783,8 +795,7 @@ function tick(dt) {
         if (heading.x * hx + heading.y * hy < 0.1) {
           sound.squeak(session.cleanliness(id))
           if (was < 1 && Math.random() < 0.13) {
-            if (id === 'desk') sound.giggle(290 + Math.random() * 80)
-            if (id === 'rug') sound.giggle(170 + Math.random() * 40)
+            if (place.giggle) sound.giggle(place.giggle * (0.95 + Math.random() * 0.25))
           }
         }
         heading.set(hx, hy)
@@ -796,22 +807,40 @@ function tick(dt) {
     wipe = {
       at: place.toWorld(held, tool === 'vacuum' ? 0 : 0.05),
       drag: [dx / Math.max(dt, 0.001) * 0.03, dy / Math.max(dt, 0.001) * 0.03],
+      normal: place.normal?.(held),
     }
   } else {
     wiped = null
     stuck = false
   }
-  const running = playing && scrub.on && tool === 'vacuum'
+  const running = free() && scrub.on && tool === 'vacuum'
   sound.vacuum(running, wipe ? Math.min(1, 0.35 + speed * 0.5) : 0)
-  if (playing && squirts.on && (squirts.wait -= dt) <= 0) {
+  if (free() && squirts.on && (squirts.wait -= dt) <= 0) {
     squirts.wait += SQUIRT
     squirt()
   }
   sound.scrub(wipe && clean.contact > 0.5 ? speed * { rag: 1, vacuum: 0, duster: 0.45 }[tool] : 0, wiped ? session.cleanliness(wiped.id) : 0)
 
+  const crossedOff = []
   for (const event of session.takeEvents()) {
+    if (event.type === 'ringing') {
+      screen.hint('Your phone! Press <kbd>P</kbd> to answer', 12)
+      ringIn = 0
+      continue
+    }
+    if (event.type === 'missed') {
+      screen.hint('She hung up. She will try again. She always tries again', 5)
+      sound.hangup()
+      continue
+    }
+    if (event.type === 'paid') {
+      unsaved = 9
+      wages = event.amount
+      home.paid()
+      continue
+    }
     if (event.type === 'full') {
-      screen.hint(FULL[event.tool], 12)
+      screen.hint(home.words.full[event.tool], 12)
       sound.stuffed()
       lastNag = time
       continue
@@ -819,59 +848,58 @@ function tick(dt) {
     if (event.type === 'tired') {
       lastTired = time
       sound.yawn()
-      const [next] = session.snacks()
-      if (next) {
-        const who = snackKind(SNACKS.find((snack) => snack.id === next))
-        screen.hint('Clean is pooped. Press <kbd>E</kbd> on a snack, or stop for a breather', 9)
-        screen.say(who, nextLine(who, 'tired'), false)
-      } else screen.hint('Clean is pooped. Stop for a breather and he perks right up', 9)
+      if (!home.tired()) screen.hint('Clean is pooped. Stop for a breather and he perks right up', 9)
       continue
     }
     if (event.type === 'landed') {
-      landed(event)
+      home.landed(event)
       continue
     }
     if (event.type === 'promoted') {
       promotion = { rank: event.rank, wait: 1.3 } // once the cheering dies down
       continue
     }
-    const chore = chores[event.surface]
-    if (event.type === 'said') screen.say(chore.who, event.text, session.cleanliness(event.surface) === 1)
+    const chore = home.chores[event.surface]
+    if (event.type === 'said') screen.say(home.voices?.[event.who] ?? chore.who, event.text, session.cleanliness(event.surface) === 1)
     if (event.type === 'finished') {
       unsaved = 9 // worth writing down right away
       chore.celebrate(wiped?.id === event.surface ? wiped.spot : undefined)
-      if (chore.who.finished) screen.say(chore.who, nextLine(chore.who, 'finished'))
+      if (chore.who.finished) say(chore.who, 'finished')
+      crossedOff.push(event.surface)
       clean.cheer()
       sound.finished()
       stopScrubbing()
       const left = unfinished()
-      for (const party of left.length ? [chore] : Object.values(chores)) {
+      for (const party of left.length ? [chore] : Object.values(home.chores)) {
         const at = party.middle()
         particles.stars(at, left.length ? 46 : 30, 1.8)
         particles.bubbles(at, left.length ? 60 : 50, 1.7)
       }
-      if (left.length) screen.hint(NEXT[left[0]], 14)
-      else screen.hint(ALL_DONE, 14)
+      if (left.length) screen.hint(home.words.next[left[0]], 14)
+      else if (session.jobs()[at] === 'accepted') screen.dismissHint() // the customer has something to say first
+      else screen.hint(home.words.allDone, 14)
     }
   }
 
-  if (playing && (unsaved += dt) > 5) save()
-  session.pass(dt)
+  for (const id of crossedOff) home.crossedOff?.(id)
+
+  if (free() && (unsaved += dt) > 5) save()
+  session.pass(dt, { paused: !free() || screen.talking })
   const things = session.things()
   checkHits(things)
-  const job = playing ? handJob(ray) : null
+  const job = free() ? handJob(ray) : null
 
   // A full tool barely cleans, so say so again if you carry on with it.
   const fullness = session.fullness(tool)
   const stuffed = fullness === 1
   if (stuffed && wipe && time - lastNag > 14) {
-    screen.hint(FULL[tool], 7)
+    screen.hint(home.words.full[tool], 7)
     lastNag = time
   }
   for (const name of ['rag', 'vacuum', 'duster']) screen.full(name, session.fullness(name), FULL_WORD[name])
-  const helper = pokeables.find((thing) => thing.cleans?.includes(tool))
-  const someone = playing ? someoneBefore(hit, ray) : null
-  screen.offer(scrub.on ? '' : helps(someone) ? `Click to ${CLEAN_IT[tool]}` : job?.words ? `<kbd>E</kbd> ${job.words}` : '')
+  const helper = home.pokeables.find((thing) => thing.cleans?.includes(tool))
+  const someone = free() ? someoneBefore(hit, ray) : null
+  screen.offer(scrub.on ? '' : helps(someone) && !session.held() ? `Click to ${CLEAN_IT[tool]}` : job?.words ? `<kbd>E</kbd> ${job.words}` : '')
   if (emptying) {
     const { into } = emptying
     const amount = 1 + Math.floor(Math.random() * 3)
@@ -895,22 +923,22 @@ function tick(dt) {
   const energy = session.energy()
   const recovering = energy > energyBefore
   energyBefore = energy
-  if (!snacks.busy) energyShown += (energy - energyShown) * (1 - Math.exp(-9 * dt))
-  screen.energy(energyShown, snacks.busy ? 'eating' : recovering && energy < 1 ? 'resting' : weary > 0 ? 'tired' : 'fine')
+  if (!home.eating) energyShown += (energy - energyShown) * (1 - Math.exp(-9 * dt))
+  screen.energy(energyShown, home.eating ? 'eating' : recovering && energy < 1 ? 'resting' : weary > 0 ? 'tired' : 'fine')
   if (weary > 0.2 && wipe && Math.random() < dt * 2.5) particles.bubbles(camera.localToWorld(new THREE.Vector3((Math.random() - 0.5) * 0.7, 0.24, -0.6)), 1, 0.3) // sweat, but soapy
 
   // Whoever is still dirty gets chatty if you just stand there.
   const dirty = unfinished()
-  quiet = playing && !wipe && !screen.busy && dirty.length ? quiet + dt : 0
+  quiet = free() && !wipe && !screen.busy && dirty.length ? quiet + dt : 0
   if (quiet > (waits ? 16 : 7)) {
-    const { who } = chores[pick(dirty, waits++)]
-    screen.say(who, nextLine(who, 'waiting'))
+    if (home.ready()) say(home.chores[pick(dirty, waits++)].who, 'waiting')
+    else home.nag()
     quiet = 0
   }
 
   clean.update(dt, {
     walk, wipe, scrubbing: speed > 0.2, calm,
-    aimAt: tool === 'spray' && playing ? (hit ? places[hit.id].toWorld(hit.spot) : ray.origin.clone().addScaledVector(ray.direction, 2.2)) : null,
+    aimAt: tool === 'spray' && free() ? (hit ? home.places[hit.id].toWorld(hit.spot) : ray.origin.clone().addScaledVector(ray.direction, 2.2)) : null,
     reach: wipe ? { at: wipe.at, grounded: true }
       : emptying ? { at: emptying.into.mouth.clone().setY(emptying.into.mouth.y + 0.3 + (calm ? 0 : 0.05 * Math.sin(time * 38))), grounded: false }
         : restingReach(ray, hit, fits),
@@ -921,38 +949,42 @@ function tick(dt) {
     wobble: settings.wobble,
     offer: clean.lent ? helper.mouth : null,
     onReturn() {
-      sound.burp()
+      if (home.washed) home.washed()
+      else sound.burp()
       particles.stars(clean.handAt, 9, 0.35)
       particles.bubbles(clean.handAt, 8, 0.7)
     },
     onStep: () => sound.footstep(),
     onLand: () => {
       sound.thud(0.22)
-      if (!calm) desk.poke()
+      if (!calm) home.jolt()
     },
   })
   camera.getWorldDirection(world.gaze)
   world.lookAt.copy(wipe ? wipe.at : running ? clean.tip : camera.position)
   const mouth = screen.update(dt)
   const nozzle = running && clean.tip.y < 0.3 ? clean.tip : null
-  for (const place of Object.values(places)) {
+  for (const place of Object.values(home.places)) {
     place.talking = mouth.speaker === place.who ? mouth.open : 0
     place.update(dt, { lookAt: world.lookAt, camera, calm, nozzle })
   }
-  snacks.talking = { who: mouth.speaker, open: mouth.open }
-  snacks.update(dt, { hand: clean.freeHandAt, yaw: clean.look.yaw, bin: bin.mouth, lookAt: world.lookAt, wanted: weary > 0, calm })
-  bed.talking = mouth.speaker === bed.who ? mouth.open : 0
-  bed.update(dt, { covers: session.covers(), lookAt: world.lookAt, calm })
-  laundry.update(dt, { things, hand: clean.freeHandAt, yaw: clean.look.yaw, aimed: job?.does === 'grab' ? job.id : null, bedTop: PLAN.bed.top, pileAt: bed.pileAt, calm })
-  bin.talking = mouth.speaker === bin.who ? mouth.open : 0
-  bin.update(dt, { lookAt: world.lookAt, calm, hungry: stuffed && helper === bin, onMunch: () => sound.munch() })
-  const pointing = !playing ? null
+  home.update(dt, { calm, helper, job, lookAt: world.lookAt, mouth, stuffed, things, time, weary })
+  const pointing = !free() ? null
     : stuffed && !clean.lent && !emptying && helper ? pointAt.copy(helper.center).setY(helper.top)
-      : weary > 0 && session.snacks().length && !snacks.busy ? snacks.top : null
+      : (weary > 0 && home.snackSpot()) || home.guide()
   pointer3d.update(dt, pointing, calm)
-  room.update(dt, time, world)
   particles.update(dt, camera)
-  screen.aim(Boolean(hit) || Boolean(playing && pokeTarget(ray)), hit ? session.cleanliness(hit.id) : 0, locked ? undefined : [cursor.x, cursor.y])
+  cash.update(dt, camera, calm)
+
+  const caller = JOBS[session.phone()]
+  if (caller && free() && (ringIn -= dt) <= 0) {
+    sound.ring()
+    ringIn = 2.1
+  }
+  screen.phone(caller || onCall ? { name: (caller ?? onCall).who.name, ringing: Boolean(caller), talking: Boolean(onCall) && mouth.open > 0 } : null)
+  screen.list(jobList())
+  screen.money(session.money() || Object.keys(session.jobs()).length ? session.money() - owed - wages : null)
+  screen.aim(Boolean(hit) || Boolean(free() && pokeTarget(ray)), hit ? session.cleanliness(hit.id) : 0, locked ? undefined : [cursor.x, cursor.y])
   sound.update()
 }
 
@@ -961,7 +993,7 @@ renderer.setAnimationLoop((now) => {
   const real = (now - last) / 1000
   last = now
   tick(Math.min(0.05, Math.max(0.001, real)))
-  renderer.render(scene, camera)
+  renderer.render(home.scene, camera)
   // If this computer struggles, trade a little sharpness for smoothness.
   slow = real > 0.024 && real < 0.2 ? slow + 1 : Math.max(0, slow - 2)
   if (slow > 90 && sharpness > 1) {
@@ -971,17 +1003,23 @@ renderer.setAnimationLoop((now) => {
   }
 })
 renderer.domElement.addEventListener('webglcontextlost', () => pause())
-renderer.compile(scene, camera) // get every tool ready now, so none of them stutters when first picked up
 screen.ready()
 
 // A test helper that only exists while making the game.
 if (['localhost', '127.0.0.1'].includes(location.hostname)) {
   window.testing = {
-    clean, desk, rug, ceiling, bin, bed, laundry, snacks, room, places, particles, choose, pokeables, squirts, screen, settings, save, renderer, scene, camera, scrub, cursor,
+    clean, particles, choose, squirts, screen, settings, save, renderer, camera, scrub, cursor,
     session: () => session,
+    get home() { return home },
+    get at() { return at },
+    get trip() { return trip },
+    records, answer, cash,
+    get scene() { return home.scene },
+    get places() { return home.places },
+    get pokeables() { return home.pokeables },
     run(seconds, fps = 60) {
       for (let i = 0; i < seconds * fps; i++) tick(1 / fps)
-      renderer.render(scene, camera)
+      renderer.render(home.scene, camera)
     },
   }
 }

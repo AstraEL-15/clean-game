@@ -292,6 +292,64 @@ export function createSound() {
       tone({ from: 120, to: 52, after: 0.1, length: 0.2, loud: 0.3 })
     },
 
+    // The phone is a bar of soap, so it rings in bubbles.
+    ring() {
+      for (let burst = 0; burst < 2; burst++) {
+        for (let i = 0; i < 8; i++) {
+          const hz = note([12, 16, 19, 16][i % 4], 523.3)
+          tone({ from: hz * 0.9, to: hz * 1.12, after: burst * 0.62 + i * 0.058, length: 0.09, loud: 0.13, type: 'triangle' })
+        }
+      }
+    },
+    pickup() {
+      tone({ from: 300, to: 900, length: 0.09, loud: 0.17 })
+      tone({ from: 700, to: 1500, after: 0.08, length: 0.08, loud: 0.12 })
+    },
+    hangup() {
+      tone({ from: 900, to: 420, length: 0.09, loud: 0.15 })
+      tone({ from: 500, to: 180, after: 0.09, length: 0.12, loud: 0.15 })
+    },
+    // Hand gel, by the fistful.
+    sploort() {
+      tone({ from: 150, to: 460, length: 0.2, loud: 0.3, type: 'sawtooth', vowel: VOWELS[2] })
+      hiss({ hz: 1100, length: 0.16, loud: 0.2, q: 2.2, after: 0.05 })
+      tone({ from: 520, to: 210, after: 0.2, length: 0.12, loud: 0.16 })
+    },
+    // Something squeezing through the wall of a soap bubble.
+    bloop() {
+      tone({ from: 160, to: 720, length: 0.22, loud: 0.24 })
+      tone({ from: 420, to: 1500, after: 0.16, length: 0.12, loud: 0.1 })
+    },
+    // Money: one coin or bill landing, and the register that sent them.
+    coin(worth) {
+      const hz = note(SCALE[Math.floor(Math.random() * 5)] + (worth > 1 ? 12 : 19), 784)
+      tone({ from: hz, length: 0.06, loud: 0.1, type: 'square' })
+      tone({ from: hz * 1.34, after: 0.055, length: 0.32, loud: 0.12, type: 'triangle' })
+    },
+    register() {
+      hiss({ hz: 3400, length: 0.06, loud: 0.24 })
+      hiss({ hz: 1900, length: 0.05, loud: 0.2, after: 0.07 })
+      for (const n of [12, 19, 24]) tone({ from: note(n, 784), after: 0.13, length: 0.9, loud: 0.09, type: 'triangle' })
+    },
+    // The truth, spreading across the floor.
+    reveal() {
+      tone({ from: 90, to: 1300, length: 1.5, loud: 0.12, attack: 0.3, type: 'sawtooth', vowel: VOWELS[1] })
+      hiss({ hz: 1800, length: 1.6, loud: 0.1, q: 0.6 })
+      ;[0, 3, 6, 9, 12, 15].forEach((n, i) => tone({ from: note(n, 392), to: note(n, 384), after: 0.15 + i * 0.16, length: 0.5, loud: 0.09, type: 'triangle' }))
+    },
+    // Enter Vlad.
+    organ() {
+      ;[[0, 0, 0.16], [-1, 0.17, 0.14], [0, 0.33, 1.1]].forEach(([n, after, length]) => {
+        for (const octave of [-24, -12, 0, 3, 7]) tone({ from: note(n + octave, 293.7), after, length, loud: 0.055, attack: 0.02, type: 'square', vowel: [[600, 1], [1500, 0.7]] })
+      })
+    },
+    fanfare: () => [0, 4, 7, 12].forEach((n, i) => tone({ from: note(n, 523.3), after: i * 0.09, length: i === 3 ? 0.5 : 0.1, loud: 0.12, type: 'square', vowel: VOWELS[3] })),
+    door() {
+      tone({ from: 220, to: 330, length: 0.24, loud: 0.09, type: 'sawtooth', vowel: VOWELS[3] })
+      tone({ from: 130, to: 62, after: 0.3, length: 0.13, loud: 0.3 })
+      hiss({ hz: 500, length: 0.08, loud: 0.18, after: 0.3 })
+    },
+
     pop: () => tone({ from: 420, to: 1100, length: 0.07, loud: 0.12 }),
     boing: () => tone({ from: 170, to: 420, length: 0.2, loud: 0.13, type: 'triangle' }),
     thud(loud = 0.2) {

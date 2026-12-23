@@ -1,5 +1,6 @@
 // Remembers things in the player's own browser. If that's blocked, full or damaged, the game just plays on without it.
-const NAME = { room: 'clean-game room', settings: 'clean-game settings' } // keep these, or everyone loses their progress
+// Keep these names, or everyone loses their progress. room is the back room.
+const NAME = { room: 'clean-game room', germaphobe: 'clean-game germaphobe', pockets: 'clean-game pockets', settings: 'clean-game settings' }
 
 // Ask before promising anything.
 let works = false

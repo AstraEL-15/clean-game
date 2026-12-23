@@ -83,7 +83,7 @@ async function snackBreak(id, path) {
   mouse('mousedown', ...middle())
 }
 export function eat(id = T.session().snacks()[0]) {
-  const { home } = T.snacks.items.find((item) => item.id === id)
+  const { home } = T.home.parts.snacks.items.find((item) => item.id === id)
   stand(1.35, home.z, -1.57, -0.2)
   lookAt(home.x, 1.1, home.z)
   const offered = verb()
@@ -112,8 +112,9 @@ async function cleanUp(id, tool, path) {
   await release()
   const { x, z } = T.clean.body
   const { yaw, pitch } = T.clean.look
-  stand(0.9, -0.2, -0.8, -0.3)
-  await click(tool === 'rag' ? 'Washington' : 'Bin-jamin')
+  if (T.at === 'room') stand(0.9, -0.2, -0.8, -0.3)
+  else stand(...(tool === 'rag' ? [-1.4, 0] : [1.5, 0.35]), 0, 0)
+  await click(T.at === 'room' ? (tool === 'rag' ? 'Washington' : 'Bin-jamin') : tool === 'rag' ? 'Pump-ernickel' : 'Dustin Bin')
   step(100)
   stand(x, z, yaw, pitch)
   face(id, path[0])
@@ -199,9 +200,9 @@ export async function speedCheck() {
   stand(0, 1.3, 0, -1.0)
   timing(40)
   out.rugCloseUp = timing(150)
-  T.rug.root.visible = false
+  T.home.parts.rug.root.visible = false
   out.withoutRug = timing(90)
-  T.rug.root.visible = true
+  T.home.parts.rug.root.visible = true
   out.rugAgain = timing(90)
   tap('Digit3')
   out.takingOutVacuum = timing(30)
@@ -273,7 +274,7 @@ export const calmCopy = () => copyWith('{ const ask = matchMedia.bind(window); w
 // As someone whose browser refuses to remember anything.
 export const forgetfulCopy = () => copyWith('Object.defineProperty(window, "localStorage", { get() { throw new DOMException("no", "SecurityError") } })')
 // As someone whose save was written by this text.
-export const copyFrom = (room, settings = '{}') => copyWith(`{ const kept = ${JSON.stringify({ 'clean-game room': room, 'clean-game settings': settings }).replaceAll('</', '<\\/')}; Object.defineProperty(window, "localStorage", { value: { getItem: (k) => kept[k] ?? null, setItem: (k, v) => { kept[k] = v }, removeItem: (k) => { delete kept[k] } } }); window.kept = kept }`)
+export const copyFrom = (room, settings = '{}', more = {}) => copyWith(`{ const kept = ${JSON.stringify({ 'clean-game room': room, 'clean-game settings': settings, ...more }).replaceAll('</', '<\\/')}; Object.defineProperty(window, "localStorage", { value: { getItem: (k) => kept[k] ?? null, setItem: (k, v) => { kept[k] = v }, removeItem: (k) => { delete kept[k] } } }); window.kept = kept }`)
 
 // Points the head at someone and clicks on them once.
 export async function click(name) {
@@ -357,6 +358,70 @@ export async function tireOut(left = 0.1) {
 
 // What the player would see and have right now, to compare before and after closing the game.
 export const everything = () => ({
-  ...Object.fromEntries(['desk', 'rug', 'ceiling', 'laundry', 'bed'].map((id) => [id, cleanliness(id)])),
+  at: T.at, money: T.session().money(),
+  ...Object.fromEntries(Object.keys(T.home.chores).map((id) => [id, cleanliness(id)])),
   energy: energy(), snacks: T.session().snacks().length, practice: T.session().practice(), badge: document.getElementById('rank').textContent, ...fullness(),
 })
+
+// Listens to a whole conversation. Says how long it took.
+export function listen(most = 90) {
+  const from = step(2)
+  while (T.screen.talking && step() - from < most);
+  return +(step() - from).toFixed(1)
+}
+// Presses E and waits until Clean is through the door.
+export function goOut() {
+  tap('KeyE')
+  if (!T.trip) return `still at ${T.at}`
+  while (T.trip) step()
+  return `now at ${T.at}`
+}
+
+// --- Ms. Germaphobe's place ---
+
+async function soak(id, spots) {
+  tap('Digit2')
+  step(30)
+  for (const [x, y] of spots) {
+    face(id, [x, y])
+    step(5)
+    mouse('mousedown', ...middle())
+    sweep(id, [[x - 0.06, y], [x + 0.06, y], [x, y - 0.05], [x, y + 0.05]], 0.4)
+    await release()
+  }
+}
+export async function cleanTable(seed = 0) {
+  const { makeGermPuddles } = await import('/src/jobs.js')
+  stand(-1, -0.12, 0, -0.6)
+  await soak('table', makeGermPuddles(seed).germs.map(({ x, y }) => [x, y]))
+  return work('table', 'Digit1', rows(0.04, T.places.table.size.width - 0.04, 0.04, T.places.table.size.height - 0.04, 0.1), 1.1)
+}
+export async function cleanPartyRug() {
+  stand(-0.35, 2.1, 0, -0.6)
+  const { width, height } = T.places.rug.size
+  return work('rug', 'Digit3', rows(0.05, width - 0.05, 0.05, height - 0.05, 0.2), 1.6)
+}
+export async function cleanBubble() {
+  const { width, height } = T.places.bubble.size
+  const dirt = T.session().dirtPicture('bubble')
+  stand(1.42, -0.5, 0, 0)
+  // Every spot of slime there is, found by looking for it.
+  const spots = []
+  for (let y = 0.05; y < height; y += 0.06) for (let x = 0.05; x < width; x += 0.06) {
+    if (dirt.cells[Math.floor((y / height) * dirt.rows) * dirt.cols + Math.floor((x / width) * dirt.cols)] > 1.3 && !spots.some(([a, b]) => Math.hypot(a - x, b - y) < 0.09)) spots.push([x, y])
+  }
+  await soak('bubble', spots)
+  return work('bubble', 'Digit1', rows(0.05, width - 0.05, 0.05, height - 0.05, 0.1), 1.1)
+}
+// Picks up every tissue and throws it in the bin.
+export function binTissues() {
+  const tries = []
+  for (const { id, state } of T.session().things()) {
+    for (let i = 0; i < 4 && thing(id).state !== 'away'; i++) {
+      if (thing(id).state !== 'held') tries.push(grab(id))
+      tries.push(throwAt(2.55, 0.62, 0.35, [1.2, 0.2]))
+      step(90)
+    }
+  }
+  return tries
+}

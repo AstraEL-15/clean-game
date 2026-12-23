@@ -1,54 +1,26 @@
 // Clean himself: walking, jumping, looking, and two stretchy arms in big rubber gloves.
 import * as THREE from 'three'
 import { COLORS, Spring, box, clamp, ease, group, mesh, smooth, toon } from './look.js'
-import { createDuster, createVacuum } from './tools.js'
+import { NoodleArm } from './noodle.js'
+import { createDuster, createSprayBottle, createVacuum } from './tools.js'
 
 const EYES = 1.36
 const RADIUS = 0.26
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
 
-// A bendy arm: a tube along a curve, reshaped every frame.
-class NoodleArm extends THREE.Mesh {
-  constructor(material, thick = 0.05) {
-    const around = 22
-    const along = 18
-    super(new THREE.CylinderGeometry(1, 1, 1, around, along, true), material)
-    this.around = around
-    this.thick = thick
-    this.along = along
-    this.castShadow = true
-    this.frustumCulled = false
+// Lays a palm flat on a surface that faces any way, fingers pointing up it.
+const palmOn = (() => {
+  const x = V()
+  const z = V()
+  const basis = new THREE.Matrix4()
+  const out = new THREE.Quaternion()
+  const lean = new THREE.Quaternion()
+  return (normal, drag) => {
+    z.set(0, -1, 0).addScaledVector(normal, normal.y).normalize()
+    x.crossVectors(normal, z)
+    return out.setFromRotationMatrix(basis.makeBasis(x, normal, z)).multiply(lean.setFromAxisAngle(z.set(0, 1, 0), -drag.x * 3.5))
   }
-  stretch(from, bend, to) {
-    const p = this.geometry.attributes.position
-    const n = this.geometry.attributes.normal
-    const center = V()
-    const ahead = V()
-    const side = V()
-    const up = V()
-    const at = (t, out) =>
-      out.set(0, 0, 0).addScaledVector(from, (1 - t) ** 2).addScaledVector(bend, 2 * t * (1 - t)).addScaledVector(to, t * t)
-    let i = 0
-    for (let row = 0; row <= this.along; row++) {
-      const t = row / this.along
-      at(t, center)
-      at(Math.min(1, t + 0.02), ahead).sub(at(Math.max(0, t - 0.02), side)).normalize()
-      side.crossVectors(ahead, Math.abs(ahead.y) > 0.95 ? V(1, 0, 0) : V(0, 1, 0)).normalize()
-      up.crossVectors(side, ahead)
-      const thick = this.thick * (1 - 0.24 * Math.sin(t * Math.PI))
-      for (let k = 0; k <= this.around; k++) {
-        const a = (k / this.around) * Math.PI * 2
-        const nx = side.x * Math.cos(a) + up.x * Math.sin(a)
-        const ny = side.y * Math.cos(a) + up.y * Math.sin(a)
-        const nz = side.z * Math.cos(a) + up.z * Math.sin(a)
-        p.setXYZ(i, center.x + nx * thick, center.y + ny * thick, center.z + nz * thick)
-        n.setXYZ(i, nx, ny, nz)
-        i++
-      }
-    }
-    p.needsUpdate = n.needsUpdate = true
-  }
-}
+})()
 
 // A cartoon rubber glove. Fingers point along -Z, palm faces down.
 function glove(side) {
@@ -144,24 +116,9 @@ class Rag extends THREE.Mesh {
   }
 }
 
-// The spray bottle. Nozzle points along -Z.
-function sprayBottle() {
-  const plastic = toon(COLORS.pink, { rim: 0.6, grain: 0.06 })
-  const white = toon(0xffffff, { grain: 0.06 })
-  const outline = [[0, -0.235], [0.05, -0.235], [0.06, -0.222], [0.06, -0.13], [0.05, -0.1], [0.024, -0.075], [0.022, -0.045], [0, -0.045]]
-  const trigger = group(mesh(box(0.018, 0.062, 0.016, 0.007), toon(COLORS.glove), [0, -0.032, 0]))
-  trigger.position.set(0, -0.014, -0.05)
-  const bottle = group(
-    mesh(new THREE.LatheGeometry(outline.map(([x, y]) => new THREE.Vector2(x, y)), 26), plastic),
-    mesh(new THREE.CylinderGeometry(0.0615, 0.0615, 0.05, 26, 1, true), white, [0, -0.175, 0]),
-    mesh(box(0.046, 0.042, 0.115, 0.016), white, [0, -0.02, -0.03]),
-    mesh(new THREE.CylinderGeometry(0.012, 0.016, 0.03, 14), toon(COLORS.teal), [0, -0.016, -0.1], [Math.PI / 2, 0, 0]),
-    trigger,
-  )
-  return { bottle, trigger }
-}
-
-export function createClean(scene, camera, room, colliders) {
+export function createClean(scene, camera) {
+  let room
+  let colliders = []
   camera.rotation.order = 'YXZ'
   const body = V(0.1, 0, 1.35)
   const velocity = V()
@@ -174,7 +131,8 @@ export function createClean(scene, camera, room, colliders) {
     return { side, arm, ...parts, place: V(side * 0.35, 1, 0.8), sway: new Spring(0, 130, 11), lift: new Spring(0, 130, 11) }
   })
   const rag = new Rag()
-  const { bottle, trigger } = sprayBottle()
+  const sprayBottle = createSprayBottle()
+  const { bottle, trigger } = sprayBottle
   bottle.position.set(0, 0.155, -0.045) // held round the belly, so the spray head shows above the glove
   bottle.scale.setScalar(1.25)
   bottle.visible = false
@@ -210,6 +168,7 @@ export function createClean(scene, camera, room, colliders) {
   let flick = 0
   let stretch = null // { at(), left, length } while it reaches out for something
   let grounded = true
+  let fresh = true // just arrived: the hands come along at once
   let time = 0
   const drag = V()
   const right = V()
@@ -245,9 +204,23 @@ export function createClean(scene, camera, room, colliders) {
   return {
     body,
     look,
+    // Walks into a new place. bounds: its walls. at: where he stands and looks.
+    enter({ bounds, colliders: solid, at: { x, z, yaw, pitch } }) {
+      room = bounds
+      colliders = solid
+      body.set(x, 0, z)
+      velocity.set(0, 0, 0)
+      Object.assign(look, { yaw, pitch })
+      fresh = true
+    },
     get contact() { return contact },
     tip,
     gulp: () => longTools.vacuum.gulp(),
+    // The tools that are his own look different from the ones that belong to the laundromat.
+    owns(kept) {
+      sprayBottle.dress(kept.includes('spray'))
+      longTools.vacuum.dress(kept.includes('vacuum'))
+    },
     turn(dx, dy) {
       look.yaw -= dx
       look.pitch = clamp(look.pitch - dy, -1.35, 1.25)
@@ -290,7 +263,7 @@ export function createClean(scene, camera, room, colliders) {
       return true
     },
 
-    // wipe: { at: world point, drag: [dx, dz] } while scrubbing, otherwise null.
+    // wipe: { at: world point, drag: [dx, dz], normal } while scrubbing, otherwise null. normal: which way the surface faces, if it isn't level.
     // aimAt: the point the spray bottle should face, if any.
     // reach: { at, grounded } where the end of a long tool should go. running: the trigger is held.
     // carry: the free hand has something in it. weary: how tired Clean is, from 0 to 1.
@@ -429,10 +402,12 @@ export function createClean(scene, camera, room, colliders) {
             tilt.set(-0.06 + drag.z * 1.5, look.yaw - drag.x * 3.5, -drag.x * 2.5, 'YXZ')
             turn.slerp(tiltTurn.setFromEuler(tilt), contact)
             tilt.order = 'XYZ'
+            if (wipe) arm.normal = wipe.normal?.clone()
+            if (arm.normal) turn.slerp(palmOn(arm.normal, drag), contact)
           }
         }
         // Near-instant on the desk so the rag is always where the cleaning is; loose and bouncy otherwise.
-        const hold = main && !long ? 24 + 60 * contact : 24 + 16 * (main ? 0 : reaching)
+        const hold = fresh ? 1e4 : main && !long ? 24 + 60 * contact : 24 + 16 * (main ? 0 : reaching)
         place.x = ease(place.x, goal.x, hold, dt)
         place.y = ease(place.y, goal.y, hold, dt)
         place.z = ease(place.z, goal.z, hold, dt)
@@ -449,6 +424,7 @@ export function createClean(scene, camera, room, colliders) {
         bend.addScaledVector(right, side * 0.03 * Math.sin(time * 3))
         arm.arm.stretch(shoulder, bend, wrist)
       }
+      fresh = false
       if (long && swap < 0.5) {
         const { hand, place } = arms[0]
         if (joy > 0.01) { // waves it about like a flag

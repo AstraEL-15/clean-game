@@ -3,7 +3,6 @@ import * as THREE from 'three'
 import { TessellateModifier } from 'three/addons/modifiers/TessellateModifier.js'
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { COLORS, Spring, box, clamp, ease, group, mesh, smooth, toon } from './look.js'
-import { PLAN } from './content.js'
 
 const outline = (draw) => {
   const shape = new THREE.Shape()
@@ -107,6 +106,23 @@ function pillowGeometry() {
   return geometry
 }
 
+// A tissue somebody has been worrying about.
+function crumpled() {
+  const geometry = mergeVertices(new THREE.IcosahedronGeometry(0.085, 7).deleteAttribute('uv').deleteAttribute('normal'), 0.0005)
+  const p = geometry.attributes.position
+  const at = new THREE.Vector3()
+  for (let i = 0; i < p.count; i++) {
+    at.fromBufferAttribute(p, i)
+    const { x, y, z } = at
+    const fold = Math.abs(Math.sin(x * 47 + z * 31)) + Math.abs(Math.sin(y * 53 - x * 29 + 1)) + Math.abs(Math.sin(z * 41 + y * 37 + 2))
+    at.multiplyScalar(0.62 + 0.27 * fold)
+    p.setXYZ(i, at.x, at.y * 0.78, at.z)
+  }
+  geometry.computeVertexNormals()
+  return geometry
+}
+
+// By name, without any number at the end.
 const LOOKS = {
   'purple sock': () => [cloth(SOCK, 1.25), fabric(0x8c5bd6, 0xffd21f, 'stripes')],
   'red sock': () => [cloth(SOCK, 1.25), fabric(0xff3b5c, 0xffffff, 'stripes')],
@@ -115,9 +131,11 @@ const LOOKS = {
   shirt: () => [cloth(SHIRT, 1.1), fabric(0x37b6ff, 0xfff3d6, 'stripes')],
   towel: () => [cloth(TOWEL, 1, 0.02), fabric(0x7ed9b0, 0xffffff, 'bands')],
   pillow: () => [pillowGeometry(), fabric(0xfffaf0, 0x9be4e8, 'dots')],
+  'suspicious tissue': () => [crumpled(), fabric(0xffffff, 0xc9efa0, 'dots')],
 }
 
-export function createLaundry({ onBounce }) {
+// plan: where the basket and the bed are. onBounce(at, bump): something hit something.
+export function createLaundry(plan, onBounce) {
   const root = group()
   const puppets = new Map()
   const goal = new THREE.Vector3()
@@ -129,11 +147,17 @@ export function createLaundry({ onBounce }) {
   return {
     root,
     find: () => (finding = 3.2),
+    // Keeps it all out of sight, or makes it jump into view.
+    hide: () => (root.visible = false),
+    reveal() {
+      root.visible = true
+      for (const { squash } of puppets.values()) squash.speed = 7 + Math.random() * 4
+    },
     // Things straight from the rules: puts each one back where the mess left it.
     scatter(things) {
       things.forEach((thing, i) => {
         if (!puppets.has(thing.id)) {
-          const [geometry, material] = LOOKS[thing.id]()
+          const [geometry, material] = LOOKS[thing.id.replace(/ \d+$/, '')]()
           const body = mesh(geometry, material)
           root.add(body)
           puppets.set(thing.id, { body, squash: new Spring(1, 230, 10), spin: i * 1.7, slot: i, last: 0, size: 1 })
@@ -167,15 +191,17 @@ export function createLaundry({ onBounce }) {
           puppet.lie = yaw + 0.6
           size = soft ? 0.55 : 0.8 // so you can still see where you're going
         } else if (thing.state === 'away' && soft) {
-          goal.set((PLAN.bed.minX + PLAN.bed.maxX) / 2, bedTop + 0.1, PLAN.bed.minZ + 0.36)
+          goal.set((plan.bed.minX + plan.bed.maxX) / 2, bedTop + 0.1, plan.bed.minZ + 0.36)
           facing.setFromEuler(tilt.set(0.32, 0, 0, 'YXZ'))
           hold = 13
         } else if (thing.state === 'away') {
           const a = slot * 1.05 + 0.4
-          goal.set(PLAN.basket.x + Math.cos(a) * 0.19, PLAN.basket.rim + 0.05 + (slot % 3) * 0.035, PLAN.basket.z + Math.sin(a) * 0.19)
+          const wide = plan.basket.radius * 0.53
+          goal.set(plan.basket.x + Math.cos(a) * wide, plan.basket.rim + 0.05 + (slot % 3) * 0.035, plan.basket.z + Math.sin(a) * wide)
           facing.setFromEuler(tilt.set(Math.sin(a) * 0.55, a, -Math.cos(a) * 0.55, 'YXZ'))
           hold = 15
-          size = 0.78
+          size = plan.basket.swallows ? 0 : 0.78
+          if (plan.basket.swallows) goal.y = plan.basket.rim - 0.14
         } else {
           goal.set(thing.x, thing.y + (thing.y < bedTop + 0.3 && thing.y > bedTop ? pileAt(thing.x, thing.z) : 0), thing.z)
           if (thing.state === 'flying' && !calm) {
@@ -196,7 +222,7 @@ export function createLaundry({ onBounce }) {
         puppet.last = thing.speed
         const wiggle = thing.id === aimed && !calm ? 0.06 * Math.sin(time * 13) : 0
         const tall = clamp(squash.update(dt), 0.5, 1.6)
-        puppet.size = ease(puppet.size, size, 16, dt)
+        puppet.size = Math.max(0.001, ease(puppet.size, size, 16, dt))
         const wide = (1 + (1 - tall) * 0.6 + wiggle) * puppet.size
         body.scale.set(wide, tall * puppet.size, wide)
       }

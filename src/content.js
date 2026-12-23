@@ -1,21 +1,5 @@
-// What's in the test room: the mess on the desk and everybody's lines. Plain data and small drawings, no rules.
-
-// Finger-writing letters, drawn as strokes in a 1 x 1 box (y points down).
-const LETTERS = {
-  A: [[[0, 1], [0.5, 0], [1, 1]], [[0.2, 0.62], [0.8, 0.62]]],
-  C: [[[1, 0.15], [0.6, 0], [0.15, 0.2], [0, 0.5], [0.15, 0.85], [0.6, 1], [1, 0.85]]],
-  E: [[[1, 0], [0, 0], [0, 1], [1, 1]], [[0, 0.5], [0.8, 0.5]]],
-  G: [[[1, 0.15], [0.6, 0], [0.15, 0.2], [0, 0.5], [0.15, 0.85], [0.6, 1], [1, 0.85], [1, 0.55], [0.6, 0.55]]],
-  H: [[[0, 0], [0, 1]], [[1, 0], [1, 1]], [[0, 0.5], [1, 0.5]]],
-  I: [[[0.5, 0], [0.5, 1]]],
-  L: [[[0, 0], [0, 1], [1, 1]]],
-  N: [[[0, 1], [0, 0], [1, 1], [1, 0]]],
-  O: [[[0.5, 0], [0.1, 0.2], [0, 0.5], [0.1, 0.8], [0.5, 1], [0.9, 0.8], [1, 0.5], [0.9, 0.2], [0.5, 0]]],
-  R: [[[0, 1], [0, 0], [0.7, 0], [1, 0.25], [0.7, 0.5], [0, 0.5]], [[0.5, 0.5], [1, 1]]],
-  S: [[[1, 0.12], [0.5, 0], [0.05, 0.22], [0.5, 0.5], [0.95, 0.76], [0.5, 1], [0, 0.88]]],
-  T: [[[0, 0], [1, 0]], [[0.5, 0], [0.5, 1]]],
-  W: [[[0, 0], [0.25, 1], [0.5, 0.35], [0.75, 1], [1, 0]]],
-}
+// What's in the back room: the mess on the desk and everybody's lines. Plain data and small drawings, no rules.
+import { across, blobs, cloudy, distance, randomFrom, scratched, smooth, writeInDust } from './messes.js'
 
 // Cleaner got here first and left his opinion in the dust.
 const INSULTS = ['NICE RAG', 'TOO SLOW', 'HA HA HA', 'OH NO LOL']
@@ -44,62 +28,7 @@ export const PLAN = {
   ],
 }
 
-function randomFrom(seed) {
-  let state = (seed * 2654435761) >>> 0 || 1
-  return () => {
-    state ^= state << 13
-    state ^= state >>> 17
-    state ^= state << 5
-    return ((state >>> 0) % 100000) / 100000
-  }
-}
-
-const smooth = (a, b, t) => {
-  const k = Math.min(1, Math.max(0, (t - a) / (b - a)))
-  return k * k * (3 - 2 * k)
-}
-
-const speckle = (x, y) => {
-  const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453
-  return s - Math.floor(s)
-}
-
-function cloudy(x, y) {
-  const ix = Math.floor(x)
-  const iy = Math.floor(y)
-  const fx = smooth(0, 1, x - ix)
-  const fy = smooth(0, 1, y - iy)
-  const top = speckle(ix, iy) * (1 - fx) + speckle(ix + 1, iy) * fx
-  const low = speckle(ix, iy + 1) * (1 - fx) + speckle(ix + 1, iy + 1) * fx
-  return top * (1 - fy) + low * fy
-}
-
-function toSegment(x, y, [ax, ay], [bx, by]) {
-  const dx = bx - ax
-  const dy = by - ay
-  const t = Math.min(1, Math.max(0, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)))
-  return Math.hypot(x - ax - dx * t, y - ay - dy * t)
-}
-
-function writeInDust(text, left, top, size, random) {
-  const segments = []
-  const advance = size * 0.86
-  ;[...text].forEach((letter, i) => {
-    const lean = (random() - 0.5) * 0.16
-    const hop = (random() - 0.5) * size * 0.2
-    for (const stroke of LETTERS[letter] ?? []) {
-      const points = stroke.map(([x, y]) => [
-        left + i * advance + (x * 0.62 + (1 - y) * lean) * size,
-        top + hop + y * size,
-      ])
-      for (let p = 1; p < points.length; p++) segments.push([points[p - 1], points[p]])
-    }
-  })
-  return segments
-}
-
 // A fresh mess for the desk. The same seed always makes the same mess.
-const distance = (x, y) => Math.sqrt(x * x + y * y) // much quicker than Math.hypot, and this runs for every speck of dirt
 
 export function makeMess(seed) {
   const random = randomFrom(seed + 11)
@@ -125,26 +54,11 @@ export function makeMess(seed) {
   for (let i = 0; i < 5; i++) jam.push(blob(jam[0].x + between(-0.24, 0.16), jam[0].y + between(-0.08, 0.16), between(0.014, 0.035)))
   const rings = [{ x: between(0.24, 0.4), y: 0.17, radius: 0.085 }, { x: between(0.95, 1.2), y: 0.74, radius: 0.085 }]
 
-  const inBlob = (list, x, y) =>
-    list.reduce((most, b) => {
-      const away = distance(x - b.x, y - b.y)
-      if (away > b.radius * 1.28) return most // the longest any blob reaches
-      const angle = Math.atan2(y - b.y, x - b.x)
-      const reach = b.radius * (1 + 0.18 * Math.sin(angle * 3 + b.wobble) + 0.1 * Math.sin(angle * 5 - b.wobble))
-      return Math.max(most, 1 - smooth(reach * 0.45, reach, away))
-    }, 0)
+  const inSlime = blobs(slime)
+  const inJam = blobs(jam)
   const inRing = (x, y) =>
     rings.reduce((most, r) => Math.max(most, 1 - smooth(0.006, 0.016, Math.abs(distance(x - r.x, y - r.y) - r.radius))), 0)
-  const EDGE = 0.024 // half the width of a finger stroke
-  const boxes = scratches.map(([a, b]) => [Math.min(a[0], b[0]) - EDGE, Math.max(a[0], b[0]) + EDGE, Math.min(a[1], b[1]) - EDGE, Math.max(a[1], b[1]) + EDGE])
-  const inWriting = (x, y) => {
-    let nearest = 1
-    for (let i = 0; i < boxes.length; i++) {
-      const [minX, maxX, minY, maxY] = boxes[i]
-      if (x > minX && x < maxX && y > minY && y < maxY) nearest = Math.min(nearest, toSegment(x, y, scratches[i][0], scratches[i][1]))
-    }
-    return 1 - smooth(0.012, EDGE, nearest)
-  }
+  const inWriting = scratched(scratches)
 
   // Germs live where it's sticky.
   const germ = (home, reach, color) => {
@@ -157,33 +71,30 @@ export function makeMess(seed) {
 
   return {
     germs,
-    sticky: (x, y) => inBlob(slime, x, y) > 0.3 || inBlob(jam, x, y) > 0.36,
+    sticky: (x, y) => inSlime(x, y) > 0.3 || inJam(x, y) > 0.36,
     dirt(x, y) {
       const dust = 0.62 + 0.34 * cloudy(x * 9 + seed, y * 9) + 0.12 * cloudy(x * 40, y * 40)
       const written = dust * (1 - 0.94 * inWriting(x, y))
-      return Math.max(written, inRing(x, y) * 1.25, inBlob(jam, x, y) * 2.4, inBlob(slime, x, y) * 3)
+      return Math.max(written, inRing(x, y) * 1.25, inJam(x, y) * 2.4, inSlime(x, y) * 3)
     },
     color(x, y) {
       const shade = 0.82 + 0.3 * cloudy(x * 14, y * 14 + seed)
       let color = [140 * shade, 114 * shade, 104 * shade]
       const over = (paint, amount) => amount && (color = color.map((c, i) => c + (paint[i] - c) * amount))
       over([74, 40, 34], smooth(0.2, 0.6, inRing(x, y)))
-      over([226, 38, 92], smooth(0.3, 0.42, inBlob(jam, x, y)))
-      over([122, 226, 48], smooth(0.24, 0.34, inBlob(slime, x, y)))
+      over([226, 38, 92], smooth(0.3, 0.42, inJam(x, y)))
+      over([122, 226, 48], smooth(0.24, 0.34, inSlime(x, y)))
       return color
     },
   }
 }
-
-// How far a spot is from the middle of the oval rug: 1 is the edge.
-export const acrossRug = (x, y) => Math.hypot((x / RUG.width) * 2 - 1, (y / RUG.height) * 2 - 1)
 
 // Breakfast, everywhere. Cleaner spelled something in cereal before he left.
 const CEREAL = ['LOL', 'TRASH', 'LOSER', 'HA HA']
 export function makeCrumbs(seed) {
   const random = randomFrom(seed * 7 + 29)
   const crumbs = []
-  const drop = (kind, x, y) => acrossRug(x, y) < 0.93 && crumbs.push({ kind, x, y, turn: random() * 6.28, size: 0.8 + random() * 0.5, hue: Math.floor(random() * 5) })
+  const drop = (kind, x, y) => across(RUG, x, y) < 0.93 && crumbs.push({ kind, x, y, turn: random() * 6.28, size: 0.8 + random() * 0.5, hue: Math.floor(random() * 5) })
   const word = CEREAL[seed % CEREAL.length]
   const size = 0.42
   const left = (RUG.width - word.length * size * 0.86) / 2 + 0.05
@@ -195,8 +106,8 @@ export function makeCrumbs(seed) {
   return {
     crumbs,
     dirt(x, y) {
-      const across = acrossRug(x, y)
-      return across > 0.985 ? 0 : 0.55 + 0.45 * cloudy(x * 5 + seed, y * 5) + 0.15 * cloudy(x * 26, y * 26)
+      const edge = across(RUG, x, y)
+      return edge > 0.985 ? 0 : 0.55 + 0.45 * cloudy(x * 5 + seed, y * 5) + 0.15 * cloudy(x * 26, y * 26)
     },
   }
 }
@@ -265,6 +176,7 @@ export const DESKMOND = {
   name: 'Deskmond',
   pitch: 210,
   hello: ["New kid? You're holding the rag upside down. It's a RAG. How did you do that?"],
+  welcome: ["You're back! You smell like PINE. Should I be jealous?", 'Home sweet laundromat! Did you bring me a crumb? ...Just one?', "He returns! Tell me everything. Start with the other desks."],
   newbie: ['Is that a scrub or a pat? Go over it again. I have all day. I have no legs. Wait. I have legs.'],
   whileCleaning: [
     { at: 0.015, text: 'HEE HEE! Warn a desk first!' },

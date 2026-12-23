@@ -19,6 +19,38 @@ function span(pole, from, to) {
 }
 const pole = (radius, material) => mesh(new THREE.CylinderGeometry(radius, radius, 1, 16).translate(0, 0.5, 0), material)
 
+// The spray bottle. Nozzle points along -Z.
+export function createSprayBottle() {
+  const plastic = toon(COLORS.pink, { rim: 0.6, grain: 0.06 })
+  const white = toon(0xffffff, { grain: 0.06 })
+  const outline = [[0, -0.235], [0.05, -0.235], [0.06, -0.222], [0.06, -0.13], [0.05, -0.1], [0.024, -0.075], [0.022, -0.045], [0, -0.045]]
+  const trigger = group(mesh(box(0.018, 0.062, 0.016, 0.007), toon(COLORS.glove), [0, -0.032, 0]))
+  trigger.position.set(0, -0.014, -0.05)
+  const bottle = group(
+    mesh(new THREE.LatheGeometry(outline.map(([x, y]) => new THREE.Vector2(x, y)), 26), plastic),
+    mesh(new THREE.CylinderGeometry(0.0615, 0.0615, 0.05, 26, 1, true), white, [0, -0.175, 0]),
+    mesh(box(0.046, 0.042, 0.115, 0.016), white, [0, -0.02, -0.03]),
+    mesh(new THREE.CylinderGeometry(0.012, 0.016, 0.03, 14), toon(COLORS.teal), [0, -0.016, -0.1], [Math.PI / 2, 0, 0]),
+    trigger,
+  )
+  // Spritz Charming wears a crown and a sash.
+  const gold = toon(0xffc21a, { rim: 0.8 })
+  const finery = group(
+    mesh(new THREE.CylinderGeometry(0.03, 0.026, 0.018, 18), gold, [0, 0.009, 0]),
+    ...[0, 1, 2, 3, 4].map((i) => mesh(new THREE.ConeGeometry(0.0095, 0.03, 8), gold, [Math.cos(i * 1.257) * 0.023, 0.03, Math.sin(i * 1.257) * 0.023])),
+    mesh(new THREE.TorusGeometry(0.0625, 0.009, 8, 30).rotateX(Math.PI / 2 - 0.5), gold, [0, -0.17, 0]),
+  )
+  bottle.add(finery)
+  return {
+    bottle,
+    trigger,
+    dress(fancy) {
+      finery.visible = fancy
+      plastic.color.set(fancy ? 0x7a5cf0 : COLORS.pink)
+    },
+  }
+}
+
 // A vacuum with a face. He loves his job.
 export function createVacuum() {
   const shell = toon(COLORS.teal, { rim: 0.6 })
@@ -46,6 +78,14 @@ export function createVacuum() {
     }
   })
   const bag = mesh(lumpy(new THREE.SphereGeometry(0.1, 26, 20).scale(1, 1.5, 1), 0.006, 30), toon(0xffffff, { map: stripes, rim: 0.5 }))
+  // Vlad the Inhaler has fangs, bat ears and a very high collar.
+  const night = toon(0x3a2160, { rim: 0.8 })
+  const finery = group(
+    ...[-1, 1].map((side) => mesh(new THREE.ConeGeometry(0.03, 0.1, 4).scale(1, 1, 0.45), night, [side * 0.145, 0.115, 0], [0, 0, -side * 0.35])),
+    ...[-1, 1].map((side) => mesh(new THREE.ConeGeometry(0.011, 0.042, 10).rotateX(Math.PI), toon(0xffffff), [side * 0.04, 0.024, 0.096])),
+    mesh(new THREE.CylinderGeometry(0.2, 0.13, 0.11, 24, 1, true, Math.PI * 0.62, Math.PI * 0.76), toon(0xe0234f, { side: THREE.DoubleSide, rim: 0.5 }), [0, 0.1, 0.02]),
+  )
+  head.add(finery)
   const root = group(wand, head, bag)
   let stuffing = 0
   const gulp = new Spring(1, 320, 10)
@@ -54,6 +94,11 @@ export function createVacuum() {
   let time = 0
   return {
     root,
+    head,
+    dress(fancy) {
+      finery.visible = fancy
+      shell.color.set(fancy ? 0x5b3a94 : COLORS.teal)
+    },
     gulp: () => (gulp.speed = 3.4),
     place(dt, { hand, tip, camera, running, grounded, calm, full }) {
       time += dt

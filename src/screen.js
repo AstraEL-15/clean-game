@@ -18,6 +18,15 @@ export function createScreen({ settings, onStart, onStartOver, onSetting, onLett
   const promotion = find('promotion')
   let promotionTime = 0
   let offered = ''
+  const phone = find('phone')
+  const list = find('list')
+  const money = find('money')
+  const trip = find('trip')
+  let talk = null // { steps, wait, onEnd } a conversation: nobody else gets a word in
+  let later = null // what somebody tried to say in the meantime
+  let calling = '' // what the phone and the list show now, so they only change when they have to
+  let listed = ''
+  let purse = { shown: 0, real: 0 }
 
   find('go').addEventListener('click', onStart)
   for (const [name, value] of Object.entries(settings)) {
@@ -44,6 +53,8 @@ export function createScreen({ settings, onStart, onStartOver, onSetting, onLett
     sure = setTimeout(calmDown, 5000)
   })
 
+  const spoken = (speaker, text) => ({ speaker, text, shown: 0, rest: 1 + text.length * 0.02 })
+
   return {
     ready() {
       find('go').disabled = false
@@ -59,6 +70,7 @@ export function createScreen({ settings, onStart, onStartOver, onSetting, onLett
       says.hidden = hint.hidden = verb.hidden = promotion.hidden = paused = open // speech waits, so nobody's joke gets lost
       aim.toggleAttribute('hidden', open)
       find('tools').hidden = soap.hidden = open
+      for (const thing of [phone, list, money]) thing.classList.toggle('away', open)
     },
     // What the menu says. saves: whether this browser remembers progress. fresh: there's none to lose yet.
     menuWords({ title, blurb, go, saves, fresh }) {
@@ -102,11 +114,107 @@ export function createScreen({ settings, onStart, onStartOver, onSetting, onLett
     },
     // Shows a line, typed out letter by letter. Urgent lines interrupt; others wait for the current one to end.
     say(speaker, text, urgent = true) {
+      if (talk) {
+        if (urgent) later = spoken(speaker, text)
+        return
+      }
       queue.length = 0
       if (urgent) line = null
-      queue.push({ speaker, text, shown: 0, rest: 1 + text.length * 0.02 })
+      queue.push(spoken(speaker, text))
     },
-    get busy() { return Boolean(line || queue.length) },
+    // Adds a line after whatever is being said now.
+    add(speaker, text) {
+      if (!talk) queue.push(spoken(speaker, text))
+    },
+    get busy() { return Boolean(line || queue.length || talk) },
+    // A whole conversation. steps: { speaker, text }, or things to do, which return how many seconds they take.
+    // now: false waits for whoever is speaking to finish first.
+    converse(steps, { now = true, onEnd } = {}) {
+      if (now) {
+        queue.length = 0
+        line = null
+      }
+      talk = { steps: [...steps], wait: 0, onEnd }
+    },
+    get talking() { return Boolean(talk) },
+    // Skips ahead: first to the end of the line, then to the next one.
+    hurry() {
+      if (!talk || !line) return
+      if (line.shown < line.text.length) {
+        line.shown = line.text.length
+        words.textContent = line.text
+      } else line.rest = 0
+    },
+    // Forgets everything anyone was going to say.
+    hush() {
+      talk = later = line = null
+      queue.length = 0
+      says.classList.remove('on')
+    },
+
+    // The phone. call: { name, ringing, talking }, or null to put it away.
+    phone(call) {
+      const now = call ? `${call.name} ${call.ringing}` : ''
+      if (now !== calling) {
+        calling = now
+        phone.classList.toggle('on', Boolean(call))
+        phone.classList.toggle('ringing', Boolean(call?.ringing))
+        if (call) {
+          find('caller').textContent = call.name
+          find('press').innerHTML = `<kbd>P</kbd> ${call.ringing ? 'answer' : 'go on'}`
+        }
+      }
+      phone.classList.toggle('talking', Boolean(call?.talking))
+    },
+    // The job's list. { title, tasks: [{ words, done }], pays, paid }, or null.
+    list(job) {
+      const now = JSON.stringify(job)
+      if (now === listed) return
+      const before = listed ? JSON.parse(listed) : null
+      listed = now
+      list.classList.toggle('on', Boolean(job))
+      document.body.classList.toggle('has-list', Boolean(job))
+      if (!job) return
+      find('job').textContent = job.title
+      find('tasks').replaceChildren(...job.tasks.map((task, i) => {
+        const item = document.createElement('li')
+        item.textContent = task.words
+        item.classList.toggle('done', task.done)
+        item.classList.toggle('new', task.done && before?.title === job.title && !before.tasks[i].done)
+        item.setAttribute('aria-label', `${task.words}: ${task.done ? 'done' : 'to do'}`)
+        return item
+      }))
+      find('pays').textContent = job.paid ? `PAID $${job.pays}` : `Pays $${job.pays}`
+      find('pays').classList.toggle('paid', job.paid)
+    },
+    // What's in Clean's pocket. It counts up as the money lands. null hides it.
+    money(amount) {
+      money.classList.toggle('on', amount !== null)
+      if (amount === null || amount === purse.real) return
+      if (amount > purse.real && !paused) {
+        money.classList.remove('more')
+        void money.offsetWidth // so it can bounce again right away
+        money.classList.add('more')
+      }
+      purse.real = amount
+    },
+    // Which tools there are to pick from, and which of those are his to keep.
+    tools(there, kept) {
+      for (const slot of document.querySelectorAll('#tools li')) {
+        const { tool } = slot.dataset
+        slot.classList.toggle('new', slot.hidden && there.includes(tool) && !paused)
+        slot.hidden = !there.includes(tool)
+        slot.toggleAttribute('data-kept', kept.includes(tool))
+      }
+    },
+    // Soapsuds over the whole screen, from 0 to 1, with a word about where he's going.
+    trip(suds, [title, aside] = []) {
+      trip.hidden = suds <= 0
+      trip.style.setProperty('--suds', suds)
+      if (title === undefined) return
+      trip.children[0].textContent = title
+      trip.children[1].textContent = aside
+    },
     hint(html, seconds = 5) {
       hint.innerHTML = html
       hint.classList.add('on')
@@ -127,6 +235,25 @@ export function createScreen({ settings, onStart, onStartOver, onSetting, onLett
       if (paused) return { speaker: null, open: 0 }
       if (promotionTime > 0 && (promotionTime -= dt) <= 0) promotion.classList.remove('on')
       if (hintTime > 0 && (hintTime -= dt) <= 0) hint.classList.remove('on')
+      if (purse.shown !== purse.real) {
+        const step = Math.max(1, Math.round(Math.abs(purse.real - purse.shown) * dt * 9))
+        purse.shown = purse.shown < purse.real ? Math.min(purse.real, purse.shown + step) : purse.real
+        find('dollars').textContent = `$${purse.shown.toLocaleString('en-US')}`
+      }
+      if (talk && !line && !queue.length) {
+        if (talk.wait > 0) talk.wait -= dt
+        else if (talk.steps.length) {
+          const step = talk.steps.shift()
+          if (typeof step === 'function') talk.wait = step() ?? 0
+          else queue.push(spoken(step.speaker, step.text))
+        } else {
+          const { onEnd } = talk
+          talk = null
+          if (later) queue.push(later)
+          later = null
+          onEnd?.()
+        }
+      }
       if (!line && queue.length) {
         line = queue.shift()
         who.textContent = line.speaker.name

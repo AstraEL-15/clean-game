@@ -1,17 +1,17 @@
-// Bin-jamin, a trash can with fine taste. The vacuum and the duster get emptied into him.
+// A trash can with fine taste. The vacuum and the duster get emptied into him.
 import * as THREE from 'three'
 import { COLORS, GooglyEye, Spring, box, clamp, ease, group, lumpy, mesh, toon } from './look.js'
-import { BINJAMIN } from './content.js'
 
-const HOME = new THREE.Vector3(2.18, 0, -0.78)
 const RIM = 0.6 // how high his mouth is
 
-export function createBin() {
-  const tin = toon(0x8c5bd6, { rim: 0.7 })
-  const dark = toon(0x5c36a8, { rim: 0.4 })
+// at: where he stands, [x, z]. extras: anything else he wears on his lid.
+export function createBin({ who, at, turn, paint, trim, extras = [] }) {
+  const HOME = new THREE.Vector3(at[0], 0, at[1])
+  const tin = toon(paint, { rim: 0.7 })
+  const dark = toon(trim, { rim: 0.4 })
   const outline = [[0, 0], [0.2, 0], [0.21, 0.03], [0.245, RIM - 0.03], [0.265, RIM - 0.02], [0.265, RIM], [0.235, RIM], [0.225, RIM - 0.04]]
   const can = group(
-    mesh(new THREE.LatheGeometry(outline.map(([x, y]) => new THREE.Vector2(x, y)), 40), toon(0x8c5bd6, { rim: 0.7, side: THREE.DoubleSide })),
+    mesh(new THREE.LatheGeometry(outline.map(([x, y]) => new THREE.Vector2(x, y)), 40), toon(paint, { rim: 0.7, side: THREE.DoubleSide })),
     mesh(new THREE.CircleGeometry(0.224, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x2b1033 }), [0, RIM - 0.1, 0], [0, 0, 0], { cast: false }),
     ...[0.14, 0.3, 0.46].map((y) => mesh(new THREE.TorusGeometry(0.213 + y * 0.06, 0.013, 8, 40).rotateX(Math.PI / 2), dark, [0, y, 0])),
     ...[-1, 1].map((side) => mesh(new THREE.TorusGeometry(0.05, 0.014, 8, 18), dark, [side * 0.255, 0.42, 0], [0, 0, 0])),
@@ -23,7 +23,7 @@ export function createBin() {
 
   // The lid is the top half of his head, hinged at the back.
   const eyes = [-0.09, 0.09].map((x) => {
-    const eye = new GooglyEye(0.088, 0x8c5bd6)
+    const eye = new GooglyEye(0.088, paint)
     eye.position.set(x, 0.11, 0.4)
     return eye
   })
@@ -33,12 +33,13 @@ export function createBin() {
     mesh(box(0.12, 0.035, 0.04, 0.016), dark, [0, 0.115, 0.2]),
     ...[-0.06, 0.06].map((x) => mesh(box(0.05, 0.05, 0.022, 0.01), toon(0xffffff), [x, -0.026, 0.505], [0, 0, x], { cast: false })),
     ...eyes,
+    ...extras,
   )
   lid.position.set(0, RIM + 0.012, -0.25)
   const body = group(can, tongue, lid)
   const root = group(body)
   root.position.copy(HOME)
-  root.rotation.y = -0.85
+  root.rotation.y = turn
 
   const flap = new Spring(0, 170, 9)
   const squash = new Spring(1, 210, 9)
@@ -50,13 +51,19 @@ export function createBin() {
 
   return {
     root,
-    who: BINJAMIN,
+    who,
     center: HOME.clone().setY(0.52),
     radius: 0.42,
     top: 0.95,
     cleans: ['vacuum', 'duster'],
     mouth,
     collider: { minX: HOME.x - 0.26, maxX: HOME.x + 0.5, minZ: HOME.z - 0.26, maxZ: HOME.z + 0.26, top: 0.75 },
+    // Something landed in him.
+    swallow() {
+      squash.speed = -4
+      flap.speed = 9
+      chewing = 0.6
+    },
     react(world) {
       squash.speed = -4
       flap.speed = 7

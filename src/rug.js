@@ -1,13 +1,12 @@
-// Matt, the rug. Real fluffy pile that bends the way it was vacuumed, with breakfast all over it.
+// A living rug. Real fluffy pile that bends the way it was vacuumed, with something spilled all over it.
 import * as THREE from 'three'
-import { COLORS, GooglyEye, clamp, ease, group, lumpy, mesh, mix, smooth, toon } from './look.js'
-import { MATT, RUG, acrossRug } from './content.js'
+import { GooglyEye, clamp, ease, group, lumpy, mesh, mix, smooth, toon } from './look.js'
+import { across } from './messes.js'
 
-const CENTER = new THREE.Vector3(0, 0, 0.62)
 const FLOOR = 0.012
 const PILE = 0.045
 const SHELLS = 9
-const CEREAL_COLORS = [0xff3b5c, 0xffd21f, 0x7ed957, 0x37b6ff, 0xff8c33]
+const EVERYWHERE = 99 // farther than any rug is wide
 
 // Soft random blotches, painted once. Working them out for every strand of every slice would be slow.
 const FUZZ = 32 // blotches across before it repeats
@@ -33,7 +32,7 @@ function fuzzPicture() {
 }
 
 // The same oval stacked up in thin slices. Each slice only keeps the bits that are strands, so together they look like fluff.
-function pileGeometry() {
+function pileGeometry({ width, height }) {
   const around = 80
   const position = []
   const slice = []
@@ -44,7 +43,7 @@ function pileGeometry() {
     slice.push(s / (SHELLS - 1))
     for (let i = 0; i < around; i++) {
       const a = (i / around) * Math.PI * 2
-      position.push((Math.cos(a) * RUG.width) / 2, 0, (Math.sin(a) * RUG.height) / 2)
+      position.push((Math.cos(a) * width) / 2, 0, (Math.sin(a) * height) / 2)
       slice.push(s / (SHELLS - 1))
       index.push(start, start + 1 + ((i + 1) % around), start + 1 + i)
     }
@@ -57,20 +56,35 @@ function pileGeometry() {
   return geometry
 }
 
-const cellUnder = ({ x, y }, { cols, rows }) => Math.floor((y / RUG.height) * rows) * cols + Math.floor((x / RUG.width) * cols)
+// Things to spill: a shape for each kind, how many there can be, and what color each one is.
+const RAINBOW = [0xff3b5c, 0xffd21f, 0x7ed957, 0x37b6ff, 0xff8c33]
+export const breakfast = () => ({
+  ring: [new THREE.TorusGeometry(0.0235, 0.0105, 8, 16).rotateX(Math.PI / 2), 220, ({ hue }) => RAINBOW[hue]],
+  popcorn: [lumpy(new THREE.SphereGeometry(0.026, 14, 10), 0.009, 130), 60, () => 0xfff0c0],
+  crumb: [lumpy(new THREE.BoxGeometry(0.03, 0.018, 0.024, 2, 2, 2), 0.004, 90), 90, (_, i) => [0xc98a3c, 0xe0a850][i % 2]],
+})
+export const confetti = () => ({
+  ring: [new THREE.CylinderGeometry(0.024, 0.024, 0.005, 14), 260, ({ hue }) => RAINBOW[hue]],
+  popcorn: [new THREE.TorusGeometry(0.02, 0.0055, 6, 14, 4.6).rotateX(Math.PI / 2), 80, ({ hue }) => RAINBOW[(hue + 2) % 5]],
+  crumb: [new THREE.BoxGeometry(0.044, 0.005, 0.02), 120, ({ hue }) => RAINBOW[(hue + 1) % 5]],
+})
 
-export function createRug() {
+// at: where its middle is, [x, z]. colors: wool, ring, ink (the mouth), base and tassels.
+export function createRug({ who, size, at, colors, bits }) {
+  const { width, height } = size
+  const CENTER = new THREE.Vector3(at[0], 0, at[1])
+  const cellUnder = ({ x, y }, { cols, rows }) => Math.floor((y / height) * rows) * cols + Math.floor((x / width) * cols)
   const root = group()
   root.position.copy(CENTER)
 
   const uniforms = {
     tRug: { value: null },
     tFuzz: { value: fuzzPicture() },
-    uSize: { value: new THREE.Vector2(RUG.width, RUG.height) },
+    uSize: { value: new THREE.Vector2(width, height) },
     uEye: { value: new THREE.Vector2() },
-    uPink: { value: new THREE.Color(COLORS.pink) },
-    uCream: { value: new THREE.Color(COLORS.cream) },
-    uInk: { value: new THREE.Color(0x5a0f3c) },
+    uPink: { value: new THREE.Color(colors.wool) },
+    uCream: { value: new THREE.Color(colors.ring) },
+    uInk: { value: new THREE.Color(colors.ink) },
     uDust: { value: new THREE.Color(0x8d7a72) },
     uFind: { value: 0 },
     uTime: { value: 0 },
@@ -78,6 +92,7 @@ export function createRug() {
     uWriggle: { value: 0 },
     uSweep: { value: -1 },
     uSweepFrom: { value: new THREE.Vector2() },
+    uReveal: { value: EVERYWHERE },
   }
   const pile = toon(0xffffff, {
     grain: 0,
@@ -96,7 +111,7 @@ export function createRug() {
           uniform sampler2D tRug, tFuzz;
           uniform vec2 uSize, uEye, uSweepFrom;
           uniform vec3 uPink, uCream, uInk, uDust;
-          uniform float uFind, uTime, uMouth, uSweep;
+          uniform float uFind, uTime, uMouth, uSweep, uReveal;
           varying float vSlice;
           varying vec2 vRug;
           void main() {`)
@@ -132,7 +147,8 @@ export function createRug() {
           float blush = 1. - smoothstep(.05, .085, length(vec2(abs(at.x - uSize.x * .5) - .36, at.y - .46)));
           wool = mix(wool, vec3(1., .12, .26), blush * .55);
 
-          float dust = state.r * 1.6;
+          float outward = distance(at, uSize * .5);
+          float dust = state.r * 1.6 * (1. - smoothstep(uReveal - .06, uReveal, outward));
           float dusty = smoothstep(.12, .75, dust + (texture2D(tFuzz, at * 30. / 32.).b - .5) * .35);
           wool = mix(wool, uDust * (.8 + .4 * texture2D(tFuzz, at * 12. / 32.).b), dusty * (.5 + .34 * vSlice));
 
@@ -146,13 +162,14 @@ export function createRug() {
 
           float found = smoothstep(.06, .3, dust) * uFind * (.55 + .45 * vSlice);
           vec3 findColor = vec3(1., .82, .06) * (.92 + .2 * sin(uTime * 9. - (at.x + at.y) * 14.));
-          float ring = uSweep < 0. ? 0. : smoothstep(.16, 0., abs(distance(at, uSweepFrom) - uSweep));`)
-        .replace('#include <opaque_fragment>', 'outgoingLight = mix(mix(outgoingLight, findColor, found * .85), vec3(1., 1., .86), ring * .8);\n#include <opaque_fragment>')
+          float ring = uSweep < 0. ? 0. : smoothstep(.16, 0., abs(distance(at, uSweepFrom) - uSweep));
+          float front = uReveal > 50. || uReveal <= 0. ? 0. : smoothstep(.13, 0., abs(outward - uReveal));`)
+        .replace('#include <opaque_fragment>', 'outgoingLight = mix(mix(outgoingLight, findColor, found * .85), vec3(1., 1., .86), ring * .8);\noutgoingLight = mix(outgoingLight, vec3(.6, 1., .3), front * .85);\n#include <opaque_fragment>')
     },
   })
-  const fluff = mesh(pileGeometry(), pile, [0, FLOOR, 0], [0, 0, 0], { cast: false })
+  const fluff = mesh(pileGeometry(size), pile, [0, FLOOR, 0], [0, 0, 0], { cast: false })
   root.add(fluff)
-  root.add(mesh(new THREE.CylinderGeometry(1, 1, 0.02, 80).scale(RUG.width / 2, 1, RUG.height / 2), toon(0xc93a68, { rim: 0 }), [0, 0.008, 0], [0, 0, 0], { cast: false }))
+  root.add(mesh(new THREE.CylinderGeometry(1, 1, 0.02, 80).scale(width / 2, 1, height / 2), toon(colors.base, { rim: 0 }), [0, 0.008, 0], [0, 0, 0], { cast: false }))
 
   // Tassels all the way round.
   const matrix = new THREE.Matrix4()
@@ -160,11 +177,11 @@ export function createRug() {
   const euler = new THREE.Euler()
   const spot = new THREE.Vector3()
   const scale = new THREE.Vector3(1, 1, 1)
-  const tassels = new THREE.InstancedMesh(new THREE.CapsuleGeometry(0.013, 0.055, 4, 8), toon(COLORS.cream), 64)
+  const tassels = new THREE.InstancedMesh(new THREE.CapsuleGeometry(0.013, 0.055, 4, 8), toon(colors.tassels), 64)
   tassels.receiveShadow = true
   for (let i = 0; i < 64; i++) {
     const a = (i / 64) * Math.PI * 2
-    spot.set(Math.cos(a) * (RUG.width / 2 + 0.03), 0.016, Math.sin(a) * (RUG.height / 2 + 0.03))
+    spot.set(Math.cos(a) * (width / 2 + 0.03), 0.016, Math.sin(a) * (height / 2 + 0.03))
     euler.set(0, -a + Math.sin(i * 7.3) * 0.25, Math.PI / 2)
     tassels.setMatrixAt(i, matrix.compose(spot, turn.setFromEuler(euler), scale))
   }
@@ -172,19 +189,15 @@ export function createRug() {
 
   // His eyes stick up at the far end.
   const eyes = [-0.15, 0.15].map((x) => {
-    const eye = new GooglyEye(0.105, COLORS.pink)
-    eye.position.set(x, 0.13, -RUG.height / 2 + 0.2)
+    const eye = new GooglyEye(0.105, colors.wool)
+    eye.position.set(x, 0.13, -height / 2 + 0.2)
     eye.rotation.x = -0.35
     root.add(eye)
     return eye
   })
 
-  // Breakfast.
-  const kinds = {
-    ring: [new THREE.TorusGeometry(0.0235, 0.0105, 8, 16).rotateX(Math.PI / 2), 220],
-    popcorn: [lumpy(new THREE.SphereGeometry(0.026, 14, 10), 0.009, 130), 60],
-    crumb: [lumpy(new THREE.BoxGeometry(0.03, 0.018, 0.024, 2, 2, 2), 0.004, 90), 90],
-  }
+  // Whatever was spilled.
+  const kinds = bits()
   const heaps = Object.fromEntries(Object.entries(kinds).map(([kind, [geometry, most]]) => {
     const heap = new THREE.InstancedMesh(geometry, toon(0xffffff, { rim: 0.5, grain: 0.3 }), most)
     heap.castShadow = heap.receiveShadow = true
@@ -210,8 +223,10 @@ export function createRug() {
 
   return {
     root,
-    who: MATT,
-    size: RUG,
+    who,
+    size,
+    mess: 'crumbs',
+    giggle: 185,
 
     // done: it was already finished when the game was last closed.
     soil(picture, mess, done) {
@@ -222,13 +237,13 @@ export function createRug() {
       texture.minFilter = texture.magFilter = THREE.LinearFilter
       uniforms.tRug.value = texture
       uniforms.uSweep.value = -1
+      uniforms.uReveal.value = EVERYWHERE
       proud = done ? 1 : 0
       const used = { ring: 0, popcorn: 0, crumb: 0 }
       crumbs = mess.crumbs.filter((crumb) => used[crumb.kind] < kinds[crumb.kind][1]).map((crumb) => {
         const slot = used[crumb.kind]++
-        const color = { ring: CEREAL_COLORS[crumb.hue], popcorn: 0xfff0c0, crumb: [0xc98a3c, 0xe0a850][slot % 2] }[crumb.kind]
-        heaps[crumb.kind].setColorAt(slot, paint.setHex(color))
-        const home = new THREE.Vector3(crumb.x - RUG.width / 2, FLOOR + PILE + 0.008, crumb.y - RUG.height / 2)
+        heaps[crumb.kind].setColorAt(slot, paint.setHex(kinds[crumb.kind][2](crumb, slot)))
+        const home = new THREE.Vector3(crumb.x - width / 2, FLOOR + PILE + 0.008, crumb.y - height / 2)
         return { ...crumb, slot, home, flight: 0, gone: picture.cells[cellUnder(crumb, picture)] < 0.3 }
       })
       for (const [kind, heap] of Object.entries(heaps)) {
@@ -253,18 +268,24 @@ export function createRug() {
     },
 
     find: () => (finding = 3.2),
+    // Hides the dirt, or lets it spread into view.
+    hide() {
+      uniforms.uReveal.value = 0
+      for (const crumb of crumbs) put(crumb, crumb.home, 0)
+    },
+    reveal: () => (uniforms.uReveal.value = 0.001),
 
     aim(ray, reach = 3.3) {
       if (ray.direction.y > -0.02) return null
       const distance = (FLOOR + PILE - ray.origin.y) / ray.direction.y
       if (distance > reach) return null
-      const x = ray.origin.x + ray.direction.x * distance - CENTER.x + RUG.width / 2
-      const y = ray.origin.z + ray.direction.z * distance - CENTER.z + RUG.height / 2
-      if (acrossRug(x, y) > 1.1) return null
-      return [clamp(x, 0, RUG.width), clamp(y, 0, RUG.height)]
+      const x = ray.origin.x + ray.direction.x * distance - CENTER.x + width / 2
+      const y = ray.origin.z + ray.direction.z * distance - CENTER.z + height / 2
+      if (across(size, x, y) > 1.1) return null
+      return [clamp(x, 0, width), clamp(y, 0, height)]
     },
 
-    toWorld: ([x, y], lift = 0) => new THREE.Vector3(x - RUG.width / 2, FLOOR + PILE * 0.7 + lift, y - RUG.height / 2).add(CENTER),
+    toWorld: ([x, y], lift = 0) => new THREE.Vector3(x - width / 2, FLOOR + PILE * 0.7 + lift, y - height / 2).add(CENTER),
 
     rub(dx, dy, dt) {
       tickle = Math.min(1, tickle + dt * 1.4)
@@ -291,13 +312,26 @@ export function createRug() {
       uniforms.uFind.value = smooth(0, 0.5, finding) * smooth(3.2, 3, finding)
       uniforms.uTime.value = calm ? 0 : time
       uniforms.uWriggle.value = calm ? 0 : tickle
-      uniforms.uEye.value.set(camera.position.x - CENTER.x + RUG.width / 2, camera.position.z - CENTER.z + RUG.height / 2)
+      uniforms.uEye.value.set(camera.position.x - CENTER.x + width / 2, camera.position.z - CENTER.z + height / 2)
       uniforms.uMouth.value = ease(uniforms.uMouth.value, Math.max(talking, proud * 0.7, tickle * 0.45), 22, dt)
       if (uniforms.uSweep.value >= 0 && (uniforms.uSweep.value += dt * 2.6) > 4) uniforms.uSweep.value = -1
       for (const eye of eyes) {
         eye.happy = proud > 0 && tickle < 0.1 ? true : tickle > 0.85
         eye.squint = eye.happy ? 0 : tickle * 0.5
         eye.update(dt, lookAt)
+      }
+
+      const seen = uniforms.uReveal
+      if (seen.value > 0 && seen.value < EVERYWHERE) {
+        const before = seen.value
+        seen.value += dt * 1.3
+        for (const crumb of crumbs) {
+          const away = Math.hypot(crumb.home.x, crumb.home.z)
+          if (crumb.gone || away > seen.value || (before - away) * 3 >= 1) continue
+          const grown = clamp((seen.value - away) * 3) // pops up just behind the ring
+          put(crumb, crumb.home, crumb.size * grown * (1 + 0.7 * Math.sin(grown * Math.PI)))
+        }
+        if (seen.value > width) seen.value = EVERYWHERE
       }
 
       const mouth = nozzle ? flying.copy(nozzle).sub(CENTER) : null

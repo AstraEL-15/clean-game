@@ -784,3 +784,197 @@ test('a damaged part does not take the rest of the save with it', () => {
   assert.equal(again.cleanliness('rug'), 0)
   assert.equal(again.practice(), 10)
 })
+
+// --- Jobs: the phone, the pay, the lent tools and the hidden cash ---
+
+const calls = [{ id: 'aunt', after: 3 }]
+const kinds = (game) => game.takeEvents().map(({ type }) => type)
+
+test('the phone rings once Clean has finished three chores, and not before', () => {
+  const beginner = openSession({ surfaces: [table], calls, practice: 2 })
+  wait(beginner, 60)
+  assert.equal(beginner.phone(), null)
+  cleanUntil(beginner, 1)
+  for (let i = 0; i < 40 && beginner.cleanliness('table') < 1; i++) cleanUntil(beginner, 1)
+  assert.equal(beginner.practice(), 3)
+  wait(beginner, 10)
+  assert.equal(beginner.phone(), 'aunt')
+  assert.ok(kinds(beginner).includes('ringing'))
+})
+
+test('nobody calls or hangs up while the game is paused', () => {
+  const session = visit({ calls: [{ id: 'aunt', after: 0 }] })
+  for (let i = 0; i < 60 * 30; i++) session.pass(1 / 60, { paused: true })
+  assert.equal(session.phone(), null)
+  for (let i = 0; i < 60 * 5; i++) session.pass(1 / 60)
+  assert.equal(session.phone(), 'aunt')
+  for (let i = 0; i < 60 * 60; i++) session.pass(1 / 60, { paused: true })
+  assert.equal(session.phone(), 'aunt', 'she is still on the line')
+})
+
+test('an ignored call gives up and tries again later, as often as it takes', () => {
+  const game = openSession({ surfaces: [table], calls, practice: 3 })
+  let rang = 0
+  let missed = 0
+  for (let i = 0; i < 300; i++) {
+    game.pass(1)
+    for (const type of kinds(game)) {
+      if (type === 'ringing') rang++
+      if (type === 'missed') missed++
+    }
+  }
+  assert.ok(rang >= 3 && rang <= 10, `rang ${rang} times in five minutes`)
+  assert.ok(missed >= rang - 1)
+})
+
+test('answering the phone takes the job, and then it stops ringing', () => {
+  const game = openSession({ surfaces: [table], calls, practice: 3 })
+  assert.equal(game.answer(), null)
+  wait(game, 6)
+  assert.equal(game.answer(), 'aunt')
+  assert.equal(game.jobs().aunt, 'accepted')
+  game.takeEvents()
+  wait(game, 200, 5)
+  assert.equal(game.phone(), null)
+  assert.deepEqual(game.takeEvents(), [])
+})
+
+// A customer with a dusty table, a crumby rug and some laundry. Clean brings only his rag.
+const visit = (extra) => openSession({
+  surfaces: [table, rug], room: den, things: [sock], tools: [], practice: 99, cash: [{ id: 'vase', amount: 5 }],
+  job: { id: 'aunt', pays: 45, lends: ['spray', 'vacuum'], tasks: ['table', 'rug', 'laundry'] }, ...extra,
+})
+const vacuumAll = (game) => {
+  for (let y = 0.05; y < 1; y += 0.1) game.stroke({ surface: 'rug', tool: 'vacuum', from: [0, y], to: [2, y], dt: 1 })
+  game.freshen('vacuum')
+}
+
+test('Clean brings only his rag to a customer, until she lends him her tools', () => {
+  const game = visit()
+  assert.deepEqual(game.tools(), ['rag'])
+  const poke = { surface: 'rug', tool: 'vacuum', from: [0.5, 0.5], to: [0.8, 0.5], dt: 1 }
+  assert.equal(game.stroke(poke).problem, 'no tool')
+  assert.equal(game.dirtAt('rug', 0.6, 0.5), 1)
+  assert.deepEqual(game.borrow(), ['spray', 'vacuum'])
+  assert.deepEqual(game.tools(), ['rag', 'spray', 'vacuum'])
+  assert.equal(game.stroke(poke).problem, null)
+  assert.ok(game.dirtAt('rug', 0.6, 0.5) < 1)
+  assert.deepEqual(game.borrow(), []) // only once
+})
+
+test('every task on the list has to be finished before she pays, and she pays exactly once', () => {
+  const game = visit()
+  game.borrow()
+  cleanUntil(game, 1)
+  vacuumAll(game)
+  assert.equal(game.cleanliness('rug'), 1)
+  assert.equal(game.money(), 0)
+  assert.ok(!kinds(game).includes('paid'))
+  toss(game, 'sock', [-2, 0.5, -2])
+  assert.equal(game.money(), 45)
+  assert.equal(game.jobs().aunt, 'done')
+  const events = game.takeEvents()
+  assert.deepEqual(events.filter(({ type }) => type === 'paid'), [{ type: 'paid', job: 'aunt', amount: 45 }])
+  cleanUntil(game, 1)
+  vacuumAll(game)
+  assert.equal(game.money(), 45)
+})
+
+test('hidden cash can be found once, whether or not the job is done', () => {
+  const game = visit()
+  assert.deepEqual(game.hidden(), ['vase'])
+  assert.equal(game.find('vase'), 5)
+  assert.equal(game.money(), 5)
+  assert.equal(game.find('vase'), 0)
+  assert.equal(game.find('a sandwich'), 0)
+  assert.equal(game.money(), 5)
+  assert.deepEqual(game.hidden(), [])
+})
+
+test('what Clean carries comes along to the next place: money, lent tools, jobs, tired arms, dirty tools and practice', () => {
+  const game = visit({ practice: 8 })
+  game.borrow()
+  dirtyTheRag(game, 0.3)
+  game.find('vase')
+  toss(game, 'sock', [-2, 0.5, -2])
+  const next = openSession({ surfaces: [table, rug], tools: [], pockets: game.pockets() })
+  assert.equal(next.money(), 5)
+  assert.deepEqual(next.tools(), ['rag', 'spray', 'vacuum'])
+  assert.equal(next.practice(), 9)
+  assert.equal(next.energy(), game.energy())
+  assert.equal(next.fullness('rag'), game.fullness('rag'))
+  assert.equal(next.cleanliness('table'), 0)
+  assert.deepEqual(next.jobs(), game.jobs())
+})
+
+test('a job survives closing the game half way, and never pays or hides cash twice', () => {
+  const setup = { surfaces: [table, rug], room: den, things: [sock], tools: [], cash: [{ id: 'vase', amount: 5 }, { id: 'shoe', amount: 2 }], job: { id: 'aunt', pays: 45, lends: ['spray', 'vacuum'], tasks: ['table', 'rug', 'laundry'] } }
+  let game = openSession({ ...setup, practice: 99 })
+  game.borrow()
+  cleanUntil(game, 1)
+  game.find('vase')
+  game = reopen(game, setup)
+  assert.equal(game.money(), 5)
+  assert.deepEqual(game.tools(), ['rag', 'spray', 'vacuum'])
+  assert.deepEqual(game.hidden(), ['shoe'])
+  vacuumAll(game)
+  toss(game, 'sock', [-2, 0.5, -2])
+  assert.equal(game.money(), 50)
+  game = reopen(game, setup)
+  assert.equal(game.money(), 50)
+  assert.equal(game.find('vase'), 0)
+  cleanUntil(game, 1)
+  assert.equal(game.money(), 50)
+  assert.equal(game.jobs().aunt, 'done')
+})
+
+test('a save from before there were jobs still opens, with empty pockets and the same progress', () => {
+  const setup = { surfaces: [table], calls }
+  const old = { practice: 5, energy: 0.6, carried: { rag: 0.4 }, snacks: [], loose: {}, surfaces: {} }
+  const game = openSession({ ...setup, saved: old })
+  assert.equal(game.money(), 0)
+  assert.deepEqual(game.jobs(), {})
+  assert.deepEqual(game.tools(), ['rag', 'spray', 'vacuum', 'duster'])
+  assert.equal(game.practice(), 5)
+  wait(game, 6)
+  assert.equal(game.phone(), 'aunt')
+})
+
+test('damaged pockets or a damaged job never stop the game, and the job can still be finished', () => {
+  const setup = {
+    surfaces: [], room: den, things: [sock], tools: [], calls, cash: [{ id: 'vase', amount: 5 }],
+    job: { id: 'aunt', pays: 45, lends: ['spray', 'vacuum'], tasks: ['laundry'] },
+  }
+  const junk = [null, undefined, true, -5, 1e99, NaN, '', 'soup', [], {}, [null], ['x'], { aunt: 'soup' }, { a: 1 }]
+  const parts = ['practice', 'energy', 'carried', 'money', 'kept', 'jobs', 'found']
+  const spoiled = [...junk, ...parts.flatMap((part) => junk.map((bad) => ({ ...openSession(setup).save(), [part]: bad })))]
+  for (const bad of spoiled) {
+    for (const from of [{ saved: bad }, { pockets: bad }]) {
+      const what = JSON.stringify(from)?.slice(0, 160)
+      const game = openSession({ ...setup, ...from })
+      const before = game.money()
+      assert.ok(Number.isInteger(before) && before >= 0, what)
+      const found = game.find('vase')
+      game.borrow()
+      assert.deepEqual(game.tools(), ['rag', 'spray', 'vacuum'], what)
+      if (thing(game, 'sock').state !== 'away') toss(game, 'sock', [-2, 0.5, -2])
+      assert.equal(game.jobs().aunt, 'done', what)
+      assert.equal(game.money(), before + found + 45, what)
+    }
+  }
+})
+
+test('cash that was found stays found after a fresh mess, so nobody can farm it', () => {
+  const game = visit()
+  game.find('vase')
+  const again = visit({ pockets: game.pockets() })
+  assert.deepEqual(again.hidden(), [])
+  assert.equal(again.find('vase'), 0)
+  assert.equal(again.money(), 5)
+})
+
+test('a line can belong to somebody else in the room', () => {
+  const game = newGame({ ...table, lines: [{ at: 0.01, text: 'Careful!', who: 'aunt' }] })
+  scrub(game, 0.5, 0.5)
+  assert.deepEqual(game.takeEvents(), [{ type: 'said', surface: 'table', text: 'Careful!', who: 'aunt' }])
+})

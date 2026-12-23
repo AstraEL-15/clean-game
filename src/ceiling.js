@@ -174,6 +174,7 @@ export function createCeiling() {
     root,
     who: WEBSTER,
     size: CEILING,
+    mess: 'cobwebs',
 
     // done: it was already finished when the game was last closed.
     soil(picture, mess, done) {
