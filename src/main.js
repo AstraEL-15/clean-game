@@ -34,7 +34,7 @@ let locked = false // the mouse belongs to the game
 const cursor = { x: innerWidth / 2, y: innerHeight / 2 }
 const keys = new Set()
 const scrub = { on: false, latched: false, since: 0, useful: false }
-const squirts = { on: false, wait: 0 }
+const squirts = { on: false, owed: false, wait: 0 } // owed: even the quickest tap gets one squirt
 let tool = 'rag'
 
 const settings = { speed: 1, volume: 0.7, wobble: calm ? 0 : 1 }
@@ -437,7 +437,7 @@ function pause() {
 }
 
 function stopScrubbing() {
-  scrub.on = scrub.latched = squirts.on = false
+  scrub.on = scrub.latched = squirts.on = squirts.owed = false
 }
 
 function choose(next) {
@@ -675,7 +675,7 @@ renderer.domElement.addEventListener('mousedown', (event) => {
   if (event.button === 2) return useHand()
   if (!free() || event.button !== 0 || emptying || clean.lent) return
   if (tool === 'spray') {
-    squirts.on = true
+    squirts.on = squirts.owed = true
     squirts.wait = 0
     return
   }
@@ -934,7 +934,8 @@ function tick(dt) {
   }
   const running = free() && scrub.on && tool === 'vacuum'
   sound.vacuum(running, wipe ? Math.min(1, 0.35 + speed * 0.5) : 0)
-  if (free() && squirts.on && (squirts.wait -= dt) <= 0) {
+  if (free() && (squirts.on || squirts.owed) && (squirts.wait -= dt) <= 0) {
+    squirts.owed = false
     squirts.wait += SQUIRT
     squirt()
   }
