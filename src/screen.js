@@ -12,6 +12,8 @@ export function createScreen({ onStart, onSpeed, onVolume, onLetter }) {
   let hintTime = 0
   let paused = true
   const verb = find('verb')
+  const soap = find('energy')
+  let shownEnergy = -1
   let offered = ''
 
   find('go').addEventListener('click', onStart)
@@ -33,7 +35,7 @@ export function createScreen({ onStart, onSpeed, onVolume, onLetter }) {
       find('menu').hidden = !open
       says.hidden = hint.hidden = verb.hidden = paused = open // speech waits, so nobody's joke gets lost
       aim.toggleAttribute('hidden', open)
-      find('tools').hidden = open
+      find('tools').hidden = soap.hidden = open
       if (onBreak) {
         find('title').textContent = 'Tea break'
         find('blurb').textContent = 'The dirt will wait. It has nowhere to be.'
@@ -49,6 +51,15 @@ export function createScreen({ onStart, onSpeed, onVolume, onLetter }) {
       slot.style.setProperty('--full', `${Math.round(amount * 100)}%`)
       if (amount === 1) slot.dataset.full = words
       else delete slot.dataset.full
+    },
+    // The bar of soap that shows how much energy Clean has. mood: 'fine', 'tired', 'resting' or 'eating'.
+    energy(amount, mood) {
+      const percent = Math.round(amount * 200) / 2
+      if (percent !== shownEnergy) {
+        soap.style.setProperty('--energy', (shownEnergy = percent) / 100)
+        soap.setAttribute('aria-valuenow', Math.round(percent))
+      }
+      if (soap.dataset.mood !== mood) soap.dataset.mood = mood
     },
     // A few words under the aiming ring about what a click would do here.
     offer(html = '') {

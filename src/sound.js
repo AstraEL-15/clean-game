@@ -163,6 +163,23 @@ export function createSound() {
         tone({ from: 190, to: 120, length: 0.08, loud: 0.14, after: i * 0.13, type: 'sawtooth', vowel: VOWELS[2] })
       }
     },
+    // Snacks: a crunch that climbs with each bite, a glug, a yawn when Clean is pooped and a happy sigh after.
+    bite(count) {
+      hiss({ hz: 1700 + count * 350, length: 0.08, loud: 0.26, q: 0.9 })
+      tone({ from: 260 + count * 60, to: 150, length: 0.09, loud: 0.17, type: 'sawtooth', vowel: VOWELS[2] })
+    },
+    glug(count) {
+      tone({ from: 210 + count * 50, to: 420 + count * 90, length: 0.13, loud: 0.26 })
+      tone({ from: 130, to: 80, after: 0.1, length: 0.07, loud: 0.14 })
+    },
+    yawn() {
+      tone({ from: 190, to: 330, length: 0.45, loud: 0.15, attack: 0.15, type: 'sawtooth', vowel: VOWELS[0] })
+      tone({ from: 330, to: 120, after: 0.42, length: 0.75, loud: 0.17, attack: 0.05, type: 'sawtooth', vowel: VOWELS[2] })
+    },
+    ahh() {
+      tone({ from: 300, to: 210, length: 0.5, loud: 0.17, attack: 0.04, type: 'sawtooth', vowel: VOWELS[0] })
+      ;[4, 7, 12].forEach((n, i) => tone({ from: note(n, 523.3), after: 0.05 + i * 0.07, length: 0.4, loud: 0.1, type: 'triangle' }))
+    },
     // A sad, stuffed little parp: this tool is full.
     stuffed() {
       tone({ from: 260, to: 150, length: 0.22, loud: 0.2, type: 'sawtooth', vowel: VOWELS[2] })

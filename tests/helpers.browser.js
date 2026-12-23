@@ -27,10 +27,18 @@ export const log = []
 let seconds = 0
 let hinted = ''
 let said = null
+let hungry = false
+let pace = 1
+let lowest = 1
+let tiredFor = 0
+let trace = [] // how much energy is left, every five seconds
 export function step(frames = 1) {
   for (let i = 0; i < frames; i++) {
     T.run(1 / 60)
     seconds += 1 / 60
+    lowest = Math.min(lowest, T.session().energy())
+    if (T.session().weariness() > 0) tiredFor += 1 / 60
+    if (Math.floor(seconds / 5) > Math.floor((seconds - 1 / 60) / 5)) trace.push(Math.round(T.session().energy() * 100))
     const hint = document.getElementById('hint')
     const [who, words] = document.getElementById('says').children
     if (hint.classList.contains('on') && hint.textContent !== hinted) log.push(`${seconds.toFixed(1)} hint: ${(hinted = hint.textContent)}`)
@@ -44,7 +52,7 @@ export function step(frames = 1) {
 export function sweep(id, spots, speed = 1.3, done = () => false) {
   for (let i = 1; i < spots.length; i++) {
     const [a, b] = [spots[i - 1], spots[i]]
-    const count = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / speed * 60))
+    const count = Math.max(1, Math.ceil((Math.hypot(b[0] - a[0], b[1] - a[1]) / (speed * pace)) * 60))
     for (let n = 1; n <= count; n++) {
       face(id, [a[0] + ((b[0] - a[0]) * n) / count, a[1] + ((b[1] - a[1]) * n) / count])
       step()
@@ -62,6 +70,27 @@ const rows = (from, to, top, bottom, gap) => {
   for (let y = top, i = 0; y <= bottom; y += gap, i++) path.push(i % 2 ? [to, y] : [from, y], i % 2 ? [from, y] : [to, y])
   return path
 }
+// Walks over for a snack if Clean is tired, then comes back.
+async function snackBreak(id, path) {
+  if (!hungry || T.session().weariness() === 0 || !T.session().snacks().length) return
+  const { x, z } = T.clean.body
+  const { yaw, pitch } = T.clean.look
+  await release()
+  log.push(`ate ${eat()}`)
+  stand(x, z, yaw, pitch)
+  face(id, path[0])
+  step(15)
+  mouse('mousedown', ...middle())
+}
+export function eat(id = T.session().snacks()[0]) {
+  const { home } = T.snacks.items.find((item) => item.id === id)
+  stand(1.35, home.z, -1.57, -0.2)
+  lookAt(home.x, 1.1, home.z)
+  const offered = verb()
+  tap('KeyE')
+  step(130)
+  return `${id} after "${offered}"`
+}
 async function work(id, code, path, speed) {
   tap(code)
   step(30)
@@ -70,6 +99,7 @@ async function work(id, code, path, speed) {
   mouse('mousedown', ...middle())
   const tool = { Digit1: 'rag', Digit3: 'vacuum', Digit4: 'duster' }[code]
   for (let pass = 0; pass < 9; pass++) {
+    await snackBreak(id, path)
     const stopped = sweep(id, path, speed, () => T.session().cleanliness(id) >= 1 || T.session().fullness(tool) === 1)
     if (T.session().cleanliness(id) >= 1) break
     if (stopped) await cleanUp(id, tool, path)
@@ -206,12 +236,19 @@ export function compare(ways, rounds = 24, batch = 6) {
 }
 
 // Cleans the whole room, one surface at a time, and says how it went.
-export async function cleanRoom(seed) {
+// pace: 1 is a brisk, tireless script. About 0.5 is closer to a relaxed person.
+export async function cleanRoom(seed, { snacking = true, pace: speed = 1 } = {}) {
+  pace = speed
   const from = step()
+  hungry = snacking
+  lowest = 1
+  tiredFor = 0
+  trace = []
   const { laundry, bed } = tidy()
   const done = [laundry, bed, await cleanDesk(seed), await cleanRug(), await cleanCeiling(seed)]
   step(20)
-  return { seed, done, seconds: Math.round(step() - from), hint: document.getElementById('hint').textContent }
+  hungry = false
+  return { seed, done, seconds: Math.round(step() - from), lowest: +lowest.toFixed(2), tiredFor: Math.round(tiredFor), energy: trace.join(' '), snacksLeft: T.session().snacks().length, hint: document.getElementById('hint').textContent }
 }
 // Starts a second copy of the game as someone who asked their computer for less motion would see it.
 export async function calmCopy() {
@@ -287,4 +324,21 @@ export function tidy() {
     step(40)
   }
   return { laundry: cleanliness('laundry'), bed: cleanliness('bed'), offers }
+}
+
+export const energy = () => +T.session().energy().toFixed(2)
+// Scrubs any dirty bit of the rug until Clean has this little energy left. Skips the bin by emptying the vacuum in place.
+export async function tireOut(left = 0.1) {
+  stand(0, 1.6, 0, -0.5)
+  tap('Digit3')
+  step(30)
+  const path = rows(0.05, 2.85, 0.05, 1.88, 0.2)
+  face('rug', path[0])
+  mouse('mousedown', ...middle())
+  sweep('rug', path, 0.5, () => {
+    T.session().freshen('vacuum')
+    return T.session().energy() <= left || T.session().cleanliness('rug') >= 1
+  })
+  await release()
+  return energy()
 }

@@ -24,12 +24,16 @@ export const DESK = { width: 1.9, height: 0.9 }
 export const RUG = { width: 2.9, height: 1.9 }
 export const CEILING = { width: 5.4, height: 4.75, up: 2.75 }
 
+const STAND = { minX: 2.29, maxX: 2.65, minZ: -0.46, maxZ: 0.54, top: 0.98 } // snacks!
+
 // Where things stand in the room, as plain boxes in meters. The room's middle is 0, 0.
 export const PLAN = {
   bounds: { minX: -2.65, maxX: 2.65, minZ: -2.2, maxZ: 2.42, height: CEILING.up },
   basket: { x: -1.75, z: -1.72, radius: 0.36, rim: 0.51 },
   bed: { minX: -2.65, maxX: -1.65, minZ: -0.55, maxZ: 1.35, top: 0.5 },
+  stand: STAND,
   solids: [
+    STAND,
     { minX: -0.9, maxX: 1.1, minZ: -2.2, maxZ: -1.12, top: 0.86 }, // Deskmond
     { minX: -0.8, maxX: 1, minZ: -2.2, maxZ: -1.99, top: 1.46 }, // and the board with his face on
     { minX: 1.44, maxX: 2.26, minZ: -2.2, maxZ: -1.42, top: 0.92 }, // Washington
@@ -216,6 +220,14 @@ export function makeWebs(seed) {
   }
 }
 
+// energy: how much of Clean's tank it fills, from 0 to 1.
+export const SNACKS = [
+  { id: 'banano 1', kind: 'banano', energy: 0.6 },
+  { id: 'banano 2', kind: 'banano', energy: 0.6 },
+  { id: 'banano 3', kind: 'banano', energy: 0.6 },
+  { id: 'can', kind: 'can', energy: 1 },
+]
+
 // The laundry escaped. Everything lands somewhere silly, and somewhere else each time.
 const PERCHES = [
   [1.86, 0.92, -1.98], // on Washington's head
@@ -322,6 +334,7 @@ export const DUCK = {
 export const BINJAMIN = {
   name: 'Bin-jamin',
   pitch: 175,
+  leftovers: ['Leftovers! The best course.', 'You eat the inside, I eat the outside. Teamwork.', 'My compliments to the chef. I am the chef. I am also the bin.'],
   vacuumCleaned: ['OM NOM. Crumbs from the CARPET? You spoil me.', 'Is that cereal? With floor on it? FANCY.', 'My compliments to the rug.'],
   dusterCleaned: ['Candyfloss! At HOME!', 'Cobweb: light, airy, a little bit spider.'],
   vacuumed: ['Hey! I put things IN here!', "You can't rob me. I'm garbage."],
@@ -330,6 +343,35 @@ export const BINJAMIN = {
   sprayed: ['Ooh, a sauce!'],
   thrown: ["Ooh! Room servi- wait, that's a garment.", 'I only eat trash. I have STANDARDS.'],
   poked: ["Got any leftovers? I'm not picky. I'm a BIN.", "I'm full of it. It's my best quality.", 'Can I help you? Yes I CAN.'],
+}
+
+// Bananas with capes. Being eaten is the dream.
+export const BANANO = {
+  name: 'Banano',
+  pitch: 470,
+  tired: ['You look POOPED! Eat me! It would be an HONOR!', 'Psst! Hero! I am one hundred percent snack!', 'Is it time? I have a CAPE on. It must be time.'],
+  eaten: ['Tell my bunch... I was DELICIOUS!', 'Best day of my life! Also the last one! WORTH IT!', 'CHOMP me! I regret NOTHING!'],
+  full: ["You're not even hungry? I put on a CAPE for this!", 'Come back when you are tired. I will be here. Ripening.'],
+  wiped: ['Ooh, a shoe shine! I have no shoes! PERFECT!'],
+  vacuumed: ['Not like THIS! With your MOUTH!'],
+  dusted: ['HEE HEE! Save it for my peel!'],
+  sprayed: ['Marinade! He is SEASONING us!'],
+  thrown: ['Is it a bigger cape? IT IS A BIGGER CAPE!'],
+  poked: ['Pick me! No, ME! No, ME!', 'I am ripe. I am ready. I am a little bit brown.', 'We drew straws. Everybody won.'],
+}
+
+export const CANDICE = {
+  name: 'Can-dice',
+  pitch: 690,
+  tired: ['TIRED?! What is TIRED?! DRINK ME!'],
+  eaten: ["WOOOO! I'm in your ELBOWS now!", 'FINALLY! Tell my legs I had LEGS!'],
+  full: ['MORE energy? Even I think that is a LOT.'],
+  wiped: ['That TICKLES in a CIRCLE!'],
+  vacuumed: ['FASTER! It can go FASTER!'],
+  dusted: ['I can hear every FEATHER!'],
+  sprayed: ['I am already WET on the INSIDE!'],
+  thrown: ['I SAW that coming! I see EVERYTHING coming!'],
+  poked: ["I haven't slept since TUESDAY!", 'Is it me or is the wall LOUD?', "Don't shake me. I'm ALREADY shaking."],
 }
 
 // The bed. He has been asleep for years and has never once been made.

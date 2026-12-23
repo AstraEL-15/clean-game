@@ -6,6 +6,14 @@ const CELLS_PER_METER = 160
 const FINISHES_ITSELF_AT = 0.95
 const SOAKED = 0.3 // how foamy sticky dirt must be before it lets go
 const WHEN_FULL = 0.2 // a full tool never stops cleaning, but it only works this well
+const LASTS = 45 // seconds of solid cleaning in a full tank of energy
+const LOW = 0.25 // energy left when Clean starts to slow down
+const HARDLY = 0.003 // square meters a second: polishing this little isn't tiring
+const BREATHER = 1 // seconds without rubbing before he starts to recover
+const RECOVERS_IN = 12 // seconds of rest from empty to full
+const PERKY = 0.6 // energy he needs back before he can complain of being tired again
+const NOT_HUNGRY = 0.9 // too much energy left to bother with a snack
+const WHEN_TIRED = 0.55 // how well he works with none left. He never stops.
 const STUCK_AT = 0.3 // how much of the rag must be on dry stickiness before it won't budge
 
 // Each tool suits one kind of mess and does nothing to the others.
@@ -92,14 +100,27 @@ function cellAt(grid, x, y) {
   return row * grid.cols + col
 }
 
-export function createSession({ surfaces, things, room }) {
+export function createSession({ surfaces, things, room, snacks = [] }) {
   const grids = new Map(surfaces.map((surface) => [surface.id, createGrid(surface)]))
   const carried = { rag: 0, spray: 0, vacuum: 0, duster: 0 } // square meters of dirt in each tool
   let events = []
+  let energy = 1 // Clean's own, from 0 to 1
+  let tired = false
+  let larder = [...snacks]
+  let rested = 0 // seconds since he last rubbed at anything
 
   const tossing = createTossing({ ...room, things, announce: (event) => events.push(event) })
 
   const fullness = (tool) => Math.min(1, carried[tool] / (TOOLS[tool].holds ?? Infinity))
+
+  function perkUp(amount) {
+    energy = Math.min(1, energy + amount)
+    if (energy >= PERKY) tired = false
+  }
+
+  // How well Clean works: 1 until he runs low, then gently less.
+  const weariness = () => Math.max(0, 1 - energy / LOW)
+  const vigor = () => 1 - (1 - WHEN_TIRED) * weariness()
 
   const cleanliness = (grid) => (grid.finished ? 1 : 1 - grid.left / grid.total)
 
@@ -133,7 +154,7 @@ export function createSession({ surfaces, things, room }) {
       const distance = Math.hypot(to[0] - from[0], to[1] - from[1])
       const steps = Math.max(1, Math.ceil(distance / (radius / 5)))
       const wasFull = fullness(tool) === 1
-      const strength = wasFull ? WHEN_FULL : 1
+      const strength = Math.min(wasFull ? WHEN_FULL : 1, vigor()) // whichever is worse, never both
       const amount = (strength * (perSecond * dt + perMeter * distance)) / steps
       for (let step = 1; step <= steps; step++) {
         const t = step / steps
@@ -142,7 +163,16 @@ export function createSession({ surfaces, things, room }) {
         if (combs && distance > 0) comb(grid, x, y, radius, [(to[0] - from[0]) / distance, (to[1] - from[1]) / distance])
         if (!grid.finished) held = press(grid, x, y, TOOLS[tool], amount)
       }
-      carried[tool] += (before - grid.left) / CELLS_PER_METER ** 2
+      const cleaned = (before - grid.left) / CELLS_PER_METER ** 2
+      carried[tool] += cleaned
+      rested = 0
+      if (cleaned > HARDLY * dt) {
+        energy = Math.max(0, energy - dt / LASTS)
+        if (energy < LOW && !tired) {
+          tired = true
+          events.push({ type: 'tired' })
+        }
+      }
       if (!wasFull && fullness(tool) === 1) events.push({ type: 'full', tool })
       if (!grid.finished && nearlyDone(grid)) finish(grid)
       speak(grid)
@@ -166,12 +196,32 @@ export function createSession({ surfaces, things, room }) {
     fullness,
     freshen: (tool) => (carried[tool] = 0),
 
+    // How much energy Clean has left, from 0 to 1.
+    energy: () => energy,
+    // 0 until he runs low, then up to 1.
+    weariness,
+    // The snacks that are left. Eating one gives its energy back at once.
+    snacks: () => larder.map((snack) => snack.id),
+    eat(id) {
+      const snack = larder.find((each) => each.id === id)
+      if (!snack || energy > NOT_HUNGRY) return false
+      larder = larder.filter((each) => each !== snack)
+      perkUp(snack.energy)
+      return true
+    },
+
+    // Time goes by: thrown things fly, and Clean gets his breath back.
+    pass(dt) {
+      tossing.pass(dt)
+      rested += dt
+      if (rested > BREATHER) perkUp(dt / RECOVERS_IN)
+    },
+
     // Loose things: laundry and a pillow. Only one fits in your hand.
     things: tossing.list,
     held: tossing.held,
     grab: tossing.grab,
     toss: tossing.toss,
-    pass: tossing.pass,
     tug: tossing.tug,
     covers: tossing.covers,
 

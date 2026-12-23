@@ -241,6 +241,7 @@ test('a full rag still cleans, just much more slowly, until it is washed', () =>
   const full = oneSwipe(game, 5)
   assert.ok(full > 0 && full < fresh / 3, `fresh ${fresh}, full ${full}`)
   game.freshen('rag')
+  wait(game, 15) // all that scrubbing was tiring too
   assert.equal(oneSwipe(game, 4.5), fresh)
 })
 
@@ -435,4 +436,126 @@ test('a throw at something in front of the basket goes where you aimed, not off 
     sideways = Math.max(sideways, Math.abs(thing(game, 'sock').x + 2.5))
   }
   assert.ok(sideways < 0.02, `drifted ${sideways.toFixed(2)} m sideways`)
+})
+
+// A huge dusty floor, so there is always fresh dirt to scrub.
+const hallGame = (snacks) => {
+  const game = createSession({ surfaces: [{ id: 'hall', width: 12, height: 3, dirt: () => 1 }], snacks })
+  let walked = 0
+  return Object.assign(game, {
+    // Scrubs along at a steady walk with a rag that never gets dirty. Returns square meters cleaned per second.
+    scrubFor(seconds) {
+      const before = game.cleanliness('hall')
+      for (let i = 0; i < seconds * 60; i++, walked += 0.02) {
+        const spot = [0.2 + (walked % 11.6), 0.15 + Math.floor(walked / 11.6) * 0.21]
+        game.freshen('rag')
+        game.stroke({ surface: 'hall', tool: 'rag', from: spot, to: spot, dt: 1 / 60 })
+        game.pass(1 / 60)
+      }
+      return ((game.cleanliness('hall') - before) * 36) / seconds
+    },
+    tireOut() {
+      while (game.energy() > 0) game.scrubFor(1)
+      return game
+    },
+  })
+}
+
+test('Clean starts full of energy, and cleaning uses it up', () => {
+  const game = hallGame()
+  assert.equal(game.energy(), 1)
+  game.scrubFor(10)
+  assert.ok(game.energy() < 0.95 && game.energy() > 0.6, `${game.energy()} left after ten seconds`)
+})
+
+test('Clean works at full pace until he is nearly out of energy, then slows down but never stops', () => {
+  const game = hallGame()
+  const fresh = game.scrubFor(3)
+  while (game.energy() > 0.35) game.scrubFor(1)
+  const later = game.scrubFor(3)
+  assert.ok(Math.abs(later / fresh - 1) < 0.02, `${later} instead of ${fresh}`)
+  game.tireOut()
+  const tired = game.scrubFor(3)
+  assert.ok(tired < fresh * 0.75 && tired > fresh * 0.4, `${tired} instead of ${fresh}`)
+})
+
+test('a short rest brings all the energy back, but a pause between two strokes does not', () => {
+  const game = hallGame().tireOut()
+  wait(game, 0.5)
+  assert.equal(game.energy(), 0)
+  wait(game, 14)
+  assert.equal(game.energy(), 1)
+})
+
+test('only cleaning is tiring: rubbing a clean spot or dry slime costs nothing', () => {
+  const game = newGame({ ...table, sticky: (x) => x > 1 })
+  scrub(game, 0.5, 0.5, 1)
+  const before = game.energy()
+  scrub(game, 0.5, 0.5, 20)
+  scrub(game, 1.6, 0.5, 20)
+  assert.equal(game.energy(), before)
+})
+
+const banano = { id: 'banano 1', energy: 0.6 }
+const can = { id: 'can', energy: 1 }
+
+test('a snack gives energy back at once, and each one can only be eaten once', () => {
+  const game = hallGame([banano, can]).tireOut()
+  assert.ok(game.eat('banano 1'))
+  assert.equal(game.energy(), 0.6)
+  assert.equal(game.eat('banano 1'), false)
+  assert.deepEqual(game.snacks(), ['can'])
+  assert.ok(game.eat('can'))
+  assert.equal(game.energy(), 1)
+  assert.deepEqual(game.snacks(), [])
+})
+
+test('Clean will not waste a snack when he is full of energy, or nearly', () => {
+  const game = hallGame([banano])
+  assert.equal(game.eat('banano 1'), false)
+  game.scrubFor(3)
+  assert.equal(game.eat('banano 1'), false)
+  assert.deepEqual(game.snacks(), ['banano 1'])
+})
+
+test('the game says so once when Clean gets tired, and again only after he has recovered', () => {
+  const game = hallGame([banano, can])
+  const news = () => game.takeEvents().filter((event) => event.type === 'tired').length
+  while (game.energy() > 0.3) game.scrubFor(1)
+  assert.equal(news(), 0)
+  game.tireOut()
+  assert.equal(news(), 1)
+  wait(game, 2.5) // catches his breath a little, then carries on
+  game.tireOut()
+  assert.equal(news(), 0)
+  game.eat('can')
+  game.tireOut()
+  assert.equal(news(), 1)
+})
+
+test('polishing a clean spot is no rest either: Clean has to stop rubbing to recover', () => {
+  const game = newGame()
+  const rub = (seconds) => {
+    for (let i = 0; i < seconds * 60; i++) {
+      scrub(game, 0.5, 0.5, 1 / 60)
+      game.pass(1 / 60)
+    }
+  }
+  rub(6) // down to the last speck
+  const before = game.energy()
+  assert.ok(before < 1)
+  rub(5)
+  assert.equal(game.energy(), before)
+  wait(game, 3)
+  assert.ok(game.energy() > before)
+})
+
+test('tired and with a full rag is no slower than just the full rag, so it never turns into a crawl', () => {
+  const rested = newGame(bench)
+  dirtyTheRag(rested, 1)
+  wait(rested, 15)
+  const tired = newGame(bench)
+  dirtyTheRag(tired, 1)
+  assert.equal(tired.energy(), 0)
+  assert.equal(oneSwipe(tired, 5.5), oneSwipe(rested, 5.5))
 })

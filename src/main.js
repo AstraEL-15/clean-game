@@ -1,13 +1,14 @@
 // Puts it all together: input, the rules, the room, Clean and the sounds.
 import * as THREE from 'three'
 import { createSession } from './session.js'
-import { BEDWARD, CEILING, DESK, DESKMOND, MATT, PLAN, RUG, SOCK, WEBSTER, makeCrumbs, makeMess, makeScatter, makeWebs } from './content.js'
+import { BANANO, BEDWARD, BINJAMIN, CANDICE, CEILING, DESK, DESKMOND, MATT, PLAN, RUG, SNACKS, SOCK, WEBSTER, makeCrumbs, makeMess, makeScatter, makeWebs } from './content.js'
 import { createDesk } from './desk.js'
 import { createRug } from './rug.js'
 import { createCeiling } from './ceiling.js'
 import { createBin, createPointer } from './bin.js'
 import { createBed } from './bed.js'
 import { createLaundry } from './laundry.js'
+import { SNACK_TIME, createSnacks } from './snacks.js'
 import { createRoom } from './room.js'
 import { createClean } from './clean.js'
 import { createParticles } from './particles.js'
@@ -99,7 +100,27 @@ const laundry = createLaundry({
     if (bump > 2) particles.dust(at, new THREE.Vector3(), 2)
   },
 })
-scene.add(desk.root, rug.root, ceiling.root, bin.root, pointer3d.root, bed.root, laundry.root)
+const snackKind = (item) => (item.kind === 'can' ? CANDICE : BANANO)
+const snacks = createSnacks({
+  onBite(item, count) {
+    if (item.kind === 'can') sound.glug(count)
+    else sound.bite(count)
+    particles.stars(clean.freeHandAt, 3, 0.12)
+    energyShown += (session.energy() - energyShown) / (3 - count) // the soap grows a bit with every bite
+    if (count === 2) {
+      sound.ahh()
+      particles.bubbles(clean.freeHandAt, 14, 0.8)
+    }
+  },
+  // The peel sails into Bin-jamin.
+  onFling(item, flight) {
+    clean.fling()
+    sound.whoosh()
+    bin.take(world, flight + 0.1)
+  },
+  onEaten: () => screen.say(BINJAMIN, nextLine(BINJAMIN, 'leftovers'), false),
+})
+scene.add(desk.root, rug.root, ceiling.root, bin.root, pointer3d.root, bed.root, laundry.root, snacks.root)
 rug.onCrumb = () => {
   sound.rattle()
   clean.gulp()
@@ -112,7 +133,7 @@ desk.onGermGone = (at) => {
   particles.bubbles(at, 3, 0.5)
 }
 const particles = createParticles(scene)
-const colliders = [...room.colliders, ...desk.colliders, bin.collider, bed.collider]
+const colliders = [...room.colliders, ...desk.colliders, bin.collider, bed.collider, snacks.collider]
 const clean = createClean(scene, camera, room.bounds, colliders)
 
 let sharpness = Math.min(devicePixelRatio, 2)
@@ -136,6 +157,7 @@ function newMess() {
   session = createSession({
     room: PLAN,
     things: makeScatter(seed),
+    snacks: SNACKS,
     surfaces: [
       { id: 'desk', ...DESK, dirt: mess.desk.dirt, sticky: mess.desk.sticky, lines: DESKMOND.whileCleaning },
       { id: 'rug', ...RUG, mess: 'crumbs', dirt: mess.rug.dirt, lines: MATT.whileCleaning },
@@ -145,6 +167,8 @@ function newMess() {
   for (const [id, place] of Object.entries(places)) place.soil(session.dirtPicture(id), mess[id])
   laundry.scatter(session.things())
   bed.reset()
+  snacks.restock()
+  energyShown = 1
   thrown = null
   wiped = null
   toldToWipe = false
@@ -163,6 +187,7 @@ const pokeables = [
   ...room.pokeables,
   bin,
   bed,
+  ...snacks.pokeables,
   {
     who: DESKMOND, get center() { return desk.face.center }, radius: desk.face.radius,
     react() {
@@ -318,6 +343,8 @@ function handJob(ray) {
   }
   const thing = thingBefore(ray, things)
   if (thing) return { does: 'grab', id: thing.id, thing, words: `grab the ${thing.id}` }
+  const snack = snacks.busy ? null : snacks.aim(ray)
+  if (snack) return { does: 'eat', snack, words: snack.kind === 'can' ? 'drink Can-dice' : 'eat a Banano' }
   const cover = nextCover()
   if (cover && bed.aim(ray)) return { does: 'tug', words: `pull up the ${cover}` }
   return null
@@ -345,6 +372,20 @@ function useHand() {
     clean.reachFor(() => at)
     sound.pop()
     if (!throws && job.thing.goes === 'basket') screen.hint('Got it! Look at the basket and press <kbd>E</kbd> to throw', 7)
+  } else if (job.does === 'eat') {
+    const { snack } = job
+    const who = snackKind(snack)
+    if (session.eat(snack.id)) {
+      snacks.eat(snack.id)
+      clean.reachFor(() => snacks.handSpot(snack, mouthSpot()), SNACK_TIME)
+      sound.pop()
+      screen.say(who, nextLine(who, 'eaten'))
+      screen.dismissHint()
+    } else {
+      snacks.refuse(snack.id)
+      sound.boing()
+      screen.say(who, nextLine(who, 'full'))
+    }
   } else if (time - lastTug > 0.32) {
     lastTug = time
     const cover = session.tug()
@@ -357,13 +398,17 @@ function useHand() {
   }
 }
 
+// Just under Clean's nose, where snacks go.
+const mouthAt = new THREE.Vector3()
+const mouthSpot = () => camera.localToWorld(mouthAt.set(-0.09, -0.17, -0.42))
+
 // Laundry in someone's face gets an opinion. Its own basket and bed don't count.
 function checkHits(things) {
   if (!thrown || thrown.told) return
   const thing = things.find((each) => each.id === thrown.id)
   if (thing.state !== 'flying') return
   spot.set(thing.x, thing.y, thing.z)
-  const target = pokeables.find((each) => each.center.distanceTo(spot) < each.radius + 0.06)
+  const target = pokeables.find((each) => !each.gone && each.center.distanceTo(spot) < each.radius + 0.06)
   if (!target || (target === lostSock && thing.goes === 'basket') || (target === bed && thing.goes === 'bed')) return
   thrown.told = true
   target.react(world)
@@ -529,6 +574,7 @@ function gazeRay() {
 function pokeTarget(ray) {
   let best = null
   for (const thing of pokeables) {
+    if (thing.gone) continue
     const center = thing.center
     const along = center.clone().sub(ray.origin).dot(ray.direction)
     if (along < 0 || along > 2.9 || ray.distanceToPoint(center) > thing.radius) continue
@@ -591,6 +637,9 @@ let slow = 0
 let stuck = false
 let lastStuck = -9
 let lastNag = 0
+let lastTired = -99
+let energyShown = 1
+let energyBefore = 1
 let fruitless = 0 // seconds of cleaning that cleaned nothing
 newMess()
 
@@ -612,6 +661,7 @@ function tick(dt) {
   const hit = playing ? lookedAt(ray) : null
   const fits = Boolean(hit) && tool !== 'spray' && !refusal(hit.id)
 
+  const weary = session.weariness()
   let wipe = null
   let speed = 0
   if (scrub.on && fits) {
@@ -620,7 +670,7 @@ function tick(dt) {
     if (wiped?.id !== id) wiped = { id, spot: [...hit.spot] }
     const { spot } = wiped
     const before = [...spot]
-    const follow = 1 - Math.exp(-(stuck ? 5 : FOLLOW[tool]) * dt) // slime grabs the rag
+    const follow = 1 - Math.exp(-(stuck ? 5 : FOLLOW[tool] * (1 - 0.6 * weary)) * dt) // slime grabs the rag, and tired arms lag
     spot[0] += (hit.spot[0] - spot[0]) * follow
     spot[1] += (hit.spot[1] - spot[1]) * follow
     const dx = spot[0] - before[0]
@@ -650,7 +700,7 @@ function tick(dt) {
         if (was > 0.8 && fruitless > 1.6) {
           screen.hint('So close! Press <kbd>Q</kbd> to find the last bits', 6)
           fruitless = -8 // leave the hint up a while
-        } else if (!stuck && time - lastStuck > 6 && fruitless >= 0 && session.fullness(tool) < 1) screen.dismissHint()
+        } else if (!stuck && time - lastStuck > 6 && fruitless >= 0 && session.fullness(tool) < 1 && time - lastTired > 9) screen.dismissHint()
         const flick = new THREE.Vector3(dx, 0, dy).multiplyScalar(0.35 / Math.max(dt, 0.001)).clampLength(0, 1.6)
         const amount = Math.floor(gained * { desk: 260, rug: 90, ceiling: 420 }[id] + Math.random())
         if (id === 'ceiling') {
@@ -696,6 +746,17 @@ function tick(dt) {
       screen.hint(FULL[event.tool], 12)
       sound.stuffed()
       lastNag = time
+      continue
+    }
+    if (event.type === 'tired') {
+      lastTired = time
+      sound.yawn()
+      const [next] = session.snacks()
+      if (next) {
+        const who = snackKind(SNACKS.find((snack) => snack.id === next))
+        screen.hint('Clean is pooped. Press <kbd>E</kbd> on a snack, or stop for a breather', 9)
+        screen.say(who, nextLine(who, 'tired'), false)
+      } else screen.hint('Clean is pooped. Stop for a breather and he perks right up', 9)
       continue
     }
     if (event.type === 'landed') {
@@ -746,6 +807,14 @@ function tick(dt) {
     if ((emptying.left -= dt) <= 0) emptying = null
   }
 
+  // The soap follows the real thing smoothly, except mid-snack, when it grows bite by bite.
+  const energy = session.energy()
+  const recovering = energy > energyBefore
+  energyBefore = energy
+  if (!snacks.busy) energyShown += (energy - energyShown) * (1 - Math.exp(-9 * dt))
+  screen.energy(energyShown, snacks.busy ? 'eating' : recovering && energy < 1 ? 'resting' : weary > 0 ? 'tired' : 'fine')
+  if (weary > 0.2 && wipe && Math.random() < dt * 2.5) particles.bubbles(camera.localToWorld(new THREE.Vector3((Math.random() - 0.5) * 0.7, 0.24, -0.6)), 1, 0.3) // sweat, but soapy
+
   // Whoever is still dirty gets chatty if you just stand there.
   const dirty = unfinished()
   quiet = playing && !wipe && !screen.busy && dirty.length ? quiet + dt : 0
@@ -764,6 +833,7 @@ function tick(dt) {
     running: running || Boolean(emptying && tool === 'vacuum'),
     full: fullness,
     carry: Boolean(session.held()),
+    weary,
     offer: clean.lent ? helper.mouth : null,
     onReturn() {
       sound.burp()
@@ -784,12 +854,17 @@ function tick(dt) {
     place.talking = mouth.speaker === place.who ? mouth.open : 0
     place.update(dt, { lookAt: world.lookAt, camera, calm, nozzle })
   }
+  snacks.talking = { who: mouth.speaker, open: mouth.open }
+  snacks.update(dt, { hand: clean.freeHandAt, yaw: clean.look.yaw, bin: bin.mouth, lookAt: world.lookAt, wanted: weary > 0, calm })
   bed.talking = mouth.speaker === bed.who ? mouth.open : 0
   bed.update(dt, { covers: session.covers(), lookAt: world.lookAt, calm })
   laundry.update(dt, { things, hand: clean.freeHandAt, yaw: clean.look.yaw, aimed: job?.does === 'grab' ? job.id : null, bedTop: PLAN.bed.top, pileAt: bed.pileAt, calm })
   bin.talking = mouth.speaker === bin.who ? mouth.open : 0
   bin.update(dt, { lookAt: world.lookAt, calm, hungry: stuffed && helper === bin, onMunch: () => sound.munch() })
-  pointer3d.update(dt, playing && stuffed && !clean.lent && !emptying && helper ? pointAt.copy(helper.center).setY(helper.top) : null, calm)
+  const pointing = !playing ? null
+    : stuffed && !clean.lent && !emptying && helper ? pointAt.copy(helper.center).setY(helper.top)
+      : weary > 0 && session.snacks().length && !snacks.busy ? snacks.top : null
+  pointer3d.update(dt, pointing, calm)
   room.update(dt, time, world)
   particles.update(dt, camera)
   screen.aim(Boolean(hit) || Boolean(playing && pokeTarget(ray)), hit ? session.cleanliness(hit.id) : 0, locked ? undefined : [cursor.x, cursor.y])
@@ -817,7 +892,7 @@ screen.ready()
 // A test helper that only exists while making the game.
 if (['localhost', '127.0.0.1'].includes(location.hostname)) {
   window.testing = {
-    clean, desk, rug, ceiling, bin, bed, laundry, room, places, particles, choose, pokeables, squirts, screen, renderer, scene, camera, scrub, cursor,
+    clean, desk, rug, ceiling, bin, bed, laundry, snacks, room, places, particles, choose, pokeables, squirts, screen, renderer, scene, camera, scrub, cursor,
     session: () => session,
     run(seconds, fps = 60) {
       for (let i = 0; i < seconds * fps; i++) tick(1 / fps)

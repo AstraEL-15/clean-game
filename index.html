@@ -40,7 +40,7 @@ kbd { font: inherit; font-weight: 900; background: var(--foam); color: var(--ink
 #says.on { transform: translate(-50%, 0); opacity: 1; }
 #says b { position: absolute; left: 22px; top: -19px; background: var(--pink); color: #fff; font: 400 21px/1 var(--loud); padding: 7px 15px 8px; border-radius: 14px; rotate: -2.5deg; white-space: nowrap; }
 
-#hint { position: fixed; left: 50%; top: 26px; transform: translateX(-50%); max-width: 92vw; background: var(--ink); color: #fff; border-radius: 16px; padding: 10px 20px 11px; opacity: 0; transition: opacity .25s; pointer-events: none; text-align: center; }
+#hint { position: fixed; left: 50%; top: 26px; transform: translateX(-50%); width: max-content; max-width: 92vw; background: var(--ink); color: #fff; border-radius: 16px; padding: 10px 20px 11px; opacity: 0; transition: opacity .25s; pointer-events: none; text-align: center; }
 #hint.on { opacity: 1; }
 
 #tools { position: fixed; right: 26px; bottom: 30px; display: flex; flex-direction: column; gap: 22px; margin: 0; padding: 0; list-style: none; pointer-events: none; }
@@ -54,6 +54,24 @@ kbd { font: inherit; font-weight: 900; background: var(--foam); color: var(--ink
 @keyframes fed-up { to { rotate: 7deg; scale: 1.08; } }
 #tools kbd { position: absolute; left: -8px; top: -10px; }
 @media (max-width: 760px) { #tools { right: 14px; bottom: 130px; } #tools li { width: 62px; height: 62px; } #tools svg { width: 42px; height: 42px; } }
+
+/* The stamina bar is a bar of soap. It wears down as Clean scrubs. */
+#energy { position: fixed; left: 26px; bottom: 34px; width: 250px; height: 66px; padding: 7px; background: rgba(43, 23, 69, .72); border-radius: 24px; pointer-events: none; }
+#energy[hidden] { display: none; }
+#energy .soap { position: relative; height: 100%; width: calc(62px + (100% - 62px) * var(--energy, 1)); background: #c4f5de; border-radius: 18px; box-shadow: inset 0 -8px 0 #86d9ba, inset 0 6px 0 rgba(255, 255, 255, .75); transition: width .12s linear; }
+#energy .face { position: absolute; left: 11px; top: 12px; width: 42px; height: 30px; fill: var(--ink); stroke: var(--ink); stroke-width: 3.4; stroke-linecap: round; overflow: visible; }
+#energy .face g { display: none; }
+#energy .face path { fill: none; }
+#energy[data-mood=fine] .is-fine, #energy[data-mood=tired] .is-tired, #energy[data-mood=resting] .is-resting, #energy[data-mood=eating] .is-eating { display: inline; }
+#energy .soap::after { content: ""; position: absolute; right: -7px; top: 6px; width: 17px; height: 17px; border-radius: 50%; border: 3px solid #fff; background: rgba(255, 255, 255, .35); box-shadow: -7px 21px 0 -3px rgba(255, 255, 255, .85); opacity: 0; }
+#energy[data-mood=resting] .soap::after, #energy[data-mood=eating] .soap::after { opacity: 1; animation: foam .7s infinite alternate ease-in-out; }
+#energy span { position: absolute; right: 20px; top: 50%; translate: 0 -54%; color: #fff; font: 400 23px/1 var(--loud); opacity: 0; transition: opacity .3s; }
+#energy[data-mood=tired] span { opacity: 1; }
+@keyframes foam { to { transform: translateY(-5px) scale(1.2); } }
+
+/* Lifted above the speech bubble when there's no room beside it. */
+@media (max-width: 1290px) { #energy { bottom: 172px; } }
+@media (max-width: 1000px) { #energy { width: 190px; height: 58px; } #energy .face { top: 8px; } #energy span { font-size: 18px; right: 14px; } }
 
 #menu { position: fixed; inset: 0; display: grid; align-content: end; justify-items: start; gap: 18px; padding: clamp(20px, 5vw, 64px); overflow: auto; }
 #menu[hidden] { display: none; }
@@ -94,6 +112,15 @@ input[type=range] { width: 130px; height: 28px; accent-color: var(--glove); }
   <li data-tool="duster"><kbd>4</kbd>
     <svg viewBox="0 0 56 56" role="img" aria-label="Long duster"><path d="M8 50 28 28" stroke="#f96a12" stroke-width="6" stroke-linecap="round"/><g stroke-width="9" stroke-linecap="round"><path d="m26 30 8 6m-8-6-6-8" stroke="#8c5bd6"/><path d="m32 24 9 6m-9-6-6-9" stroke="#ff5f93"/><path d="m38 18 9 5m-9-5-5-9" stroke="#ffd21f"/><path d="m43 12 5-4" stroke="#37b6ff"/></g></svg></li>
 </ul>
+<div id="energy" role="meter" aria-label="Clean's energy" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" data-mood="fine" hidden>
+  <span>snack time?</span>
+  <div class="soap"><svg class="face" viewBox="0 0 42 30" aria-hidden="true">
+    <g class="is-fine"><circle cx="10" cy="9" r="3.6"/><circle cx="32" cy="9" r="3.6"/><path d="M13 18q8 9 16 0"/></g>
+    <g class="is-tired"><path d="M5 10h10M27 10h10M14 23q7-6 14 0"/></g>
+    <g class="is-resting"><path d="M5 9q5 5 10 0M27 9q5 5 10 0M16 20q5 4 10 0"/></g>
+    <g class="is-eating"><path d="M5 11q5-7 10 0M27 11q5-7 10 0"/><ellipse cx="21" cy="21" rx="6" ry="5"/></g>
+  </svg></div>
+</div>
 <div id="says" role="status"><b></b><span></span></div>
 <main id="menu">
   <h1 id="title">This room is filthy</h1>
@@ -103,7 +130,7 @@ input[type=range] { width: 130px; height: 28px; accent-color: var(--glove); }
     <span><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> walk</span>
     <span><kbd>Mouse</kbd> look</span>
     <span><kbd>Hold click</kbd> use tool</span>
-    <span><kbd>E</kbd> grab, throw, make the bed</span>
+    <span><kbd>E</kbd> grab, throw, eat, make the bed</span>
     <span><kbd>1</kbd> rag</span>
     <span><kbd>2</kbd> spray</span>
     <span><kbd>3</kbd> vacuum</span>

@@ -206,6 +206,7 @@ export function createClean(scene, camera, room, colliders) {
   let away = 0 // seconds until the washing machine gives the rag back
   // The left hand is free to grab, tug and throw while the right one works.
   let carrying = 0
+  let droop = 0
   let flick = 0
   let stretch = null // { at(), left, length } while it reaches out for something
   let grounded = true
@@ -292,9 +293,9 @@ export function createClean(scene, camera, room, colliders) {
     // wipe: { at: world point, drag: [dx, dz] } while scrubbing, otherwise null.
     // aimAt: the point the spray bottle should face, if any.
     // reach: { at, grounded } where the end of a long tool should go. running: the trigger is held.
-    // carry: the free hand has something in it.
+    // carry: the free hand has something in it. weary: how tired Clean is, from 0 to 1.
     // full: how dirty the held tool is, from 0 to 1. offer: where the hand is stretching out to, if anywhere.
-    update(dt, { walk, wipe, aimAt, reach, running, full, offer, carry, scrubbing, calm, onStep, onLand, onReturn }) {
+    update(dt, { walk, wipe, aimAt, reach, running, full, offer, carry, weary, scrubbing, calm, onStep, onLand, onReturn }) {
       time += dt
       if (away > 0 && (away -= dt) <= 0) {
         away = 0
@@ -333,7 +334,8 @@ export function createClean(scene, camera, room, colliders) {
       bob = ease(bob, clamp(pace / 2.7), 9, dt)
       const sway = calm ? 0 : bob
 
-      camera.position.set(body.x, body.y + EYES + dip.update(dt) * 0.6 + Math.abs(Math.sin(stride)) * 0.032 * sway, body.z)
+      const breath = calm ? 0 : Math.sin(time * 3.4) * 0.011 * droop // puffing a bit
+      camera.position.set(body.x, body.y + EYES + breath - 0.03 * droop + dip.update(dt) * 0.6 + Math.abs(Math.sin(stride)) * 0.032 * sway, body.z)
       camera.rotation.set(look.pitch, look.yaw, Math.sin(stride) * 0.006 * sway)
       camera.updateMatrixWorld()
       right.set(1, 0, 0).applyQuaternion(camera.quaternion)
@@ -346,6 +348,7 @@ export function createClean(scene, camera, room, colliders) {
       jab = Math.max(0, jab - dt * 3.4)
       swap = Math.max(0, swap - dt * 4.5)
       carrying = ease(carrying, carry ? 1 : 0, 16, dt)
+      droop = ease(droop, weary, 3, dt)
       flick = Math.max(0, flick - dt * 4)
       if (stretch && (stretch.left -= dt) <= 0) stretch = null
       const reaching = stretch ? Math.min(1, 1.7 * Math.sin((1 - stretch.left / stretch.length) * Math.PI)) : 0
@@ -375,7 +378,7 @@ export function createClean(scene, camera, room, colliders) {
         // Where the hand wants to be, as seen by Clean.
         goal.set(
           side * (0.35 + 0.02 * joy) + swaying,
-          -0.31 + step + lifting + Math.sin(time * 1.6 + side) * 0.006 + joy * (0.27 + 0.05 * Math.sin(time * 13 + side)),
+          -0.31 - 0.085 * droop - breath * 1.6 + step + lifting + Math.sin(time * 1.6 + side) * 0.006 + joy * (0.27 + 0.05 * Math.sin(time * 13 + side)),
           -0.68 - Math.abs(step) - joy * 0.05,
         )
         if (!main) {
@@ -403,7 +406,7 @@ export function createClean(scene, camera, room, colliders) {
           goal.z += 0.1
         }
         goal.applyMatrix4(camera.matrixWorld)
-        tilt.set(0.35 + joy * 0.95, side * 0.22 + (main ? 0 : -Math.sin(jab * Math.PI) * 0.2), -side * 0.25 + joy * Math.sin(time * 12) * 0.35)
+        tilt.set(0.35 - 0.5 * droop * (1 - carrying) + joy * 0.95, side * 0.22 + (main ? 0 : -Math.sin(jab * Math.PI) * 0.2), -side * 0.25 + joy * Math.sin(time * 12) * 0.35)
         if (spraying(main) && !joy) tilt.set(kick * 0.9, 0.12, -0.06)
         turn.copy(camera.quaternion).multiply(tiltTurn.setFromEuler(tilt))
         if (spraying(main) && aimAt && !joy) {
