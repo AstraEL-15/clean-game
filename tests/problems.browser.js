@@ -10,6 +10,8 @@ const FROM = {
   splats: [[0.25, -3.4, 0, 0, 0.55], [1.4, -3.4, 0, 0.45, 1]],
   soot: [[0.6, 8.25, 0, 0, 1]],
   foam: [[0.4, 7.1, 0, 0, 0.55], [1.7, 7.1, 0, 0.4, 1]],
+  slime: [[-11.2, 5.05, 0, 0, 1]],
+  weed: [[-7.6, 8.4, 0, 0, 1], [-7.6, 5, 0, 0, 1]],
   skids: [[-0.2, -3.2, 0, 0, 0.4], [1, -3.2, 0, 0.3, 0.75], [2.4, -3.2, 0, 0.6, 1]],
 }
 const zigzag = (a, b, height, gap) => {
@@ -150,6 +152,98 @@ export async function putOut({ late = false, at = {} } = {}) {
   out.said = log.slice(said).filter((line) => line.includes(' says: ')).map((line) => line.replace(/^[\d.]+ /, ''))
   return out
 }
+// The same for the pool: wait for her to go out there, see it happen, pull her out and wring her. late: only once she has drunk all of it.
+export async function wringOut({ late = false, wait = 0, at = {} } = {}) {
+  const id = 'her pool'
+  const from = step(1)
+  const said = log.length
+  const out = {}
+  const now = () => s().emergency(id)
+  const pause = async (name) => at[name] && (await at[name]())
+  const { her, life, pool } = T.home.parts
+  if (s().chosen() !== id) s().choose(id)
+  const spot = [-8.9, 5.4]
+  const began = step(1)
+  stand(spot[0], 7.2, 0.5, 0)
+  for (let i = 0; i < 3600 && !(life.doing === 'edge' && life.there); i++) {
+    step(1)
+    if (i % 10 === 0) lookAt(...her.center.toArray())
+    if (life.outdoors && life.at.z > 9 && !out.dashed) {
+      out.dashed = true
+      await pause('dash')
+    }
+  }
+  out.cameOut = +(step(1) - began).toFixed(1)
+  stand(...spot, 0.8, -0.1)
+  lookAt(-9.6, 0.6, 3)
+  step(50)
+  await pause('edge')
+  for (let i = 0; i < 900 && pool.stage === 'free'; i++) step(1)
+  step(50)
+  await pause('slips')
+  for (let i = 0; i < 300 && pool.stage === 'slips'; i++) {
+    step(1)
+    lookAt(...her.center.toArray())
+    if (i === 50) await pause('falls')
+  }
+  step(9)
+  await pause('splash')
+  step(120)
+  out.start = { ...now(), hint: document.getElementById('hint').innerText, list: document.getElementById('list').innerText.split('\n') }
+  lookAt(...her.center.toArray())
+  step(wait * 60)
+  await pause('soaks')
+  if (late) {
+    for (let i = 0; i < 6000 && !now().turned; i++) step(1)
+    step(60)
+    lookAt(...her.center.toArray())
+    step(5)
+    await pause('full')
+  }
+  stand(-11, 5, 0, -0.2)
+  lookAt(...her.center.toArray())
+  step(10)
+  out.before = { ...now(), level: +T.home.parts.pool.level.toFixed(2) }
+  out.offer = verb()
+  tap('KeyE')
+  step(30)
+  await pause('gloves')
+  out.again = verb()
+  tap('KeyE')
+  step(40)
+  await pause('tugs')
+  for (let i = 0; i < 200 && pool.stage !== 'held'; i++) step(1)
+  step(45)
+  out.holding = T.home.armful.holding
+  out.held = document.getElementById('hint').innerText
+  await pause('held')
+  stand(-8.4, 7.4, -1.2, -0.12)
+  step(20)
+  await pause('lawn')
+  mouse('mousedown', ...middle())
+  step(70)
+  await pause('wrings')
+  const squeezed = step(1)
+  for (let i = 0; i < 1800 && !now().over; i++) {
+    T.clean.look.yaw += 0.006
+    step(1)
+    if (i === 120) await pause('wringing')
+  }
+  out.wrung = +(step(1) - squeezed).toFixed(1)
+  await release()
+  step(35)
+  await pause('dries')
+  for (let i = 0; i < 400 && pool.stage !== 'free'; i++) step(1)
+  step(20)
+  lookAt(...her.center.toArray())
+  step(30)
+  await pause('dry')
+  step(160)
+  out.after = { ...now(), holding: Boolean(T.home.armful?.holding), list: document.getElementById('list').innerText.split('\n'), hint: document.getElementById('hint').innerText }
+  out.seconds = Math.round(step(1) - from)
+  out.said = log.slice(said).filter((line) => line.includes(' says: ')).map((line) => line.replace(/^[\d.]+ /, ''))
+  return out
+}
 // Everybody talks until they're done.
 export function listen(most = 60) {
   const said = log.length
@@ -163,7 +257,7 @@ export async function solve(problem, options) {
   const before = s().money()
   const { tasks } = s().problems('germaphobe').find(({ id }) => id === problem)
   const out = {}
-  if (s().emergency(problem) && !s().emergency(problem).over) out.fire = await putOut(options)
+  if (s().emergency(problem) && !s().emergency(problem).over) out.drama = await (problem === 'her pool' ? wringOut : putOut)(options)
   for (const id of tasks) if (T.places[id]) out[id] = await cleanPatch(id)
   out.said = listen()
   out.earned = s().money() - before

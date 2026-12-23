@@ -12,9 +12,10 @@ const LIFTING = 0.3
 const LEAVING = 0.85
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
 
-// Foam: it flies, it sticks, and after a while it's gone again.
-export function createFoam() {
-  const heap = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 2), toon(0xf4fcff, { rim: 0.7, grain: 0.06 }), BLOBS)
+// Foam: it flies, it sticks, and after a while it's gone again. Or water, which doesn't stay.
+// speed: meters per second. arc: how high it flies. onLand(spot): a blob got where it was going.
+export function createFoam({ color = 0xf4fcff, blobs: most = BLOBS, speed = FLIES, stays = STAYS, arc = 0.45, onLand } = {}) {
+  const heap = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 2), toon(color, { rim: 0.7, grain: 0.06 }), most)
   heap.frustumCulled = false
   heap.castShadow = false
   heap.receiveShadow = true
@@ -28,8 +29,8 @@ export function createFoam() {
   return {
     heap,
     fly(from, to, big = 1) {
-      blobs[next] = { from: from.clone(), to: to.clone(), long: Math.max(0.05, from.distanceTo(to) / FLIES), age: 0, size: (0.035 + Math.random() ** 2 * 0.065) * big, stays: STAYS * (0.7 + Math.random() * 0.6), wide: 0.9 + Math.random() * 0.5, spread: Math.random() * 6.3 }
-      next = (next + 1) % BLOBS
+      blobs[next] = { from: from.clone(), to: to.clone(), long: Math.max(0.05, from.distanceTo(to) / speed), age: 0, size: (0.035 + Math.random() ** 2 * 0.065) * big, stays: stays * (0.7 + Math.random() * 0.6), wide: 0.9 + Math.random() * 0.5, spread: Math.random() * 6.3 }
+      next = (next + 1) % most
       heap.count = blobs.length
     },
     clear() {
@@ -44,8 +45,12 @@ export function createFoam() {
         const k = Math.min(1, blob.age / blob.long)
         const lies = blob.age - blob.long
         spot.lerpVectors(blob.from, blob.to, k)
-        spot.y += Math.sin(k * Math.PI) * blob.long * 0.45
-        const grown = k < 1 ? 0.35 + 0.4 * k : (0.75 + 0.45 * smooth(0, 0.25, lies)) * (1 - smooth(blob.stays - 1.2, blob.stays, lies))
+        spot.y += Math.sin(k * Math.PI) * blob.long * arc
+        if (k === 1 && !blob.landed) {
+          blob.landed = true
+          onLand?.(blob.to)
+        }
+        const grown = k < 1 ? 0.35 + 0.4 * k : (0.75 + 0.45 * smooth(0, 0.25, lies)) * (1 - smooth(blob.stays * 0.9 - 0.1, blob.stays, lies))
         heap.setMatrixAt(i, matrix.compose(spot, turn, size.set(blob.wide, k < 1 ? 1 : 0.8, blob.wide).multiplyScalar(Math.max(0.0001, blob.size * grown))))
       })
       heap.instanceMatrix.needsUpdate = true

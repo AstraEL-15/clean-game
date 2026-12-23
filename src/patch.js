@@ -9,8 +9,9 @@ const EDGE = 0.1 // how far beside it still counts as pointing at it
 
 // who: whoever speaks up for it. at: its middle. faces: 'up', or which way a wall looks (0 is south).
 // bits: loose things lying on it, as kinds for createBits. critters(root, size): whoever lives in it.
+// leans: how much further than usual he can reach for it.
 // extras: things that stand on it until it's clean, seen from the root: x and z along the picture, y away from it.
-export function createPatch({ who, size, at, faces, mess = 'dust', bits, critters, extras, giggle = 0 }) {
+export function createPatch({ who, size, at, faces, mess = 'dust', bits, critters, extras, giggle = 0, leans = 0 }) {
   const { width, height } = size
   const root = group()
   root.position.set(...at)
@@ -64,7 +65,7 @@ export function createPatch({ who, size, at, faces, mess = 'dust', bits, critter
       if (way.y > -0.02) return null
       const far = -y / way.y
       const [across, down] = [x + way.x * far + width / 2, z + way.z * far + height / 2]
-      if (far < 0 || far > reach || across < -EDGE || down < -EDGE || across > width + EDGE || down > height + EDGE) return null
+      if (far < 0 || far > reach + leans || across < -EDGE || down < -EDGE || across > width + EDGE || down > height + EDGE) return null
       return [clamp(across, 0.02, width - 0.02), clamp(down, 0.02, height - 0.02)]
     },
     toWorld: ([x, y], lift = 0) => root.localToWorld(new THREE.Vector3(x - width / 2, lift, y - height / 2)),

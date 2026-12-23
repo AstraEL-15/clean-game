@@ -2,6 +2,7 @@
 
 const PACE = 1.15 // meters per second
 const ON_STAIRS = 0.8
+const OUTDOORS = 3.3 // out there, she doesn't stroll
 const NOTICES = 2.3 // meters
 const CHATS_FOR = 6 // seconds
 const AGAIN_AFTER = 45 // seconds before the same visitor is news again
@@ -16,7 +17,8 @@ const ROOMY = 0.6 // meters around her that make a good place to stop
 
 const turnTo = (from, to) => Math.atan2(to.x - from.x, to.z - from.z)
 
-// habits: [{ id, at: [x, z], floor, turn, lasts: [from, to] }]. turn: which way she looks. lasts: in seconds.
+// habits: [{ id, at: [x, z], floor, turn, by, lasts: [from, to] }]. turn: which way she looks. lasts: in seconds.
+// by: [[x, z], ...] if it's outside, where the paths don't go: the way there, from somewhere they do. All of them share the same one.
 // random: gives numbers from 0 to 1. paths: from createPaths().
 export function createLife(house, { habits, random, paths }) {
   const all = habits.map((habit) => ({ lasts: [12, 20], floor: 0, turn: 0, ...habit, x: habit.at[0], z: habit.at[1], y: habit.floor ?? 0 }))
@@ -48,12 +50,15 @@ export function createLife(house, { habits, random, paths }) {
   let again = 0 // seconds until she'd stop for him again
   let lift = 0
   let yaw = doing.turn
+  const trail = all.find(({ by }) => by)?.by
+  let out = null // how far along the way outside she is, or null if she's in the house
   let moving = 0 // how fast she's going, for whoever draws her
 
   function settle(id) {
     doing = find(id)
     Object.assign(at, { x: doing.x, y: doing.y, z: doing.z })
     arrived = true
+    out = doing.by ? trail.length : null
     left = between(doing.lasts)
     chat = lift = spent = 0
     yaw = doing.turn
@@ -62,8 +67,9 @@ export function createLife(house, { habits, random, paths }) {
 
   const onStairs = () => Math.abs(at.y - (house.rooms[house.roomAt(at.x, at.z, at.y)]?.floor ?? 0)) > 0.05
   // Somewhere she'd be in the way isn't a place to stop for a chat.
-  const roomy = () => !onStairs() && (paths.near(at)?.room ?? 0) >= ROOMY
+  const roomy = () => (out === null ? !onStairs() && (paths.near(at)?.room ?? 0) >= ROOMY : arrived)
   const canStand = (x, z) => {
+    if (out !== null) return false // out there she only goes where she knows the way
     const spot = paths.near({ x, y: at.y, z })
     return Boolean(spot) && Math.hypot(spot.x - x, spot.z - z) < 0.15
   }
@@ -89,13 +95,27 @@ export function createLife(house, { habits, random, paths }) {
     }
     return false
   }
+  // Where to go now, a straight line away. out: how many corners of the way outside are behind her.
+  function ahead() {
+    if (!trail || (out === null && !doing.by)) return paths.ahead(at, doing)
+    const [first] = trail
+    if (out === null) {
+      if (Math.hypot(first[0] - at.x, first[1] - at.z) > 0.02) return paths.ahead(at, { x: first[0], y: 0, z: first[1] })
+      out = 1
+    }
+    const next = trail[doing.by ? out : out - 1]
+    if (!next) return doing.by ? doing : ((out = null), paths.ahead(at, doing))
+    if (Math.hypot(next[0] - at.x, next[1] - at.z) > 0.02) return { x: next[0], z: next[1] }
+    out += doing.by ? 1 : -1
+    return ahead()
+  }
   // One step on the way there. Says whether she has arrived.
   function go(dt, visitor) {
     if (Math.hypot(doing.x - at.x, doing.z - at.z) < 0.02) return true
-    const to = paths.ahead(at, doing)
+    const to = ahead()
     if (!to) return settle(doing.id), true // lost, somehow. Nobody has to know.
     const far = Math.hypot(to.x - at.x, to.z - at.z)
-    const step = Math.min(far, (onStairs() ? ON_STAIRS : PACE) * dt)
+    const step = Math.min(far, (out !== null ? OUTDOORS : onStairs() ? ON_STAIRS : PACE) * dt)
     if (far > 0.001) {
       const [x, z] = [at.x + ((to.x - at.x) / far) * step, at.z + ((to.z - at.z) / far) * step]
       // Not into him, unless she's floating over his head anyway.
@@ -124,7 +144,10 @@ export function createLife(house, { habits, random, paths }) {
     get left() { return left },
     // Whether she's right where she does it, and how much room there is around her.
     get there() { return arrived && Math.hypot(doing.x - at.x, doing.z - at.z) < 0.08 },
-    get room() { return paths.near(at)?.room ?? 0 },
+    get room() { return out === null ? paths.near(at)?.room ?? 0 : 1 },
+    get outdoors() { return out !== null },
+    // Whether she's on her way out, or still out there.
+    get outbound() { return out !== null || Boolean(doing.by) },
     // visitor: where his feet are. held: he's talking to her or wiping her, so she stays right here and carries on. stay: the one thing she does for now.
     // avoid: the habits she can't get to, because somebody else is in the middle of it.
     // Says what happened: 'leaves', 'starts', 'meets' and 'goes on', each with the habit she's in the middle of.

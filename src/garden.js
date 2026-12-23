@@ -2,10 +2,12 @@
 import * as THREE from 'three'
 import { COLORS, box, group, lumpy, mesh, painting, toon } from './look.js'
 import { createDumpster } from './curb.js'
+import { createFlowers } from './flowers.js'
 import { createHousehold, eyes, mouth } from './folks.js'
 import { GARAGE, HALLWAY, HER_HOUSE, KITCHEN, LAUNDRY, LIVING_ROOM, OUTSIDE, STAIRWELL, UPSTAIRS } from './herhouse.js'
 import { WINDOW as KITCHEN_WINDOW } from './herkitchen.js'
 import { DUMPLING, GNORBERT, MAILISSA, POOLINA } from './herlines.js'
+import { POOL_MOODS } from './pooltrouble.js'
 import { WINDOW as LIVING_WINDOW } from './livingroom.js'
 import { melt, moving, still } from './melt.js'
 import { Heap, dice } from './stage.js'
@@ -236,6 +238,7 @@ export function createGarden(root) {
   add(trunks, crowns, bags)
 
   // --- Poolina. The water is purely decorative ---
+  const basin = { level: 1, green: 0, mood: null, wave: 0 } // level: how much water there is. green: what's underneath it. mood: one of POOL_MOODS
   {
     const [w, d] = [pool.wide, pool.deep]
     const wall = toon(0x37b6ff, { rim: 0.5 })
@@ -263,9 +266,14 @@ export function createGarden(root) {
     // She looks at the house, so her long side is turned.
     const body = group(
       ...[-1, 1].flatMap((side) => [mesh(box(w, 0.42, 0.1, 0.04), wall, [0, 0.21, side * (d / 2 - 0.05)]), mesh(box(0.1, 0.42, d, 0.04), wall, [side * (w / 2 - 0.05), 0.21, 0]), long(side * (d / 2 - 0.06)), short(side * (w / 2 - 0.06))]),
-      mesh(new THREE.PlaneGeometry(w - 0.1, d - 0.1).rotateX(-Math.PI / 2), water, [0, pool.water - 0.02, 0], [0, 0, 0], flat),
       ...look, lips,
     )
+    const surface = moving(mesh(new THREE.PlaneGeometry(w - 0.1, d - 0.1).rotateX(-Math.PI / 2), water, [0, pool.water - 0.02, 0], [0, 0, 0], flat))
+    const [blue, green] = [new THREE.Color(0x8fe0ff), new THREE.Color(0x9ad14e)]
+    const bottom = moving(mesh(new THREE.PlaneGeometry(w - 0.1, d - 0.1).rotateX(-Math.PI / 2), toon(0x8fe0ff, { rim: 0, grain: 0.16 }), [0, 0.02, 0], [0, 0, 0], flat))
+    body.add(surface, bottom)
+    // A plug, for emergencies. It has a face, but nobody asked it anything yet.
+    body.add(mesh(new THREE.CylinderGeometry(0.09, 0.1, 0.03, 22), toon(0x2b1745, { rim: 0.7 }), [w / 2 - 0.4, 0.034, d / 2 - 0.36]), mesh(new THREE.TorusGeometry(0.035, 0.01, 8, 18), toon(COLORS.chrome, { rim: 0.8 }), [w / 2 - 0.4, 0.07, d / 2 - 0.36]))
     body.position.set(pool.x, 0, pool.z)
     const rules = add(group(
       mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.5, 12), white, [0, 0.75, 0]),
@@ -274,15 +282,18 @@ export function createGarden(root) {
     ))
     rules.position.set(pool.x + 1.5, 0, pool.z - d / 2 - 0.3)
     rules.rotation.y = 0.3
-    let wave = 0
     home.add({
-      who: POOLINA, body, look, say: [lips], bounce: 90, center: new THREE.Vector3(pool.x, 0.45, pool.z + d / 2 - 0.1), radius: 0.75,
+      who: { ...POOLINA, get poked() { return POOL_MOODS[basin.mood] ?? POOLINA.poked } }, body, look, say: [lips], bounce: 90, center: new THREE.Vector3(pool.x, 0.44, pool.z + d / 2 + 0.12), radius: 0.36,
       onPoke(world) {
-        wave = 1
+        basin.wave = 1
         world.sound.sploort()
       },
       onUpdate(dt, t, world) {
-        wave = Math.max(0, wave - dt * 0.7)
+        const { wave, level } = basin
+        basin.wave = Math.max(0, wave - dt * 0.7)
+        surface.visible = level > 0.03
+        bottom.material.color.lerpColors(blue, green, basin.green)
+        surface.position.y = 0.03 + (pool.water - 0.05) * level + (world.calm ? 0 : Math.sin(t * 7) * 0.022 * wave)
         if (!world.calm) water.map.offset.set(Math.sin(t * 0.3) * 0.08, t * 0.02 + Math.sin(t * 6) * 0.03 * wave)
       },
     })
@@ -329,10 +340,13 @@ export function createGarden(root) {
   root.add(curb.root)
   home.pokeables.push(curb)
   melt(root)
+  const flowers = createFlowers(root)
+  home.pokeables.push(...flowers.pokeables)
   return {
-    ...home, curb,
+    ...home, curb, basin, flowers,
     talk(speaker, open) {
       home.talk(speaker, open)
+      flowers.talk(speaker, open)
       curb.talking = speaker === DUMPLING ? open : 0
     },
     update(dt, t, world) {

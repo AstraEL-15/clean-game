@@ -3,6 +3,7 @@
 import { BEDROOM, GARAGE, UPSTAIRS } from './herhouse.js'
 import { CARLOTTA, MIRRORBELLE, ROLANDA } from './herlines.js'
 import { KITCHEN_FIRE } from './kitchenfire.js'
+import { POOL_TROUBLE } from './pooltrouble.js'
 import { across, blobs, cloudy, distance, randomFrom, scratched, smooth, writeInDust } from './messes.js'
 
 // The bunnies made of dust. They have a mayor.
@@ -183,7 +184,8 @@ const ACCOMPLICE = {
   waiting: ['Tracks? What tracks? Oh. THOSE tracks.'],
 }
 
-// tasks: what to do, in order. next, legend: what to tell Clean about it, if it isn't a patch.
+// tasks: what to do, in order. next, legend: what to tell Clean about it, if it isn't a patch. before: the same, while nothing has gone wrong yet.
+// spot: where to go, if the middle of the room isn't good enough.
 // patches: where the mess is. room: whose floor or wall. at: its middle. faces: 'up' for floors, or which way a wall looks (0 is south).
 // mess: which tool it needs. make: what it looks like. next: what to tell Clean about it.
 // emergency: how fast it grows by itself, and what the town says about it afterwards. after: that patch is only there once this task is done.
@@ -224,4 +226,5 @@ export const HER_PROBLEMS = [
     solved: ['Zero miles. ZERO. We will never speak of the beach.', 'pay', 'Twenty-five dollars. And hide her keys.'],
   },
   KITCHEN_FIRE,
+  POOL_TROUBLE,
 ]

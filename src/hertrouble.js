@@ -1,5 +1,6 @@
 // How each of Ms. Germaphobe's problems looks: what's lying around, who moved in, and what they brought along.
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { createBunnies } from './bunnies.js'
 import { popcornShape } from './corncob.js'
 import { createGerms } from './germs.js'
@@ -75,6 +76,37 @@ function beach() {
   return group(castle, bucket, star)
 }
 
+// Croakley's puddle, with Croakley in the best seat.
+function puddle() {
+  const skin = toon(0x6fd44f, { rim: 0.7 })
+  const pale = toon(0xe4f9b4, { rim: 0.5 })
+  const pad = (x, z, size, turn) => mesh(new THREE.CylinderGeometry(size, size * 0.96, 0.022, 26, 1, false, 0.3, 5.7), toon(0x3fae54, { rim: 0.5 }), [x, 0.02, z], [0, turn, 0])
+  const frog = group(
+    mesh(lumpy(new THREE.SphereGeometry(0.13, 26, 18).scale(1.1, 0.82, 1), 0.004, 20), skin, [0, 0.12, 0]),
+    mesh(new THREE.SphereGeometry(0.098, 22, 14).scale(1.05, 0.72, 0.7), pale, [0, 0.095, 0.062]),
+    ...[-1, 1].flatMap((side) => [
+      mesh(new THREE.SphereGeometry(0.044, 18, 12), skin, [side * 0.066, 0.226, 0.04]),
+      mesh(new THREE.SphereGeometry(0.033, 16, 12), new THREE.MeshBasicMaterial({ color: 0xffffff }), [side * 0.066, 0.234, 0.062], [0, 0, 0], { cast: false }),
+      mesh(new THREE.SphereGeometry(0.016, 12, 8), new THREE.MeshBasicMaterial({ color: COLORS.ink }), [side * 0.062, 0.234, 0.087], [0, 0, 0], { cast: false }),
+      mesh(new THREE.SphereGeometry(0.06, 16, 12).scale(0.8, 0.7, 1.3), skin, [side * 0.13, 0.05, 0.01]),
+      mesh(new THREE.SphereGeometry(0.034, 12, 8).scale(1.3, 0.4, 1.5), skin, [side * 0.15, 0.03, 0.1]),
+      mesh(new THREE.SphereGeometry(0.026, 12, 8).scale(1.2, 0.5, 1.3), skin, [side * 0.055, 0.032, 0.135]),
+    ]),
+    mesh(new THREE.TorusGeometry(0.068, 0.0065, 6, 22, 2.2).rotateZ(Math.PI + 0.47), new THREE.MeshBasicMaterial({ color: 0x24602a }), [0, 0.185, 0.103], [0.25, 0, 0], { cast: false }),
+    // A bottle cap. It's a crown if you say so.
+    mesh(new THREE.CylinderGeometry(0.042, 0.05, 0.03, 14), toon(0xffc21a, { rim: 0.8 }), [0, 0.262, -0.012], [-0.18, 0, 0.12]),
+  )
+  frog.position.set(-0.92, 0.03, -0.5)
+  frog.rotation.y = 0.5
+  frog.scale.setScalar(1.25)
+  const flower = group(
+    ...Array.from({ length: 9 }, (_, i) => mesh(new THREE.SphereGeometry(0.05, 12, 8).scale(0.45, 0.35, 1), toon(0xffc9e4, { rim: 0.6 }), [Math.sin(i * 0.698) * 0.045, 0.045, Math.cos(i * 0.698) * 0.045], [-0.5, i * 0.698, 0])),
+    mesh(new THREE.SphereGeometry(0.022, 12, 8), toon(0xffd21f), [0, 0.06, 0]),
+  )
+  flower.position.set(1.02, 0.02, 0.42)
+  return group(pad(-0.92, -0.5, 0.24, 1), pad(1.02, 0.42, 0.19, 3), pad(0.6, -0.66, 0.15, 5), pad(-0.45, 0.62, 0.17, 2), frog, flower)
+}
+
 const germy = (root, { width, height }) => createGerms(root, { width, height }, (seat, [x, y]) => seat.position.set(x - width / 2, 0, y - height / 2))
 
 // By the name of the patch.
@@ -100,6 +132,18 @@ export const TROUBLE = {
   }),
   // What a small flame, an old extinguisher and a corn can do together.
   soot: () => ({ giggle: 300, bits: { popcorn: [popcornShape(0.036), 30, each([0xfffaf0, 0xffe9ac, 0xfff3d2])] } }),
+  // What a pool leaves behind when it moves out.
+  slime: () => ({ giggle: 265 }),
+  weed: () => ({
+    extras: puddle(),
+    bits: {
+      weed: [lumpy(new THREE.TorusGeometry(0.045, 0.012, 6, 14, 4.2).rotateX(Math.PI / 2), 0.006, 60), 90, each([0x3f9e4d, 0x57b84a, 0x2f7f45])],
+      lily: [new THREE.CircleGeometry(0.075, 18, 0.35, 5.6).rotateX(-Math.PI / 2).translate(0, 0.012, 0), 45, each([0x4fc25a, 0x6fd46a, 0x3fae54])],
+      snail: [lumpy(new THREE.SphereGeometry(0.026, 14, 10).scale(1, 0.95, 0.7), 0.003, 90), 45, each([0xffb48a, 0xd98a5b, 0xff8fb5])],
+      puff: [lumpy(new THREE.IcosahedronGeometry(0.036, 2), 0.007, 70), 70, each([0xffffff, 0xe4f6ff])],
+      duck: [mergeGeometries([new THREE.SphereGeometry(0.028, 12, 9).scale(1, 0.75, 1.3), new THREE.SphereGeometry(0.018, 10, 8).translate(0, 0.028, 0.02), new THREE.ConeGeometry(0.009, 0.02, 8).rotateX(Math.PI / 2).translate(0, 0.027, 0.044)]), 34, each([0xffd21f, 0xffd21f, 0xff8fb5])],
+    },
+  }),
   foam: () => ({
     bits: {
       foam: [new THREE.IcosahedronGeometry(0.034, 2).scale(1, 0.7, 1), 150, each([0xf4fcff, 0xffffff, 0xe2f6ff])],

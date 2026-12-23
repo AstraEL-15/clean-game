@@ -105,6 +105,7 @@ export function createGermaphobe({ x, y, z, yaw }) {
   )
   cap.position.set(0, 0.17, -0.025)
   cap.rotation.x = -0.2
+  const face = group(...eyes, mask, ...straps) // stays about as big as it is, however big she gets
   const head = group(
     mesh(lumpy(new THREE.SphereGeometry(0.265, 30, 22), 0.01, 16), cotton),
     fluff(46, (i) => {
@@ -115,7 +116,7 @@ export function createGermaphobe({ x, y, z, yaw }) {
       const at = new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r).multiplyScalar(0.245)
       return [at, at.z > 0.1 && at.y > -0.2 && at.y < 0.16 ? 0.001 : 0.82 + 0.3 * Math.sin(i * 7.7)]
     }),
-    ...eyes, mask, ...straps, cap,
+    face, cap,
   )
   head.position.y = 0.17
   const pearls = Array.from({ length: 11 }, (_, i) => mesh(new THREE.SphereGeometry(0.019, 12, 8), toon(0xfff0f6, { rim: 0.9 }), [Math.sin(i * 0.571) * 0.085, -0.135 - Math.cos(i * 0.571) * 0.012, Math.cos(i * 0.571) * 0.085]))
@@ -169,6 +170,10 @@ export function createGermaphobe({ x, y, z, yaw }) {
   let act = null // what she's busy with
   let thin = 1
   let lean = 0
+  // What water does to cotton. puff: how much bigger than usual, 0 to 1 is a whole pool. wet: 0 to 1. twist: how hard she's being wrung.
+  // film: how much of her bubble there is around her.
+  const soaked = { puff: 0, wet: 0, twist: 0, film: 1 }
+  const [dry, damp] = [new THREE.Color(0xffffff), new THREE.Color(0x9adcf7)]
   const local = new THREE.Ray()
   const inverse = new THREE.Matrix4()
   const point = new THREE.Vector3()
@@ -189,6 +194,10 @@ export function createGermaphobe({ x, y, z, yaw }) {
     // How much thinner than round, and how far she leans into it.
     shape: (sides, forward) => ([thin, lean] = [sides, forward]),
     bump: (hard) => (squash.speed += hard),
+    soaked,
+    // How far up and how wide her head goes by now, seen from the middle of her bubble.
+    get crown() { return 0.17 + 0.36 * (1 + 2.2 * soaked.puff) },
+    get wide() { return 0.36 * (1 + 2.2 * soaked.puff) },
     shiver() {
       fright = Math.max(fright, 0.3)
       wobble.speed += 3
@@ -210,6 +219,7 @@ export function createGermaphobe({ x, y, z, yaw }) {
     find: filth.find,
 
     aim(ray, reach = 2.4) {
+      if (soaked.film < 1) return null
       local.copy(ray).applyMatrix4(inverse.copy(ball.matrixWorld).invert())
       const { origin, direction } = local
       const nearest = -origin.dot(direction)
@@ -272,7 +282,21 @@ export function createGermaphobe({ x, y, z, yaw }) {
       lady.position.y = Math.sin(time * 3.1) * 0.008 * bobbing + talking * 0.02
       head.rotation.z = Math.sin(time * 1.3) * 0.05 + talking * Math.sin(time * 13) * 0.05
       head.rotation.x = ease(head.rotation.x, act?.nod ?? 0, 4, dt)
-      head.scale.set(1, 1 + talking * 0.035, 1)
+      const big = 1 + 2.2 * soaked.puff
+      const small = (1 + 0.55 * Math.min(1, soaked.puff)) / big // a tiny face on an enormous lady
+      const turned = soaked.twist * (calm ? 0.4 : Math.sin(time * 9))
+      head.scale.set(big * (1 - soaked.twist * 0.16), big * (1 + talking * 0.035 + soaked.twist * 0.14), big * (1 - soaked.twist * 0.16))
+      head.rotation.y = turned * 0.7
+      face.scale.setScalar(small)
+      face.position.z = 0.262 * (1 - small)
+      cap.scale.setScalar(small)
+      cap.position.y = 0.17 + 0.12 * (1 - small)
+      skirt.scale.setScalar(1 + 1.5 * soaked.puff)
+      skirt.position.y = 0.52 * 1.5 * soaked.puff
+      skirt.rotation.y = -turned
+      cotton.color.lerpColors(dry, damp, soaked.wet)
+      shell.visible = filth.layer.visible = soaked.film > 0
+      shell.scale.setScalar(Math.max(0.001, soaked.film))
       mask.scale.set(1 + talking * 0.1, 1 + talking * 0.18, 1 + talking * 0.75)
 
       for (const { side, arm, hand, at, goal, from, bend } of arms) {

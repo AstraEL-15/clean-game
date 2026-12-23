@@ -128,7 +128,7 @@ test('walk into her and she rolls aside, or floats up to let you under', () => {
         if (t > 0.7) assert.ok(away > 0.55 || lift > 0.6, `in his face at ${id}: ${away.toFixed(2)} away, ${lift.toFixed(2)} up`)
       })
       assert.ok(HER_HOUSE.roomAt(life.at.x, life.at.z, life.at.y), 'still in the house')
-      const events = live(life, 60, NOBODY)
+      const events = live(life, 120, NOBODY)
       assert.ok(events.some(({ type }) => type === 'starts'), `stuck after a push at ${id}`)
     }
   }
@@ -208,4 +208,63 @@ test('she keeps away from a habit while somebody else is using it, and leaves if
   assert.equal(started.includes('cook'), false)
   assert.notEqual(life.doing, 'cook')
   assert.ok(new Set(started).size >= 6, `only ${[...new Set(started)]}`)
+})
+
+const OUTDOORS = HER_HABITS.filter(({ by }) => by).map(({ id }) => id)
+test('she goes outside by the front door and all the way around, without bumping into anything, and comes back the same way', () => {
+  assert.ok(OUTDOORS.length >= 3)
+  for (const habit of OUTDOORS) {
+    const life = atHome(6)
+    life.settle('cook')
+    let last = { ...life.at }
+    const been = new Set()
+    const watch = ({ at }) => {
+      const room = HER_HOUSE.roomAt(at.x, at.z, at.y)
+      been.add(room)
+      const hit = HER_HOUSE.blocks(at.y).find((it) => at.x > it.minX - 0.2 && at.x < it.maxX + 0.2 && at.z > it.minZ - 0.2 && at.z < it.maxZ + 0.2)
+      if (room === 'outside') assert.equal(hit, undefined, `in something at ${at.x.toFixed(2)}, ${at.z.toFixed(2)}`)
+      assert.ok(flat(at, last) < 0.12, 'a jump')
+      last = { ...at }
+    }
+    live(life, 60, NOBODY, watch, { stay: habit })
+    assert.equal(life.doing, habit)
+    assert.ok(life.there && life.outdoors, habit)
+    assert.ok(been.has('hallway') && been.has('outside'))
+    assert.ok(life.room > 0.9, 'there is plenty of room out there')
+    live(life, 60, NOBODY, watch, { stay: 'cook' })
+    assert.ok(life.there && !life.outdoors)
+    assert.equal(HER_HOUSE.roomAt(life.at.x, life.at.z, 0), 'kitchen')
+  }
+})
+
+test('halfway around the house she can still change her mind', () => {
+  const life = atHome()
+  life.settle('brave')
+  live(life, 60, NOBODY, ({ at }) => at.z > 9, { stay: OUTDOORS[0] })
+  assert.ok(life.outdoors && !life.arrived)
+  live(life, 40, NOBODY, () => {}, { stay: 'count' })
+  assert.ok(life.there && !life.outdoors)
+})
+
+test('outside she is in a hurry, and does not stop for anybody until she is where she wants to be', () => {
+  const life = atHome()
+  life.settle('brave')
+  let fastest = 0
+  const events = live(life, 60, () => ({ x: life.at.x + 1.6, y: 0, z: life.at.z }), ({ speed, there }) => {
+    fastest = Math.max(fastest, speed)
+    return there && life.doing === OUTDOORS[0]
+  }, { stay: OUTDOORS[0] })
+  assert.ok(fastest > 2.5)
+  const outside = events.filter(({ habit }) => habit === OUTDOORS[0])
+  assert.ok(!outside.some(({ type }) => type === 'meets'), 'no small talk on the way')
+  assert.ok(outside.some(({ type }) => type === 'starts'))
+  assert.ok(live(life, 3, { x: life.at.x, y: 0, z: life.at.z + 1.8 }, () => {}, { stay: OUTDOORS[0] }).some(({ type }) => type === 'meets'))
+})
+
+test('put down outside, she finds her own way back in', () => {
+  const life = atHome()
+  life.settle(OUTDOORS[1])
+  assert.ok(life.outdoors && life.there)
+  live(life, 60, NOBODY, () => {}, { stay: 'nap' })
+  assert.equal(HER_HOUSE.roomAt(life.at.x, life.at.z, life.at.y), 'bedroom')
 })

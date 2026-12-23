@@ -586,7 +586,7 @@ function lookedAt(ray, reach) {
     const spot = ['dust', 'fog'].includes(place.mess) ? place.aim(ray, reach) : place.aim(ray)
     if (!spot) continue
     const along = place.toWorld(spot).distanceTo(ray.origin)
-    if (place.patch && layout.furniture.some((solid) => ray.intersectBox(solid, wallAt) && wallAt.distanceTo(ray.origin) < along - 0.2)) continue // there's something in front of it
+    if (place.patch && layout.furniture.some((solid) => !solid.water && ray.intersectBox(solid, wallAt) && wallAt.distanceTo(ray.origin) < along - 0.2)) continue // there's something in front of it, and it isn't water
     if (along < far && (!best || along < best.along)) best = { id, spot, along }
   }
   return best
@@ -645,7 +645,7 @@ function curbJob(ray) {
 
 // --- The free hand: grab, throw, and make the bed ---
 
-const cube = ({ minX, maxX, minZ, maxZ, top, bottom = 0 }) => new THREE.Box3(new THREE.Vector3(minX, bottom, minZ), new THREE.Vector3(maxX, top, maxZ))
+const cube = ({ minX, maxX, minZ, maxZ, top, bottom = 0, water }) => Object.assign(new THREE.Box3(new THREE.Vector3(minX, bottom, minZ), new THREE.Vector3(maxX, top, maxZ)), { water })
 // Where thrown things can come down in this place.
 function layOut({ basket, bed, bounds, solids, partitions = [] }) {
   const { x, z, radius, rim } = basket

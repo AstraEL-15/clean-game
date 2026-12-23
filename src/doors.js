@@ -84,11 +84,11 @@ export function createDoors(house, looks) {
     shut: () => doors.filter((door) => Math.abs(door.swing.value) < 0.5).map((door) => door.shut),
     // Where a door is, for pointing at it.
     spot: (id) => doors.find((door) => door.id === id).middle,
-    // body: where Clean is. flying: things in the air. resident: somebody who lives here, and is on the move. She doesn't do outside.
+    // body: where Clean is. flying: things in the air. resident: somebody who lives here, and is on the move. outdoors: whether that's out, or back in. The front door doesn't bother otherwise.
     update(dt, world, { body, flying, resident, speaker, open }) {
       for (const door of doors) {
         const { swing, slab, look, say, away, from } = door
-        const comer = away(body) < door.notices ? body : flying.find((thing) => away(thing) < 1) ?? (resident && !door.between.includes('outside') && away(resident) < 1.25 ? resident : undefined)
+        const comer = away(body) < door.notices ? body : flying.find((thing) => away(thing) < 1) ?? (resident && (resident.outdoors || !door.between.includes('outside')) && away(resident) < 1.25 ? resident : undefined)
         // It swings away from whoever is coming, and stays that way until it's shut again.
         if (comer && !swing.target && Math.abs(swing.value) < 0.25) door.side = from(comer) < 0 ? 1 : -1
         const wanted = comer ? WIDE_OPEN * door.side : 0

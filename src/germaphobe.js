@@ -13,7 +13,9 @@ import { createHallway, soapyStripes } from './hallway.js'
 import { createHerDay } from './herday.js'
 import { createKitchenFire } from './herfire.js'
 import { createHerKitchen } from './herkitchen.js'
+import { createPoolTrouble } from './herpool.js'
 import { TROUBLE } from './hertrouble.js'
+import { KITCHEN_FIRE } from './kitchenfire.js'
 import { createLaundry } from './laundry.js'
 import { createLaundryRoom } from './laundryroom.js'
 import { createLife } from './life.js'
@@ -21,6 +23,7 @@ import { SUN, createLivingRoom } from './livingroom.js'
 import { ease, group, mesh, toon } from './look.js'
 import { createPatch } from './patch.js'
 import { createPaths } from './paths.js'
+import { POOL_TROUBLE } from './pooltrouble.js'
 import { confetti, createRug } from './rug.js'
 import { createStairwell } from './stairwell.js'
 import { createSprayBottle, createVacuum } from './tools.js'
@@ -189,6 +192,12 @@ export function createGermaphobePlace(game) {
       wash: { run: () => someone(THE_TAPS).react(world) },
     },
   })
+  const { basin, flowers } = rooms.outside
+  const pool = createPoolTrouble(game, { scene, her, life, day, basin, flowers, here: () => here(), soil })
+  // Whatever got out of hand has something to say about most things. Never more than one of them at a time.
+  const dramas = { [KITCHEN_FIRE.id]: fire, [POOL_TROUBLE.id]: pool }
+  const raging = () => Object.values(dramas).find(({ urgent }) => urgent)
+  const taken = () => Object.values(dramas).flatMap(({ avoid }) => avoid())
   const target = { who: GERMAPHOBE, get center() { return her.center }, radius: her.radius + 0.14, react() { her.poke(); sound.bloop() } }
   const { curb } = rooms.outside
   const curbTop = curb.center.clone().setY(1.3)
@@ -198,7 +207,9 @@ export function createGermaphobePlace(game) {
   const problemWith = (task) => JOB.problems.find(({ tasks }) => tasks.some(({ id }) => id === task))
   const stillOpen = () => session().problems(JOB.id).filter(({ solved }) => !solved)
   const inside = (problemId) => { // the middle of a problem's room
-    const { minX, maxX, minZ, maxZ, floor = 0 } = HER_HOUSE.rooms[problem(problemId).room]
+    const { room, spot } = problem(problemId)
+    if (spot) return new THREE.Vector3(...spot)
+    const { minX, maxX, minZ, maxZ, floor = 0 } = HER_HOUSE.rooms[room]
     return new THREE.Vector3((minX + maxX) / 2, floor + 1.4, (minZ + maxZ) / 2)
   }
   // The next thing with germs on it. Her bubble comes last.
@@ -273,6 +284,7 @@ export function createGermaphobePlace(game) {
     floated = Math.max(0, floated - dt)
     const still = stood.distanceTo(clean.body) < 0.6 * dt
     stood.copy(clean.body)
+    if (pool.busy) return
     const wiping = her.touched < 1.6 || (aimedAtHer && still && session().cleanliness('bubble') < 1 && !session().held())
     aimedAtHer = false
     const lifted = life.lift
@@ -280,8 +292,8 @@ export function createGermaphobePlace(game) {
       visitor: clean.body,
       held: !ready() || screen.talking || chatted > 0 || wiping,
       // Once her bubble is the last thing with germs on it, she waits where he can find her.
-      stay: untidy() === 'bubble' && session().cleanliness('laundry') === 1 ? 'count' : fire.urgent ? 'mist' : undefined,
-      avoid: fire.avoid(),
+      stay: untidy() === 'bubble' && session().cleanliness('laundry') === 1 ? 'count' : fire.urgent ? 'mist' : pool.stay,
+      avoid: taken(),
     })
     if (life.lift > 0.3 && lifted <= 0.3) {
       sound.bloop()
@@ -306,10 +318,12 @@ export function createGermaphobePlace(game) {
   }
   function chat() {
     if (screen.talking) return screen.hurry()
+    if (pool.busy) return
     her.poke()
     chatted = 4
     if (!ready()) meet()
     else if (fire.urgent) say(GERMAPHOBE, 'fire')
+    else if (pool.chat() && Math.random() < 0.6) say(GERMAPHOBE, pool.chat())
     else if (!done() || !stillOpen().length) say(GERMAPHOBE, done() ? 'chat' : 'waiting')
     else if (session().doneForToday()) say(GERMAPHOBE, 'tomorrow')
     else {
@@ -406,6 +420,7 @@ export function createGermaphobePlace(game) {
       ...game.choresFrom(places),
       laundry: { who: DUSTIN, find: tissues.find, middle: () => binTop.clone(), celebrate: () => bin.swallow() },
       fire: { who: fire.pokeables[1].who, find: fire.seek, middle: fire.middle, celebrate: fire.out },
+      dip: { who: GERMAPHOBE, find: pool.seek, middle: pool.middle, celebrate: pool.out },
       curb: { who: DUMPLING, find: () => (bin.react(world), particles.stars(binTop, 16, 0.6)), middle: () => curbTop.clone(), celebrate() {} },
     },
     voices: { her: GERMAPHOBE },
@@ -424,6 +439,7 @@ export function createGermaphobePlace(game) {
       Object.values(roots).forEach((root) => (root.visible = true))
       Object.values(patches).forEach((patch) => patch.showAll())
       fire.showAll()
+      pool.showAll()
       day.showAll()
     },
     // The way to a spot in another room starts at a door.
@@ -432,11 +448,11 @@ export function createGermaphobePlace(game) {
       return door ? new THREE.Vector3(door.x, door.floor + 1.75, door.z).lerp(new THREE.Vector3(clean.body.x, clean.body.y + 1.75, clean.body.z), 0.14) : at
     },
     // Whatever fills both his arms, if it isn't Dustin.
-    armful: fire.armful,
-    leave: fire.reset,
-    turned: fire.turned,
+    get armful() { return pool.armful.holding ? pool.armful : fire.armful },
+    leave: () => Object.values(dramas).forEach((drama) => drama.reset()),
+    turned: (id) => dramas[id].turned(),
     // With something on fire, nobody makes small talk.
-    mutter: fire.mutter,
+    mutter: (who) => Object.values(dramas).some((drama) => drama.mutter(who)),
     // Whoever is close enough to be heard. She's always close enough.
     earshot: (who) => (here() === 'living' || Object.values(patches).some((patch) => patch.who === who && patch.root.parent === roots[here()]) ? who : GERMAPHOBE),
     // What matters now: today's problem, and the first job for as long as it isn't finished.
@@ -452,9 +468,10 @@ export function createGermaphobePlace(game) {
     },
     // One emergency at a time, too.
     urgent() {
-      say(GERMAPHOBE, 'firstThings')
-      screen.hint(words.next.fire, 8)
-      fire.seek()
+      const drama = raging()
+      say(GERMAPHOBE, drama === pool ? 'firstWater' : 'firstThings')
+      screen.hint(words.next[JOB.problems.find(({ id }) => dramas[id] === drama).emergency.task], 8)
+      drama.seek()
     },
     picked(id) {
       seeking = 9
@@ -469,7 +486,9 @@ export function createGermaphobePlace(game) {
         ...setup,
         show() {
           // Whatever she was up to while he was away. The first time, she's waiting for him.
-          life.settle(ready() && untidy() !== 'bubble' ? HER_HABITS[Math.floor(Math.random() * HER_HABITS.length)].id : 'count')
+          pool.show()
+          const could = HER_HABITS.filter(({ id }) => !taken().includes(id))
+          life.settle(pool.stay ?? (ready() && untidy() !== 'bubble' ? could[Math.floor(Math.random() * could.length)].id : 'count'))
           day.jump()
           for (const [id, place] of Object.entries(places)) {
             if (session().has(id)) soil(id)
@@ -493,7 +512,7 @@ export function createGermaphobePlace(game) {
         say(GERMAPHOBE, 'morning')
         screen.hint(session().chosen() ? words.next[this.toDo().find((id) => session().cleanliness(id) < 1)] : words.pick, 14)
         if (session().chosen()) seeking = 9
-        if (fire.urgent) fire.seek()
+        raging()?.seek()
       } else if (ready()) screen.say(GERMAPHOBE, GERMAPHOBE.hello[1])
       else {
         screen.say(GERMAPHOBE, GERMAPHOBE.hello[0])
@@ -520,9 +539,9 @@ export function createGermaphobePlace(game) {
 
     // far: how far he can see before there's a wall.
     hand(ray, far) {
-      const hot = fire.hand(ray)
+      const hot = fire.hand(ray) ?? pool.hand(ray)
       if (hot) return hot
-      const talking = her.aim(ray, Math.min(2.3, far)) || inReach(ray, target, Math.min(2.3, far))
+      const talking = !pool.busy && (her.aim(ray, Math.min(2.3, far)) || inReach(ray, target, Math.min(2.3, far)))
       aimedAtHer = Boolean(talking)
       const nook = nooks.filter(({ id, room }) => hidden.has(id) && roots[room].visible).map((each) => ({ each, along: inReach(ray, each, Math.min(2.95, far + 0.2)) })).filter(({ along }) => along).sort((a, b) => a.along - b.along)[0]
       if (nook && !talking && !screen.talking) return { words: nook.each.words, run: () => search(nook.each) }
@@ -548,6 +567,7 @@ export function createGermaphobePlace(game) {
     },
     solved(id) {
       if (id === 'her garage') rooms.garage.beach(false)
+      if (dramas[id] === pool) pool.swims()
       const { solved, solvedLate = solved } = problem(id)
       const words = session().emergency(id)?.turned ? solvedLate : solved
       this.thank(stillOpen().length ? [...words, GERMAPHOBE.enough] : words)
@@ -560,7 +580,7 @@ export function createGermaphobePlace(game) {
         her.bloop()
         // Out in the garden, it comes flying out of the front door. If she's in another room, it comes around the corner.
         const from = her.center.add(new THREE.Vector3(-0.35, 0.3, 0.6))
-        return game.payUp(here() === 'outside' ? frontDoor : this.wayTo(from))
+        return game.payUp(life.outdoors && here() === 'outside' ? from : here() === 'outside' ? frontDoor : this.wayTo(from))
       }
       screen.converse([() => 0.8, ...steps.map((step) => (step === 'pay' ? pay : line(step)))], {
         now: false,
@@ -579,8 +599,8 @@ export function createGermaphobePlace(game) {
       if (Math.hypot(clean.body.x - OUTSIDE.gate.x, clean.body.z - OUTSIDE.gate.z) < 2.5) leaving = false
       if (screen.talking) return null
       if (!ready()) return her.center.setY(1.56)
-      const hot = fire.guide()
-      if (hot || fire.urgent) return hot
+      const hot = fire.guide() ?? pool.guide()
+      if (hot || raging()) return hot
       if (seeking > 0 && session().chosen()) {
         const spot = inside(session().chosen())
         return HER_HOUSE.roomAt(spot.x, spot.z, spot.y) === here() ? null : spot
@@ -599,7 +619,7 @@ export function createGermaphobePlace(game) {
       const room = here()
       seeking = Math.max(0, seeking - dt)
       live(dt)
-      doors.update(dt, world, { body: clean.body, flying: things.filter(({ state }) => state === 'flying'), resident: life.speed ? life.at : null, speaker: mouth.speaker, open: mouth.open })
+      doors.update(dt, world, { body: clean.body, flying: things.filter(({ state }) => state === 'flying'), resident: life.speed ? { ...life.at, outdoors: life.outbound } : null, speaker: mouth.speaker, open: mouth.open })
       const seen = HER_HOUSE.seen(room, doors.open())
       frame.setFromProjectionMatrix(view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
       const drawn = HER_HOUSE.seen(room, doors.open(), inView)
@@ -611,8 +631,9 @@ export function createGermaphobePlace(game) {
       }
       doors.show(drawn)
       fire.update(dt, time, { mouth, drawn })
-      her.root.visible = day.rooms().some((name) => drawn.includes(name))
-      day.update(dt, time, { loud: her.root.visible && Math.hypot(life.at.x - clean.body.x, life.at.z - clean.body.z) < 6 })
+      pool.update(dt, time, { drawn })
+      her.root.visible = pool.busy ? pool.drags || drawn.includes('outside') : day.rooms().some((name) => drawn.includes(name))
+      if (!pool.busy) day.update(dt, time, { loud: her.root.visible && Math.hypot(life.at.x - clean.body.x, life.at.z - clean.body.z) < 6 })
       for (const { shade, between } of shades) shade.visible = !between.every((name) => drawn.includes(name))
       for (const picture of views) picture.visible = !drawn.includes('outside')
       light([...drawn, ...seen], dt) // what he's looking at comes first
@@ -642,6 +663,6 @@ export function createGermaphobePlace(game) {
         particles.stars(shy[Math.floor(Math.random() * shy.length)].from, 2, 0.16)
       }
     },
-    parts: { fire: fire.parts, table, rug, her, life, day, bin, tissues, doors, roots, lamps, shades, sun },
+    parts: { fire: fire.parts, pool: pool.parts, table, rug, her, life, day, bin, tissues, doors, roots, lamps, shades, sun },
   }
 }

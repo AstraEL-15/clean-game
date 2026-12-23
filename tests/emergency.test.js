@@ -53,6 +53,28 @@ test('left alone it grows until it is as big as it gets, and that happens once',
   assert.deepEqual(types(session), [])
 })
 
+test('it does not grow while somebody has got hold of it, and carries on when they let go', () => {
+  const session = at()
+  session.hold(true) // nothing to hold yet
+  session.begin('kitchen')
+  wait(session, 1)
+  assert.ok(session.emergency('kitchen').size > 0.2)
+  session.hold(true)
+  const { size } = session.emergency('kitchen')
+  wait(session, 30)
+  assert.equal(session.emergency('kitchen').size, size)
+  session.soothe(0.05)
+  assert.ok(session.emergency('kitchen').size < size)
+  session.hold(false)
+  wait(session, 60)
+  assert.equal(session.emergency('kitchen').size, 1)
+  // Nobody is still holding it after a break.
+  session.hold(true)
+  const later = at({ pockets: { ...session.pockets(), trouble: { kitchen: { ...session.pockets().trouble.kitchen, size: 0.5 } } } })
+  wait(later, 10)
+  assert.ok(later.emergency('kitchen').size > 0.5)
+})
+
 test('it waits politely while somebody is talking', () => {
   const session = at()
   session.begin('kitchen')

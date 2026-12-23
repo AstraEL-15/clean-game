@@ -387,6 +387,30 @@ export function createSound() {
       tone({ from: 58, to: 190, length: 0.4, loud: 0.42, attack: 0.05 })
       tone({ from: 190, to: 60, after: 0.36, length: 0.4, loud: 0.2 })
     },
+    // Somebody falls into something wet. All of them.
+    plunge() {
+      hiss({ hz: 900, length: 0.5, loud: 0.45, q: 0.4 })
+      hiss({ hz: 2600, length: 0.9, loud: 0.22, q: 0.5, after: 0.12 })
+      tone({ from: 170, to: 48, length: 0.35, loud: 0.36 })
+      for (let i = 0; i < 9; i++) tone({ from: 500 + Math.random() * 500, to: 260, after: 0.3 + i * 0.07, length: 0.05, loud: 0.1 })
+    },
+    // One gulp of a pool.
+    glug() {
+      tone({ from: 130, to: 330, length: 0.13, loud: 0.2 })
+      tone({ from: 260, to: 120, after: 0.12, length: 0.1, loud: 0.14 })
+    },
+    // A wet somebody, being squeezed.
+    squelch() {
+      tone({ from: 300 + Math.random() * 120, to: 120, length: 0.16, loud: 0.13, type: 'sawtooth', vowel: VOWELS[2] })
+      hiss({ hz: 1300, length: 0.12, loud: 0.12, q: 1.4 })
+    },
+    // One short breath of a garden hose.
+    sprinkle() {
+      hiss({ hz: 3400 + Math.random() * 700, length: 0.16, loud: 0.085, q: 0.6 })
+      if (Math.random() < 0.5) tone({ from: 700 + Math.random() * 700, to: 1500, length: 0.04, loud: 0.03 })
+    },
+    // A whole lawn, going pop. One flower at a time.
+    bloom: (high = 0) => tone({ from: 520 * 2 ** (high / 12), to: 780 * 2 ** (high / 12), length: 0.09, loud: 0.07, type: 'triangle' }),
     // Fire, one crack at a time. size: 0 to 1.
     crackle(size) {
       hiss({ hz: 1400 + Math.random() * 2600, length: 0.025 + Math.random() * 0.03, loud: 0.07 + 0.1 * size, q: 1.6 })

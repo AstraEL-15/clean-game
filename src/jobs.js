@@ -3,6 +3,7 @@
 import { HER_HOUSE, NOSY } from './herhouse.js'
 import { HER_DAY } from './herlines.js'
 import { HER_PROBLEMS } from './herproblems.js'
+import { HER_SWIM } from './pooltrouble.js'
 import { across, blobs, cloudy, randomFrom, scratched, smooth, writeInDust } from './messes.js'
 
 // --- Ms. Germaphobe: a cotton swab who lives in a soap bubble ---
@@ -47,6 +48,7 @@ export const GERMAPHOBE = {
   ],
   ...NOSY,
   ...HER_DAY,
+  ...HER_SWIM,
   taskDone: {
     table: ['Tabletha! You are GLOWING! I could eat off you! I WON\'T! But I COULD!'],
     rug: ['The party is OVER. Nobody invited me anyway.'],
@@ -56,6 +58,9 @@ export const GERMAPHOBE = {
     bunnies: ['Are they GONE? All of them? Even the LIBRARIAN?'],
     prints: ['The wall! It is a WALL again! It was a DIARY!'],
     splats: ['She is TEAL! I forgot she was TEAL!'],
+    dip: ['Look at my LAWN! It is BLOOMING! Everything is touching EVERYTHING!'],
+    slime: ['She is BLUE again! I can see myself in her! From a DISTANCE!'],
+    weed: ['You VACUUMED a LAWN. I have never been so proud of ANYBODY.'],
     fire: ['It is OUT? Is my kitchen still a ROOM? Does it still have WALLS?'],
     soot: ['The wall is YELLOW again! I thought I only DREAMED it was yellow!'],
     foam: ['I can see the TILES! I know them all by NAME!'],

@@ -478,6 +478,8 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
       for (const surface of surfaces) if (surface.after && surface.problem === id) lay(surface)
       announce({ type: 'finished', surface: each.task })
     },
+    // Somebody has got hold of it, so it can't get any bigger, until they let go.
+    hold: (on) => emergencies.get(underway())?.hold(on),
     // Whether a surface is there to be cleaned at all.
     has: (surface) => grids.has(surface),
 

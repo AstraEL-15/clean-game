@@ -105,6 +105,7 @@ export function createHerDay(her, life, { house, habits, use, world }) {
   let thin = 1
   let high = 0 // how much further up than the floor she floats, for a habit up there
   const drift = new THREE.Vector3()
+  let leap = 0 // how high she jumps to get up there
   let dared = false
   let next = 0 // seconds until the next noise
   let last = null
@@ -143,6 +144,43 @@ export function createHerDay(her, life, { house, habits, use, world }) {
     look(0.06, mix(-0.12, high, reach), mix(0.7, far + 0.5, reach))
   }
   const DOES = {
+    // One finger. From a safe distance.
+    edge(t, dt, loud) {
+      const s = life.spent % 5
+      const dare = smooth(0.5, 3.2, s) * (1 - smooth(3.4, 3.6, s))
+      act.right.set(mix(0.13, 0.06, dare), mix(-0.1, -0.22, dare), mix(0.26, 0.66, dare))
+      act.rightTurn.set(mix(-0.1, 1.5, dare), 0, 0)
+      act.left.set(-0.12, 0.13, 0.36) // over one eye
+      act.leftTurn.set(0, 0.2, -0.9)
+      act.nod = 0.12
+      look(0.05, -0.35, 1.3)
+      if (s > 3.4 && !dared) {
+        dared = true
+        if (loud) world.sound.eek()
+        her.shiver()
+      }
+      if (s < 1) dared = false
+    },
+    // You missed a spot. And there. And THERE.
+    lawn(t) {
+      const point = Math.floor(t / 1.6) % 3
+      act.right.set(0.2 - point * 0.13, 0.08 + Math.sin(t * 9) * 0.03, 0.56)
+      act.rightTurn.set(0.9, 0.3 - point * 0.3, 0)
+      act.left.set(-0.13, -0.2, 0.24)
+      act.leftTurn.set(0, 0.4, -0.6)
+      look(0.5 - point * 0.5, -0.4, 1.6)
+    },
+    // Not a drop on her.
+    swim(t, dt, loud) {
+      const stroke = world.calm ? 0.8 : t * 2.1
+      act.left.set(-0.3, 0.1 + Math.sin(stroke) * 0.26, Math.cos(stroke) * 0.26)
+      act.right.set(0.3, 0.1 + Math.sin(stroke + PI) * 0.26, Math.cos(stroke + PI) * 0.26)
+      act.leftTurn.set(-Math.cos(stroke) * 0.9, 0, 0.3)
+      act.rightTurn.set(Math.cos(stroke) * 0.9, 0, -0.3)
+      act.spin = world.calm || life.chatting ? 0 : Math.sin(life.spent * 0.35) * 1.1
+      act.look = null
+      each(1.5, () => world.sound.trickle(0.3), loud && high > 0.8, dt)
+    },
     count(t, dt, loud) {
       const sweep = Math.sin(t * 0.9) * 0.05
       act.right.set(0.13 + sweep, -0.07 + Math.sin(t * 1.7) * 0.02, 0.45)
@@ -252,10 +290,17 @@ export function createHerDay(her, life, { house, habits, use, world }) {
 
   return {
     showAll,
+    // Drops everything, because something bigger came up.
+    rest() {
+      if (last) show(null)
+      letters.forEach((letter) => (letter.visible = false))
+    },
     // Puts her where she is now, without the way there.
     jump() {
       yaw = life.yaw
-      high = lean = 0
+      const { perch } = habits.find(({ id }) => id === life.doing)
+      high = perch && life.there ? 1 : 0
+      lean = 0
       thin = 1
       drift.set(0, 0, 0)
     },
@@ -278,13 +323,14 @@ export function createHerDay(her, life, { house, habits, use, world }) {
       const slope = house.ground(x + Math.sin(yaw) * 0.3, z + Math.cos(yaw) * 0.3, y) - y
       const stairs = Math.abs(slope) > 0.03 && speed > 0
       high = ease(high, id && habit.perch ? 1 : 0, 2.2, dt)
+      if (habit.perch) leap = habit.leap ?? 0
       if (habit.perch) drift.set(habit.perch[0] - habit.at[0], habit.perch[1] - (habit.floor ?? 0), habit.perch[2] - habit.at[1])
       const hop = world.calm ? 0 : stairs ? Math.abs(Math.sin((rolled * PI) / 0.32)) * 0.11 : Math.abs(Math.sin(rolled * 2.6)) * 0.018 * Math.min(1, speed)
       if (stairs && Math.floor(rolled / 0.32) !== Math.floor((rolled - speed * dt) / 0.32)) {
         her.bump(1.1)
         if (loud) world.sound.boing()
       }
-      her.root.position.set(x + drift.x * high, y + 0.76 + lift + hop + drift.y * high, z + drift.z * high)
+      her.root.position.set(x + drift.x * high, y + 0.76 + lift + hop + drift.y * high + leap * Math.sin(high * PI) + (leap && !world.calm ? Math.sin(t * 1.6) * 0.03 * high : 0), z + drift.z * high)
       her.root.rotation.y = yaw + (world.calm ? 0 : act.spin)
       // As thin as she has to be, and as tall as that makes her.
       thin = ease(thin, clamp((life.room + 0.06) / 0.72, 0.62, 1), 7, dt)

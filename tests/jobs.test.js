@@ -140,7 +140,7 @@ test('Ms. Germaphobe pays $45 and lends a spray bottle and a vacuum', () => {
 })
 
 test('her other problems pay $25 each', () => {
-  assert.ok(JOBS.germaphobe.problems.length >= 3)
-  assert.ok(JOBS.germaphobe.problems.some(({ emergency }) => emergency))
+  assert.ok(JOBS.germaphobe.problems.length >= 4)
+  assert.ok(JOBS.germaphobe.problems.filter(({ emergency }) => emergency).length >= 2)
   for (const { pays } of JOBS.germaphobe.problems) assert.equal(pays, 25)
 })

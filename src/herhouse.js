@@ -388,7 +388,10 @@ export const NOSY = {
 export const HER_SIZE = { from: { ...LIVING_ROOM.bubble, y: 0 }, wide: 0.72, least: 0.34, keepOut: ['outside', 'garage'] }
 
 const [HERE, LEFT, RIGHT] = [0, -Math.PI / 2, Math.PI / 2]
-// at: where she stops. perch: where she ends up floating, if that's over something. turn: which way she looks.
+// The way to the pool, from where she stands to be brave at the front door. The house is in the middle, so she goes all the way around it.
+const AROUND_THE_HOUSE = [[2.52, 4], [4.7, 4], [4.7, 10.5], [-7.3, 10.5], [-7.7, 4.6]]
+// at: where she stops. perch: where she ends up floating, if that's over something, and leap: how high she jumps to get there. turn: which way she looks.
+// by: the way there, if it's outside. It starts at a spot she can get to by herself.
 export const HER_HABITS = [
   { id: 'count', at: [LIVING_ROOM.bubble.x, LIVING_ROOM.bubble.z], turn: LIVING_ROOM.bubble.yaw, lasts: [14, 20] },
   { id: 'platter', at: [0.98, KITCHEN.table.z], turn: LEFT, lasts: [15, 18] },
@@ -400,4 +403,8 @@ export const HER_HABITS = [
   { id: 'nap', at: [0, 0.35], floor: UPSTAIRS, turn: HERE, perch: [0, UPSTAIRS + 0.72, -1.35], lasts: [20, 30] },
   { id: 'mirror', at: [1.45, BEDROOM.mirror.z], floor: UPSTAIRS, turn: RIGHT, lasts: [12, 16] },
   { id: 'wash', at: [0.36, BATHROOM.sinks.z], floor: UPSTAIRS, turn: LEFT, lasts: [14, 20] },
+  // Not that she'd ever do these by herself. Something has to happen first.
+  { id: 'edge', at: [OUTSIDE.pool.x + 3.1, OUTSIDE.pool.z], turn: LEFT, by: AROUND_THE_HOUSE, lasts: [30, 40] },
+  { id: 'lawn', at: [OUTSIDE.pool.x + 3.5, OUTSIDE.pool.z - 2.6], turn: LEFT + 0.5, by: AROUND_THE_HOUSE, lasts: [20, 30] },
+  { id: 'swim', at: [OUTSIDE.pool.x + 3.1, OUTSIDE.pool.z], turn: RIGHT, by: AROUND_THE_HOUSE, perch: [OUTSIDE.pool.x, 0.1, OUTSIDE.pool.z], leap: 0.75, lasts: [50, 70] },
 ]

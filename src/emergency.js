@@ -9,6 +9,7 @@ export function createEmergency({ task, starts, grows }, was) {
   let over = done === true
   let underway = on === true && !over
   let size = underway ? Math.min(1, Math.max(0.01, Number.isFinite(before) ? before : starts)) : 0
+  let held = false
   let turned = Number.isInteger(since) && since > 0 ? since : 0 // the last day it got as big as it gets
   return {
     task,
@@ -17,11 +18,14 @@ export function createEmergency({ task, starts, grows }, was) {
     begin() {
       if (underway || over) return false
       size = starts
+      held = false
       return (underway = true)
     },
+    // While somebody has got hold of it, it can't get any bigger.
+    hold: (on) => (held = on),
     // Says whether that was the moment it got as big as it gets.
     grow(dt, day) {
-      if (!underway || size === 1) return false
+      if (!underway || held || size === 1) return false
       size = Math.min(1, size + (dt * (1 - starts)) / grows)
       if (size < 1) return false
       const news = turned !== day
@@ -38,6 +42,7 @@ export function createEmergency({ task, starts, grows }, was) {
     },
     // Nobody lets it burn all night. In the morning, it starts from the beginning.
     rest() {
+      held = false
       underway = false
       size = 0
     },
