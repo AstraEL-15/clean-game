@@ -46,10 +46,10 @@ export const film = () => new THREE.ShaderMaterial({
     }`,
 })
 
-export function createGermaphobe({ x: homeX, y: homeY, z: homeZ, yaw }) {
+export function createGermaphobe({ x, y, z, yaw }) {
   const ball = group()
   const root = group(ball)
-  root.position.set(homeX, homeY, homeZ)
+  root.position.set(x, y, z)
   root.rotation.y = yaw
 
   // --- Her ---
@@ -165,9 +165,14 @@ export function createGermaphobe({ x: homeX, y: homeY, z: homeZ, yaw }) {
   let proud = 0 // she can see
   let delighted = 0 // everything is clean
   let bobbing = 1
+  let touched = 99 // seconds since somebody wiped her
+  let act = null // what she's busy with
+  let thin = 1
+  let lean = 0
   const local = new THREE.Ray()
   const inverse = new THREE.Matrix4()
   const point = new THREE.Vector3()
+  const turn = new THREE.Quaternion()
 
   return {
     root,
@@ -177,7 +182,18 @@ export function createGermaphobe({ x: homeX, y: homeY, z: homeZ, yaw }) {
     germs,
     radius: R,
     get center() { return ball.getWorldPosition(new THREE.Vector3()) },
-    collider: { minX: homeX - 0.6, maxX: homeX + 0.6, minZ: homeZ - 0.6, maxZ: homeZ + 0.6 },
+    // For whoever gives her something to do: her hands, and what they're up to.
+    // act: { left, right, leftTurn, rightTurn: where her hands go. look: what she looks at. sleepy: 0 to 1. bigEye: how much bigger. nod }
+    hands: arms.map(({ hand }) => hand),
+    act: (now) => (act = now),
+    // How much thinner than round, and how far she leans into it.
+    shape: (sides, forward) => ([thin, lean] = [sides, forward]),
+    bump: (hard) => (squash.speed += hard),
+    shiver() {
+      fright = Math.max(fright, 0.3)
+      wobble.speed += 3
+    },
+    get touched() { return touched },
     soil(picture, mess, done) {
       proud = done ? 1 : 0
       filth.soil(picture, mess, done)
@@ -212,6 +228,7 @@ export function createGermaphobe({ x: homeX, y: homeY, z: homeZ, yaw }) {
     normal: (spot) => outward(spot).transformDirection(ball.matrixWorld),
 
     rub(dx, dy, dt) {
+      touched = 0
       wobble.speed += (Math.abs(dx) + Math.abs(dy)) * 3
       spin.speed += dx * 2
       eyes.forEach((eye, i) => eye.kick(dx * (20 + i * 9), -dy * 20))
@@ -239,11 +256,14 @@ export function createGermaphobe({ x: homeX, y: homeY, z: homeZ, yaw }) {
 
     update(dt, { lookAt, camera, calm }) {
       time += dt
+      touched += dt
       fright = Math.max(0, fright - dt * 0.8)
       skin.uniforms.uTime.value = calm ? 0 : time
       skin.uniforms.uJiggle.value = calm ? 0 : clamp(Math.abs(wobble.update(dt)), 0, 1)
       const tall = clamp(squash.update(dt), 0.7, 1.3)
-      ball.scale.set(1 + (1 - tall) * 0.45, tall, 1 + (1 - tall) * 0.45)
+      const fat = (1 + (1 - tall) * 0.45) * thin
+      ball.scale.set(fat, tall * (1 + (1 - thin) * 0.35), fat)
+      ball.rotation.x = lean
       bobbing = ease(bobbing, delighted ? 2.4 : 1, 3, dt)
       ball.position.y = calm ? 0 : Math.sin(time * 1.5) * 0.022 + delighted * Math.abs(Math.sin(time * 5.2)) * 0.09
       const nerves = calm ? 0 : 0.35 + fright
@@ -251,28 +271,33 @@ export function createGermaphobe({ x: homeX, y: homeY, z: homeZ, yaw }) {
       lady.rotation.z = Math.sin(time * 2.1) * 0.035 * bobbing + Math.sin(time * 31) * 0.004 * nerves
       lady.position.y = Math.sin(time * 3.1) * 0.008 * bobbing + talking * 0.02
       head.rotation.z = Math.sin(time * 1.3) * 0.05 + talking * Math.sin(time * 13) * 0.05
+      head.rotation.x = ease(head.rotation.x, act?.nod ?? 0, 4, dt)
       head.scale.set(1, 1 + talking * 0.035, 1)
       mask.scale.set(1 + talking * 0.1, 1 + talking * 0.18, 1 + talking * 0.75)
 
       for (const { side, arm, hand, at, goal, from, bend } of arms) {
+        const busy = act && fright < 0.5 && !(delighted && !act.sleepy) && act[side < 0 ? 'left' : 'right']
         // Hands pressed on the glass while she can't see, wringing when she's worried, waving when she's happy.
-        if (delighted) goal.set(side * 0.36, 0.24 + 0.1 * Math.sin(time * 9 + side), 0.18)
+        if (busy) goal.copy(busy)
+        else if (delighted) goal.set(side * 0.36, 0.24 + 0.1 * Math.sin(time * 9 + side), 0.18)
         else if (fright > 0.35 || talking > 0.05) goal.set(side * 0.27, 0.1 + 0.05 * Math.sin(time * 11 + side * 2) * (0.4 + talking), 0.3)
         else if (!proud) goal.set(side * 0.24, -0.16 + 0.02 * Math.sin(time * 1.9 + side), 0.5)
         else goal.set(side * 0.055, -0.2 + 0.018 * Math.sin(time * 7 + side), 0.27)
-        const k = 1 - Math.exp(-9 * dt)
+        const k = 1 - Math.exp(-(busy ? 14 : 9) * dt)
         at.lerp(goal, k)
         hand.position.copy(at)
-        hand.rotation.set(proud || talking ? -0.15 : -0.45, side * -0.25, -side * mix(0.15, 0.35, talking) + (delighted ? Math.sin(time * 11) * 0.4 : 0))
+        if (busy) hand.quaternion.slerp(turn.setFromEuler(act[side < 0 ? 'leftTurn' : 'rightTurn']), k)
+        else hand.rotation.set(proud || talking ? -0.15 : -0.45, side * -0.25, -side * mix(0.15, 0.35, talking) + (delighted ? Math.sin(time * 11) * 0.4 : 0))
         from.set(side * 0.05, -0.17, 0.02)
         bend.copy(from).lerp(at, 0.5).add(point.set(side * 0.13, -0.1, 0.02))
         arm.stretch(from, bend, point.set(0, -0.055, 0).applyEuler(hand.rotation).add(at))
       }
       for (const eye of eyes) {
-        eye.happy = delighted > 0 && !talking
-        eye.squint = !proud && !talking ? 0.14 : 0
-        eye.update(dt, lookAt)
+        eye.happy = delighted > 0 && !talking && !act?.sleepy
+        eye.squint = act?.sleepy || (!proud && !talking ? 0.14 : 0)
+        eye.update(dt, act?.look ?? lookAt)
       }
+      eyes[1].scale.setScalar(ease(eyes[1].scale.x, act?.bigEye ?? 1, 8, dt))
       filth.update(dt, calm)
       germs.update(dt, { camera, calm })
     },

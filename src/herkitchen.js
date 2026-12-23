@@ -161,6 +161,8 @@ export function createHerKitchen(root, sun) {
     fridge.rotation.y = Math.PI
     const swing = new Spring(0, 60, 8)
     let open = 0
+    home.fridge = (on) => (held = on) // for whoever lives here
+    let held = false
     home.add({
       who: FRIDGET, body: fridge, look, say: [lips], bounce: 260, center: new THREE.Vector3(KITCHEN.fridge.x, 1.35, KITCHEN.fridge.z - 0.2), radius: 0.5,
       onPoke(world) {
@@ -170,10 +172,10 @@ export function createHerKitchen(root, sun) {
       },
       onUpdate(dt, t, world) {
         const before = open
-        open = Math.max(0, open - dt)
+        open = Math.max(held ? 0.05 : 0, open - dt)
         if (before && !open) world.sound.thud(0.2)
-        swing.target = open ? 1.45 : 0
-        door.rotation.y = -clamp(swing.update(dt), 0, 1.7)
+        swing.target = held ? 2.05 : open ? 1.45 : 0 // out of the way of a bubble
+        door.rotation.y = -clamp(swing.update(dt), 0, 2.2)
         inside.visible = Math.abs(door.rotation.y) > 0.01
         fridge.rotation.z = open && !world.calm ? Math.sin(t * 55) * 0.006 : 0 // brrr
       },
@@ -420,6 +422,10 @@ export function createHerKitchen(root, sun) {
     dome.position.set(x, top, z)
     dome.rotation.y = 0.75 // toward the door, where the visitors are
     let panic = 0
+    home.missing = (on) => {
+      panic = 1
+      bunch[1].visible = !on
+    }
     home.add({
       who: QUARANTINE, body: dome, look, bounce: 240, center: new THREE.Vector3(x, top + 0.2, z), radius: 0.32,
       onPoke(world) {

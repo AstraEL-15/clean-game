@@ -288,6 +288,7 @@ export function createHallway(root) {
 
   return {
     ...home,
+    spray: (world) => passing.spray(world),
     // Misty gets you every time you walk under her.
     walk(dt, at, onPass, world) {
       passing.rest -= dt

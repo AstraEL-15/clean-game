@@ -1,6 +1,7 @@
 // The customers: who they are, what they say, what they want done and what it pays. Plain data, no rules.
 // A new customer means a new entry here and a place to clean.
 import { HER_HOUSE, NOSY } from './herhouse.js'
+import { HER_DAY } from './herlines.js'
 import { across, blobs, cloudy, randomFrom, scratched, smooth, writeInDust } from './messes.js'
 
 // --- Ms. Germaphobe: a cotton swab who lives in a soap bubble ---
@@ -44,6 +45,7 @@ export const GERMAPHOBE = {
     "You're a very clean person, Clean. On the inside. The outside is a work in progress.",
   ],
   ...NOSY,
+  ...HER_DAY,
   taskDone: {
     table: ['Tabletha! You are GLOWING! I could eat off you! I WON\'T! But I COULD!'],
     rug: ['The party is OVER. Nobody invited me anyway.'],

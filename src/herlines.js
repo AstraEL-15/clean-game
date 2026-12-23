@@ -171,3 +171,21 @@ export const POOLINA = {
   vacuumed: ['Slurp all you like! I have a hose!'],
   thrown: ['SPLASH! My first guest!'],
 }
+
+// What Ms. Germaphobe says when you walk in on her. One entry for everything she does all day, see HER_HABITS.
+export const HER_DAY = {
+  count: ['One thousand and six, one thousand and seven... you made me LOSE COUNT! One. Two.', 'This one is wearing a little HAT. I hate how much I like him.', 'I name them before I report them. It is only fair.'],
+  platter: ['This is a Banano. He is in QUARANTINE. I visit him with the tongs.', 'I wash him. I put him back. One day I will EAT him. Not today. Look at his little FACE.', 'Do you peel them? With your HANDS? ...I need to float for a minute.'],
+  fridge: ['One thing out of the fridge at a time. For SAFETY. His safety.', 'It is very cold in there. Germs hate that. Bananos hate that too, but nobody asked them.', 'I am only LOOKING. With tongs.'],
+  cook: ['Cold soup! The secret is that it has never been warm!', "It's water. With a spoon in it. It has been in my family for YEARS. The same water.", 'Do NOT tell Burnadette I am cooking. She gets ideas.', 'Two ice cubes. One for flavor.'],
+  soap: ['I am washing the soap. SOMEBODY has to!', 'This soap has touched HANDS, Clean. Hands!', 'First I wash the soap. Then I wash the brush. Then the soap has touched the brush. It never ENDS! I love it.'],
+  mist: ['Misty does the back of my bubble. I can never reach it.', 'Left side. Right side. Both sides AGAIN.', 'Some people like a warm bath. I like a cold ARCH.'],
+  brave: ['I am PRACTICING. Yesterday I looked at the doorknob. For a whole SECOND.', "One day I'm going out there. One day. When somebody has finished washing it.", 'It is right THERE. Outside. Being all... outside.'],
+  nap: ['Mmf. I was dreaming about bleach. It was a lovely dream.', "I'm not sleeping! I'm checking my eyelids for DUST!", 'Shh. The bed thinks I am a balloon.'],
+  mirror: ['I wave at her every morning. She ALWAYS waves back. So polite. So CLEAN.', 'There is a woman in there with a bubble JUST like mine!', 'I would shake her hand, but there is glass in between. She understands me.'],
+  wash: ['Four sinks! One for each hand! And one for each hand AGAIN!', 'You wash until you have sung the whole song. I sing the whole OPERA.', 'These are the gloves. Under them are more gloves. Under those, we do not know.'],
+  // On her way to somewhere.
+  rolling: ['Coming through! WIDE load! CLEAN load!', "I'm late! For nothing! But I am LATE for it!", "Don't mind me! Mind your SHOES!", 'I do not walk, Clean. I GLIDE. Walking has FLOOR in it.'],
+  // When he walks right at her and there's nowhere to go but up.
+  floating: ['UP! Up I go! Personal space goes in EVERY direction!', 'Excuse ME! I was standing there! Now I am standing HERE!', 'You may pass UNDER. Do not look up. Do not BREATHE up.'],
+}

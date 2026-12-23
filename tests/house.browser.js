@@ -223,8 +223,9 @@ export function reaches(turns = 12) {
         looks++
         if (someone || surface || offer) found++
         if (who && !plan.doors.some((door) => door.id === someone || who.who.name === 'Loo-cinda') && !seen.includes(roomOf(who.center))) wrong.add(`${here}: ${someone}`)
-        if (surface && !seen.includes('living')) wrong.add(`${here}: ${surface}`)
-        if (offer && /Germaphobe|cushion|Grandpa|pot/.test(offer) && !seen.includes('living')) wrong.add(`${here}: ${offer}`)
+        const hers = T.home.parts.day.rooms().some((room) => seen.includes(room))
+        if (surface && !(surface === 'bubble' ? hers : seen.includes('living'))) wrong.add(`${here}: ${surface}`)
+        if (offer && (/Germaphobe/.test(offer) ? !hers : /cushion|Grandpa|pot/.test(offer) && !seen.includes('living'))) wrong.add(`${here}: ${offer}`)
       }
     }
   }
@@ -403,11 +404,15 @@ export function sameView(spots = null, turns = 8) {
     out.skipped += all.length - few.length
     const a = shot()
     for (const name of all) roots[name].visible = true
+    const { root: hers } = T.home.parts.her
+    const shown = hers.visible
+    hers.visible = T.home.parts.day.rooms().some((name) => all.includes(name))
     const shaded = T.home.parts.shades.map(({ shade }) => shade.visible)
     for (const { shade, between } of T.home.parts.shades) shade.visible = !between.every((name) => all.includes(name))
     doors.show(all)
     const b = shot()
     doors.show(few)
+    hers.visible = shown
     for (const name of all) roots[name].visible = few.includes(name)
     T.home.parts.shades.forEach(({ shade }, n) => (shade.visible = shaded[n]))
     let off = 0

@@ -12,7 +12,6 @@ export const LIVING_ROOM = {
     { minX: -2.1, maxX: 0.1, minZ: -2.7, maxZ: -1.8, top: 0.48 }, // Sofia
     { minX: -2.1, maxX: 0.1, minZ: -2.7, maxZ: -2.4, top: 1.02 }, // and her back
     { minX: -1.65, maxX: -0.35, minZ: -1.35, maxZ: -0.65, top: 0.5 }, // Tabletha
-    { minX: 1.12, maxX: 2.32, minZ: -2.1, maxZ: -0.9, top: 1.4 }, // Ms. Germaphobe
     { minX: -3, maxX: -2.32, minZ: -0.52, maxZ: 0.12, top: 1.1 }, // Pump-ernickel
     { minX: -3, maxX: -2.42, minZ: 1.1, maxZ: 1.86, top: 0.56 }, // the shoe jail
     { minX: 2.36, maxX: 3, minZ: 2, maxZ: 2.7, top: 0.42 }, // Planthony
@@ -382,3 +381,23 @@ export const NOSY = {
   bathroom: ["You found the BATHROOM! Four sinks! FOUR! Use them ALL! I'll wait!"],
   garage: ['The GARAGE?! Do not start the car! She has never been OUT!'],
 }
+
+// --- What she does all day. ---
+
+// How much room her bubble likes, and how thin it gets when it has to. She'd rather not go outside.
+export const HER_SIZE = { from: { ...LIVING_ROOM.bubble, y: 0 }, wide: 0.72, least: 0.34, keepOut: ['outside', 'garage'] }
+
+const [HERE, LEFT, RIGHT] = [0, -Math.PI / 2, Math.PI / 2]
+// at: where she stops. perch: where she ends up floating, if that's over something. turn: which way she looks.
+export const HER_HABITS = [
+  { id: 'count', at: [LIVING_ROOM.bubble.x, LIVING_ROOM.bubble.z], turn: LIVING_ROOM.bubble.yaw, lasts: [14, 20] },
+  { id: 'platter', at: [0.98, KITCHEN.table.z], turn: LEFT, lasts: [15, 18] },
+  { id: 'fridge', at: [-0.26, 8.36], turn: HERE - 0.2, lasts: [15, 18] },
+  { id: 'cook', at: [KITCHEN.stove.x + 0.12, 8.14], turn: HERE, lasts: [18, 26] },
+  { id: 'soap', at: [-3.25, 6.9], turn: -0.49, lasts: [14, 18] },
+  { id: 'mist', at: [HALLWAY.arch.x, 4], turn: LEFT, lasts: [9, 12] },
+  { id: 'brave', at: [2.52, 4], turn: RIGHT, lasts: [10, 13] },
+  { id: 'nap', at: [0, 0.35], floor: UPSTAIRS, turn: HERE, perch: [0, UPSTAIRS + 0.72, -1.35], lasts: [20, 30] },
+  { id: 'mirror', at: [1.45, BEDROOM.mirror.z], floor: UPSTAIRS, turn: RIGHT, lasts: [12, 16] },
+  { id: 'wash', at: [0.36, BATHROOM.sinks.z], floor: UPSTAIRS, turn: LEFT, lasts: [14, 20] },
+]
