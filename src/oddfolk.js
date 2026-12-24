@@ -142,6 +142,12 @@ export function createSlasher() {
   const stick = group(mesh(tube(0.055, 0.055, 0.42, 14), wood, [0, 0.19, 0]), mesh(new THREE.ConeGeometry(0.055, 0.15, 5), wood, [0.012, 0.46, 0], [0, 0, 0.18]), mesh(tube(0.1, 0.13, 0.1, 18), toon(0xff4f7b, { rim: 0.6 }), [0, 0.02, 0]))
   stick.position.y = 1.82
   made.hair = group(yarn, stick)
+  // It stands on end when he's furious: the same hair, upside down. much: 0 to 1.
+  made.bristle = (much) => {
+    const tall = 1 - 1.72 * much
+    yarn.scale.y = Math.abs(tall) < 0.06 ? 0.06 : tall
+    yarn.position.y = 1.79 * (1 - yarn.scale.y)
+  }
   made.body.add(made.hair)
   made.mask = mask
   return made

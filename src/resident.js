@@ -1,10 +1,19 @@
 // Somebody at home on two legs: walks where life.js says, does what they do there, and looks up when you come by.
 import * as THREE from 'three'
 import { createLife } from './life.js'
-import { ease, group } from './look.js'
+import { ease, group, mix } from './look.js'
 
 const UP = new THREE.Vector3(0, 1, 0)
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
+
+// Boiling: a frown, brows that mean it, and fists on the hips for as long as somebody has to hear about it. much: 0 to 1.
+function fume(body, much, stands, shakes) {
+  body.smile = mix(body.smile, -0.95, much)
+  body.brow = mix(body.brow, 1, much)
+  body.lift *= 1 - much
+  body.body.rotation.z += shakes * much
+  if (stands) body.hands.forEach((hand, i) => hand.lerp(V(body.shoulders[i].x * 1.12, body.hip + body.shoulders[i].y * 0.5, 0.1), much))
+}
 
 // who: their lines. body: a Someone. stride: meters per step. radius: how wide they are to a finger.
 // holds: { habit: { [hand]: prop } }. poses: { habit(body, seconds into it, dt, { t, world, noise, chats, loud }) }.
@@ -61,7 +70,7 @@ export function createResident({ who, body, size, house, habits, paths, holds = 
       yaw = turn
     },
     // Says what happened, like life.js does. loud: he's close enough to hear it. held: they're talking with him.
-    update(dt, t, { loud, world, mouth, visitor, held, stay, avoid, pinned = null, extra = 0 }) {
+    update(dt, t, { loud, world, mouth, visitor, held, stay, avoid, pinned = null, extra = 0, fury = 0 }) {
       const events = pinned ? [] : life.update(dt, { visitor, held, stay, avoid })
       const { at, speed, lift } = life
       const id = !pinned && life.arrived && life.there ? life.doing : null
@@ -93,6 +102,7 @@ export function createResident({ who, body, size, house, habits, paths, holds = 
         body.open = 0.5
       } else if (id) poses[id]?.(body, life.spent, dt, { t, world, noise, chats, loud })
       if (chats && !pinned) body.look.copy(world.camera.position)
+      if (fury > 0.02) fume(body, fury, chats && !pinned, world.calm ? 0 : Math.sin(t * 40) * 0.02)
       body.speak({ speaker: mouth.speaker ?? null, open: mouth.open })
       body.update(dt, t)
       for (const [hand, prop] of Object.entries(holds[id] ?? {})) prop.position.copy(body.arms[hand].hand.position)

@@ -86,6 +86,8 @@ kbd { font: inherit; font-weight: 900; background: var(--foam); color: var(--ink
 @keyframes fed-up { to { rotate: 7deg; scale: 1.08; } }
 #tools kbd { position: absolute; left: -8px; top: -10px; }
 @media (max-width: 760px) { #tools { right: 14px; bottom: 130px; } #tools li { width: 62px; height: 62px; } #tools svg { width: 42px; height: 42px; } }
+/* Five tools on top of each other have to stay below the hint. */
+@media (max-height: 720px) { #tools { gap: 16px; } #tools li { width: 60px; height: 60px; border-radius: 19px; } #tools svg { width: 40px; height: 40px; } }
 
 /* The stamina bar is a bar of soap. It wears down as Clean scrubs. */
 #energy { position: fixed; left: 26px; bottom: 34px; width: 250px; height: 66px; padding: 7px; background: rgba(43, 23, 69, .72); border-radius: 24px; pointer-events: none; }
@@ -214,6 +216,11 @@ kbd { font: inherit; font-weight: 900; background: var(--foam); color: var(--ink
 @media (max-height: 760px) { #phone { width: 150px; gap: 6px; } #phone b { font-size: 18px; } #list { padding: 12px 15px 11px; width: 236px; } #list h2 { font-size: 20px; margin-bottom: 7px; } #list ul { gap: 5px; } #list li { font-size: 14.5px; } #list strong { margin-top: 8px; font-size: 18px; } }
 @media (min-width: 1001px) { .has-list #hint { max-width: calc(100vw - 620px); } }
 @media (max-width: 1000px) { .has-list #hint { left: 290px; right: 20px; top: 88px; transform: none; width: fit-content; max-width: none; margin: 0 auto; font-size: 15px; } #list { width: 216px; } #list li { font-size: 14px; } #list h2 { font-size: 19px; } #money { font-size: 25px; } #money svg { width: 30px; height: 30px; } }
+@media (max-width: 1000px) and (max-height: 720px) { .has-list #hint { right: 104px; } }
+/* And a long list has to stay off his energy: with a problem picked, the finished ones step aside, and in a really low window all the others. */
+@media (max-height: 720px) { #list:has(li.picked) li.done:not(.task, .new) { display: none; } }
+@media (max-height: 660px) { #list:has(li.picked) li:not(.picked, .task, .new) { display: none; } }
+@media (max-height: 600px) { .has-list #energy .badge { display: none; } #list { top: 18px; padding: 10px 13px 9px; } #list h2 { font-size: 17px; margin-bottom: 5px; } #list ul { gap: 3px; } #list li { font-size: 13px; line-height: 1.2; } #list strong { margin-top: 6px; font-size: 16px; } }
 
 #menu { position: fixed; inset: 0; display: grid; align-content: safe end; justify-items: start; gap: 18px; padding: clamp(20px, 5vw, 64px); overflow: auto; }
 #menu[hidden] { display: none; }

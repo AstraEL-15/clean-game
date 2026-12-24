@@ -141,14 +141,15 @@ export function createPointer() {
   arrow.visible = false
   return {
     root: arrow,
-    // at: the spot to point down at, or null.
-    update(dt, at, calm) {
+    // at: the spot to point down at, or null. eyes: right in front of those it gets out of the way.
+    update(dt, at, calm, eyes) {
       time += dt
       size.target = at ? 1 : 0
       if (at) arrow.position.copy(at)
       if (!calm) arrow.position.y += at ? 0.05 * Math.abs(Math.sin(time * 5)) : 0
-      arrow.scale.setScalar(Math.max(0.001, size.update(dt)))
-      arrow.visible = size.value > 0.01
+      const room = clamp((arrow.position.distanceTo(eyes) - 0.45) / 0.65)
+      arrow.scale.setScalar(Math.max(0.001, size.update(dt) * room))
+      arrow.visible = size.value * room > 0.01
     },
   }
 }

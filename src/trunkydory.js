@@ -483,6 +483,7 @@ export function createTreehousePlace(game) {
       const talks = screen.talking && mouth.speaker === MR_SLASHER
       const news = man.update(dt, t, {
         loud: near, world, mouth, visitor: clean.body, stay: staying(),
+        fury: figure.heat,
         held: !greets && (chatted > 0 || talks || talk.spotted.staring || (fuming > 0 && (talk.boils || talk.close))),
         pinned: encore.pinned ?? concert.pinned ?? (greets ? edge : null),
       })
@@ -491,7 +492,7 @@ export function createTreehousePlace(game) {
       for (const { type, habit } of news) if (type === 'starts' && near && !screen.busy && !encore.busy && ANSWERS[habit]) later.push([5, () => !screen.busy && man.doing === habit && say(...ANSWERS[habit], false)])
       for (const { type, habit } of news) if (type === 'meets' && !screen.busy && !encore.busy && game.free()) say(MR_SLASHER, man.life.arrived && MR_SLASHER[habit] ? habit : 'hello', false)
       figure.heat = ease(figure.heat, figure.boiling ? 1 : 0, 2, dt)
-      if (figure.heat > 0.1 && !calm) body.body.rotation.z += Math.sin(t * 40) * 0.015 * figure.heat
+      body.bristle(figure.heat)
 
       etta.talking = mouth.speaker === etta.who ? mouth.open : 0
       etta.update(dt, t, { calm, lookAt, hungry: stuffed && helper === etta, cabin: room, sound })

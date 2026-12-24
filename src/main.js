@@ -1648,7 +1648,7 @@ function tick(dt) {
         : (stuffed && !armful() && !emptying && helper && !helper.gone) ? over(helper)
           : binNews > 0 && home.bin && !home.bin.gone ? over(home.bin)
             : (weary > 0 && home.snackSpot()) || home.guide()
-  pointer3d.update(dt, pointing && (home.wayTo?.(pointing) ?? pointing), calm)
+  pointer3d.update(dt, pointing && (home.wayTo?.(pointing) ?? pointing), calm, camera.position)
   particles.update(dt, camera)
   cash.update(dt, camera, calm)
 
