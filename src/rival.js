@@ -5,10 +5,12 @@ const SMELLS_IT = 0.14 // how much of a job has to be clean before he hears abou
 export const THANKS = 15 // for getting his glitter off
 const ENOUGH = 2 // finished jobs, before Clean is worth the trouble
 // How many mornings he leaves Clean alone.
-const SOAKED = 3 // with his car full of soap
+const SOAKED = 3 // with his car full of soap, or beaten in front of his fans
 const BORED = 0 // if somebody just cleaned up after him: only this one
 
 const day = (some) => (Number.isInteger(some) && some > 0 ? some : 0)
+
+const KINDS = ['dirties', 'steals']
 
 // was: what save() gave last time. finished: the houses with a finished job. A damaged save could name anybody.
 export function createRival(was, finished = []) {
@@ -16,9 +18,11 @@ export function createRival(was, finished = []) {
   let peace = day(was?.peace) // the last day he leaves Clean alone
   // Whose house he was at when. The one that was longest ago is next.
   const went = Object.fromEntries(Object.entries(was?.went ?? {}).filter(([house, when]) => finished.includes(house) && day(when)))
-  // What he's up to: { kind: 'dirties', house, since, soaped, tidy }. Only ever one thing.
+  // The kind of thing he did last. He likes to switch.
+  let did = KINDS.includes(was?.did) ? was.did : null
+  // What he's up to: { kind, house, since, soaped, tidy }. Only ever one thing. kind: he 'dirties' a finished job, or 'steals' a customer.
   const then = was?.act
-  let act = then?.kind === 'dirties' && finished.includes(then.house) ? { kind: then.kind, house: then.house, since: day(then.since), soaped: then.soaped === true, tidy: then.tidy === true } : null
+  let act = KINDS.includes(then?.kind) && finished.includes(then.house) ? { kind: then.kind, house: then.house, since: day(then.since), soaped: then.soaped === true, tidy: then.tidy === true } : null
   // Both done, or nothing left to look pleased about: that's the end of it.
   function over(today, mornings) {
     act = null
@@ -28,14 +32,18 @@ export function createRival(was, finished = []) {
     // Whether something that was written down is about what he's up to now, and not about some earlier time.
     sameAs: (before) => Boolean(act) && before?.act?.since === act.since,
     act: () => act && { kind: act.kind, house: act.house, since: act.since, soaped: act.soaped, tidy: act.tidy },
-    // It's night. finished: the same houses, by now. busy: the one Clean is working on. blessed: where he can't do a thing.
-    creeps({ finished, busy, blessed, today }) {
+    // It's night. finished: the same houses, by now. needy: the ones that still need Clean. busy: the one he's working for. midway: the one with a problem he started and didn't finish. blessed: where nobody can do a thing.
+    creeps({ finished, needy = [], busy, midway, blessed, today }) {
       if (act?.tidy) over(today, BORED)
       if (act || today <= peace || finished.length < ENOUGH) return
-      const [house] = finished.filter((id) => id !== busy && !blessed.includes(id)).sort((a, b) => (went[a] ?? 0) - (went[b] ?? 0))
+      const pick = (houses, not) => houses.filter((id) => id !== not && !blessed.includes(id)).sort((a, b) => (went[a] ?? 0) - (went[b] ?? 0))[0]
+      const wanted = finished.filter((id) => needy.includes(id))
+      const taken = did === 'dirties' ? pick(wanted, busy) ?? pick(wanted, midway) : undefined
+      const house = taken ?? pick(finished, busy)
       if (!house) return
+      did = taken ? 'steals' : 'dirties'
       went[house] = today
-      act = { kind: 'dirties', house, since: today, soaped: false, tidy: false }
+      act = { kind: did, house, since: today, soaped: false, tidy: false }
     },
     // Whether he drives up now: 'working', 'late' for a job that was over before he ever heard about it, or null.
     // job: how far Clean got with it: undefined, 'accepted' or 'done'. washed: from 0 to 1.
@@ -47,19 +55,25 @@ export function createRival(was, finished = []) {
     cameBy: (today) => void (last = today),
     // Clean got all of it off again. Says whether there was anything to get off.
     tidied(today) {
-      if (!act || act.tidy) return false
+      if (act?.kind !== 'dirties' || act.tidy) return false
       if (act.soaped) over(today, SOAKED)
       else act.tidy = true
       return true
     },
+    // Clean did it better, in front of everybody. Says whether there was anybody to win back.
+    beaten(today) {
+      if (act?.kind !== 'steals') return false
+      over(today, SOAKED)
+      return true
+    },
     // Enough soap on his car, and he's gone. Says whether he was there.
     soaped(today) {
-      if (!act || act.soaped) return false
+      if (act?.kind !== 'dirties' || act.soaped) return false
       if (act.tidy) over(today, SOAKED)
       else act.soaped = true
       return true
     },
-    save: () => ({ last, peace, went: { ...went }, act: act && { ...act } }),
+    save: () => ({ last, peace, did, went: { ...went }, act: act && { ...act } }),
   }
 }
 

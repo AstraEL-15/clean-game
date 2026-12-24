@@ -358,6 +358,7 @@ export const DREAMS = [
   'You dream about a sandwich. Nothing happens. It is wonderful.',
 ]
 // The ones after a night with somebody else in it.
+export const ROBBED = ['Somebody hammered all night. Somebody hit his THUMB a lot', 'A banner went up in the dark. It went up upside down first', 'Somewhere in town, somebody is holding YOUR customer'] // after Cleaner stole one
 export const GLITTERY = ['Something went TWINKLE in the night', 'Somebody giggled outside. Somebody with a HORN', 'The street smells of glitter. Glitter has no smell. Something is wrong']
 export const MORNINGS = [
   'The Bananos grew back. Do not ask how.',

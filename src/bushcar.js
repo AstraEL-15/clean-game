@@ -313,7 +313,7 @@ export function createBushCar(game, { words, ground }) {
     show() {
       clear()
       const act = session().mischief()
-      if (!act || act.soaped) return
+      if (act?.kind !== 'dirties' || act.soaped) return
       plan = getaway(act.house)
       if (!plan) return
       state = 'hides'

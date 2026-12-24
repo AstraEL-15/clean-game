@@ -33,9 +33,9 @@ const THROWS = { slasher: 'septic' }
 export const thrownBy = (jobs) => Object.keys(THROWS).find((id) => jobs[THROWS[id]] === 'done' && !jobs[id]) ?? null
 // Whose door opens for him when he's in town: his own, and everybody's he ever worked for. An inside opens once the outside is paid for.
 export const letsIn = (id, jobs) => houseOf(id) !== id ? jobs[houseOf(id)] === 'done' : id === 'room' || id === homeOf(jobs) || Boolean(jobs[id]) || (JUST_OPEN.includes(id) && Object.values(jobs).includes('done'))
-// Whether they still have something for him there: a job, a problem, a party or a present.
-export const wantedBy = (session, id) => session.jobs()[id] === 'accepted' || session.problems(id).some(({ solved }) => !solved)
-  || (session.perfect(id) && (!session.celebrated(id) || session.treasure(id) === 'open'))
+// Whether they still have something for him there: a job, a problem, a party or a present. Not if they're somebody else's customer.
+export const wantedBy = (session, id) => !session.stolen?.(id) && (session.jobs()[id] === 'accepted' || session.problems(id).some(({ solved }) => !solved)
+  || (session.perfect(id) && (!session.celebrated(id) || session.treasure(id) === 'open')))
 // Whose house he's working on, or null: where the problem is that he picked, then a job he said yes to, then the newest house with anything left.
 // ready(id): whether he has the tool for a first job there.
 export function worksFor(session, ready = () => true) {

@@ -1,7 +1,7 @@
 // Puts it all together: input, the rules, the places to be, Clean and the sounds.
 import * as THREE from 'three'
 import { createSession } from './session.js'
-import { DREAMS, GLITTERY, MORNINGS, POSTER, RANKS } from './content.js'
+import { DREAMS, GLITTERY, MORNINGS, POSTER, RANKS, ROBBED } from './content.js'
 import { createPointer } from './bin.js'
 import { memory } from './memory.js'
 import { createLean } from './aura.js'
@@ -341,7 +341,7 @@ function warmUp() {
 }
 let mess = 0
 function begin(setup) {
-  const { show, ...room } = home.open((mess = setup.mess))
+  const { show, ...room } = home.open((mess = setup.mess), setup.pockets)
   session = createSession({ ...room, problems: PROBLEMS, houses: HOUSES, folks: FOLKS, saved: setup.saved, pockets: setup.pockets })
   show()
   energyShown = session.energy()
@@ -603,7 +603,7 @@ function travel(dt) {
 function nextProblem() {
   // In a house, that's what is wrong there. Anywhere else, it's everybody's.
   const houses = session.jobs()[houseOf(at)] ? [houseOf(at)] : Object.keys(session.jobs())
-  const left = houses.flatMap((house) => session.problems(house)).filter(({ solved }) => !solved)
+  const left = houses.filter((house) => !session.stolen(house)).flatMap((house) => session.problems(house)).filter(({ solved }) => !solved)
   if (!left.length || screen.talking) return
   if (session.doneForToday()) return home.tomorrow()
   const { id } = left[(left.findIndex(({ chosen }) => chosen) + 1) % left.length]
@@ -640,7 +640,7 @@ function sleep(dt) {
     if (gone < DOZING + NIGHT || !session.sleep()) return
     save()
     sound.dawn()
-    Object.assign(trip, { there: true, time: 0, words: [`Day ${session.day()}`, session.mischief()?.since === session.day() ? pick(GLITTERY, session.day()) : pick(MORNINGS, session.day())] })
+    Object.assign(trip, { there: true, time: 0, words: [`Day ${session.day()}`, session.mischief()?.since === session.day() ? pick(session.mischief().kind === 'steals' ? ROBBED : GLITTERY, session.day()) : pick(MORNINGS, session.day())] })
     clean.look.pitch = 0.75
     home.wake?.()
     return
@@ -1478,6 +1478,11 @@ function tick(dt) {
       home.calmed()
       continue
     }
+    if (event.type === 'won') {
+      unsaved = 9
+      home.won(event)
+      continue
+    }
     if (event.type === 'restored') {
       restored = event
       continue
@@ -1557,7 +1562,7 @@ function tick(dt) {
   else for (const id of crossedOff) home.crossedOff?.(id)
 
   if (free() && (unsaved += dt) > 5) save()
-  session.pass(dt, { paused: !free() || screen.talking })
+  session.pass(dt, { paused: !free() || screen.talking || home.staged?.() })
   const things = session.things()
   checkHits(things)
   const job = free() ? handJob(ray) : null

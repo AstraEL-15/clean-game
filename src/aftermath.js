@@ -1,6 +1,8 @@
 // What a house is like the morning after Cleaner was in it: his prints on the floor, what they say about it, and what's on the list.
 import { AFTERMATH, LIST, NEXT } from './mischieflines.js'
 import { JOBS } from './jobs.js'
+import { worksFor } from './homes.js'
+import { WARES } from './stolenlines.js'
 import { SPOILS } from './glitter.js'
 import { THANKS } from './rival.js'
 import { createPrints, stepsAlong } from './starprints.js'
@@ -17,6 +19,7 @@ export function createAftermath(game, crew, line) {
     const act = session().mischief()
     return act?.kind === 'dirties' && act.house === at ? act : null
   }
+  const stolen = (house) => session().mischief()?.kind === 'steals' && session().mischief().house === house
   return {
     // Clean just got here.
     show(at) {
@@ -46,11 +49,13 @@ export function createAftermath(game, crew, line) {
     },
     // The same on the sticky note, one line for each half of it. house: whose note it is.
     list(house) {
+      if (stolen(house)) return [{ words: WARES.win(JOBS[house].who.name), done: false, kind: 'picked' }]
       const act = here(house)
       return act ? [{ words: SPOILS[house].words, done: act.tidy, kind: 'picked' }, { words: LIST.car, done: act.soaped, kind: 'picked' }] : []
     },
     // A note that's only about this, or null.
     note(house) {
+      if (stolen(house)) return { title: WARES.title, day: session().day(), tasks: this.list(house), pays: THANKS, note: session().doneForToday() || !worksFor(session()) ? '' : WARES.instead }
       const act = here(house)
       return act && { title: LIST.title, day: session().day(), tasks: this.list(house), ...(act.tidy ? { sum: LIST.sum } : { pays: THANKS }), note: session().doneForToday() || session().problems(house).every(({ solved }) => solved) ? '' : LIST.instead }
     },

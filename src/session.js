@@ -242,10 +242,12 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
   const pocket = createPocket(own.pocket)
   const meetings = createMeetings(own.out, random)
   const rival = createRival(own.rival, Object.keys(jobs).filter((id) => jobs[id] === 'done'))
-  const spoiled = (id) => rival.act()?.house === id && !rival.act().tidy
+  const spoiled = (id) => rival.act()?.kind === 'dirties' && rival.act().house === id && !rival.act().tidy
+  const stolen = (id) => rival.act()?.kind === 'steals' && rival.act().house === id
   const mayBless = (id) => friendship.can('blesses') && jobs[id] === 'done' && !blessed.has(id) && blessedOn !== day && !spoiled(id)
   const isOver = (id) => solved.has(id) && !perfection.isBack(id)
   const isOpen = ({ id, house }) => jobs[house] === 'done' && !isOver(id)
+  const mayDo = (problem) => isOpen(problem) && !stolen(problem.house)
   const today = { problem: problems.find(({ id }) => id === plain(own.today).problem && !isOver(id))?.id ?? null, over: plain(own.today).over === true, fed: plain(own.today).fed === true }
   const emergencies = new Map(problems.filter(({ emergency }) => emergency).map(({ id, emergency }) => [id, createEmergency(emergency, plain(own.trouble)[id])]))
   const underway = () => [...emergencies].find(([, each]) => each.look(day).underway)?.[0] ?? null
@@ -255,11 +257,11 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
   const ruined = ({ spoiled: his }) => Boolean(his) && spoiled(job?.id)
   function lay(surface) {
     const trouble = surface.after && emergencies.get(surface.problem)?.look(day)
-    if ((surface.problem && jobs[job?.id] !== 'done') || (trouble && !trouble.over)) return
+    if ((surface.problem && jobs[job?.id] !== 'done') || (trouble && !trouble.over) || (surface.winsBack && rival.act()?.kind !== 'steals')) return
     const his = ruined(surface)
     const grid = createGrid({ ...surface, ...(trouble?.grew && surface.turned), ...(his && { lines: [], ...surface.spoiled }) }, isOver(surface.problem))
     const old = perfection.isBack(surface.problem) && !perfection.sameAs(saved, problems.find(({ id }) => id === surface.problem).house) // from the last time this happened
-    if (!grid.finished && !old && (!his || rival.sameAs(plain(saved).rival))) restore(grid, plain(saved?.surfaces)[surface.id])
+    if (!grid.finished && !old && (!(his || surface.winsBack) || rival.sameAs(plain(saved).rival))) restore(grid, plain(saved?.surfaces)[surface.id])
     grids.set(surface.id, grid)
   }
   surfaces.forEach(lay)
@@ -279,7 +281,7 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
       return
     }
     // Somebody new comes first. After that, somebody with new trouble, unless he has done enough for today.
-    const next = calls.find(({ id, after }) => practice >= after && !jobs[id])?.id ?? (today.over ? null : perfection.caller(calls.map(({ id }) => id)))
+    const next = calls.find(({ id, after }) => practice >= after && !jobs[id])?.id ?? (today.over ? null : perfection.caller(calls.map(({ id }) => id).filter((id) => !stolen(id))))
     if (!next || (quiet -= dt) > 0) return
     ringing = { id: next, left: RINGS_FOR }
     events.push({ type: 'ringing', call: next })
@@ -309,7 +311,7 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
   const terms = ({ id, pays, again = pays, tasks }) => ({ pays: perfection.isBack(id) ? again : pays, tasks })
   function choose(id) {
     const problem = problems.find((each) => each.id === id)
-    if (!problem || !isOpen(problem) || today.over || (underway() && underway() !== id)) return false
+    if (!problem || !mayDo(problem) || today.over || (underway() && underway() !== id)) return false
     today.problem = id
     return true
   }
@@ -361,6 +363,11 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
   function finish(grid) {
     wipeOut(grid)
     announce({ type: 'finished', surface: grid.id })
+    const { house } = rival.act() ?? {}
+    if (surfaces.find(({ id }) => id === grid.id).winsBack && rival.beaten(day)) {
+      money += THANKS
+      events.push({ type: 'won', house, amount: THANKS })
+    }
     if (!ruined(surfaces.find(({ id }) => id === grid.id)) || !rival.tidied(day)) return
     money += THANKS
     events.push({ type: 'restored', house: job.id, amount: THANKS })
@@ -571,8 +578,10 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
     // Whether Cleaner drives up to where Clean is working, and why: see rival.js. surface: the part of the job you can see from the street.
     showsUp: (id, surface) => rival.showsUp({ job: jobs[id], washed: howDone(surface), today: day }),
     cameBy: () => rival.cameBy(day),
-    // What he's up to: { kind, house, soaped, tidy }, or null. kind: 'dirties', a finished job there. soaped: his car is gone. tidy: Clean cleaned it up again.
+    // What he's up to: { kind, house, soaped, tidy }, or null. kind: he 'dirties' a finished job there, or 'steals' the customer. soaped: his car is gone. tidy: Clean cleaned it up again.
     mischief: rival.act,
+    // Whether somebody is his customer now, until Clean wins them back.
+    stolen,
     // Whether that's what he got his hands on, and it's still like that.
     ruined: (id) => ruined(surfaces.find((each) => each.id === id) ?? {}),
     // His car is full of soap. Says whether it was there.
@@ -733,7 +742,7 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
       if (!room?.bed || (!room.bed.made && tossing.made() < 1) || tossing.held() || trash.carried()) return false
       const busy = problems.find(({ id }) => id === today.problem)?.house ?? worksFor(this)
       day++
-      rival.creeps({ finished: Object.keys(jobs).filter((id) => jobs[id] === 'done'), busy, blessed: [...blessed], today: day })
+      rival.creeps({ finished: Object.keys(jobs).filter((id) => jobs[id] === 'done'), needy: problems.filter((problem) => isOpen(problem) && underway() !== problem.id).map(({ house }) => house), busy, midway: problems.find((problem) => problem.id === today.problem && isOpen(problem))?.house, blessed: [...blessed], today: day })
       Object.assign(today, { problem: null, over: false, fed: false })
       for (const each of emergencies.values()) each.rest()
       friendship.wake(day, (id) => jobs[id] === 'done')

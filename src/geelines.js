@@ -27,6 +27,12 @@ export const GEE_PS = {
     'ALERT! Pink footprints! P.S. They go to a bush. The bush has WHEELS.',
     'Somebody walked GLITTER all over my map. P.S. I am not mad. I am pink.',
   ],
+  // Somebody else has his customer.
+  stolen: [
+    'BREAKING NEWS! Somebody STOLE your customer! P.S. He is at the gate. He is FLEXING.',
+    'ALERT! One customer fewer than yesterday! P.S. I counted them twice. I am a good boy.',
+    'Somebody hung a banner over MY favorite gate! P.S. It is spelled wrong. I checked.',
+  ],
   // There he sits.
   'the bush': ['That bush was not on my map. P.S. That bush is HONKING.', 'You have arrived at: a BUSH. P.S. Throw something soapy at it.'],
   arrives: [

@@ -8,6 +8,7 @@ import { FRONTS } from './townfronts.js'
 import { CALLS, JOBS } from './jobs.js'
 import { createAirmail } from './airmail.js'
 import { createBushCar } from './bushcar.js'
+import { createCleanOff } from './cleanoff.js'
 import { createEncounters } from './encounters.js'
 import { createFeelings } from './feelings.js'
 import { createGadget } from './geeps.js'
@@ -16,11 +17,12 @@ import { createRamps, createWaggles } from './waggles.js'
 import { createWagon } from './wagon.js'
 import { createHeavens, createLand, createPond, createWords, greenery, trees } from './townland.js'
 import { house, laundromat } from './townhouses.js'
-import { homeOf, letsIn, nextStop } from './homes.js'
+import { homeOf, letsIn, nextStop, worksFor } from './homes.js'
 import { createSeals } from './blessing.js'
 import { group } from './look.js'
 import { melt, still } from './melt.js'
 import { sunshine } from './walls.js'
+import { WARES } from './stolenlines.js'
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
 const NAMES = { room: 'The laundromat', family: 'Home', shop: "Sir Plus's shop" }
@@ -100,6 +102,7 @@ export function createTownPlace(game) {
 
   // --- Doors ---
   const jobs = () => session().jobs()
+  const opens = (id) => letsIn(id, jobs()) && !show.shuts(id)
   const knocks = [
     ...Object.entries(PLACES).map(([id, place]) => ({ id, box: doorBox(place), top: V(place.x, place.y + 2.35, place.z) })),
     ...FILLERS.map((place) => ({ who: NEIGHBORS[place.who] ?? SOMEBODY, mail: place.who, box: doorBox(place), top: V(place.x + Math.sin(place.turn) * 0.95, place.y + 2.3, place.z + Math.cos(place.turn) * 0.95) })),
@@ -112,6 +115,7 @@ export function createTownPlace(game) {
     if (people.expects(mail)) return people.deliver(mail)
     sound.bell()
     if (who) return say(who, 'ring')
+    if (show.shuts(id)) return show.ring()
     screen.hint(EMPTY[id], 6)
   }
 
@@ -135,6 +139,11 @@ export function createTownPlace(game) {
   const bush = createBushCar(game, { words: words3d, ground })
   add(bush.root)
   folk.pokeables.push(...bush.pokeables)
+  // And whoever has a customer that isn't his.
+  const show = createCleanOff(game, { words: words3d, ground, onOpen: openUp })
+  add(show.root)
+  folk.pokeables.push(...show.pokeables)
+  const places = { portrait: show.patch }
 
   // --- Where to ---
   let met = false
@@ -170,7 +179,7 @@ export function createTownPlace(game) {
   }
   function openUp() {
     for (const { id, open, shut } of shutters) {
-      open.visible = letsIn(id, jobs())
+      open.visible = opens(id)
       shut.visible = !open.visible
     }
   }
@@ -195,13 +204,14 @@ export function createTownPlace(game) {
   const duckBox = { minX: 0, maxX: 0, minZ: 0, maxZ: 0, top: 3 } // Bob has right of way
   const wagonBox = { minX: 0, maxX: 0, minZ: 0, maxZ: 0, top: 14 } // only while she's waiting
   const { bin: still3d } = STANDS
-  const houses = [...toSolids().filter((solid) => !(solid.minX < still3d.x && solid.maxX > still3d.x && solid.minZ < still3d.z && solid.maxZ > still3d.z)), binBox, duckBox, people.box, bush.solid]
+  const houses = [...toSolids().filter((solid) => !(solid.minX < still3d.x && solid.maxX > still3d.x && solid.minZ < still3d.z && solid.maxZ > still3d.z)), binBox, duckBox, people.box, bush.solid, ...show.solids]
   const solids = [...houses, wagonBox]
   // He stands by the first door Clean ever came out of, and never moved since. Literally.
   function putBin() {
     const id = Object.keys(PLACES).find((each) => each !== 'room' && game.toldBefore(`Litterally by ${each}`))
     const { x, z, turn } = id ? PLACES[id] : {}
-    const [bx, bz] = id ? [x + Math.cos(turn) * 2.7 + Math.sin(turn) * 0.75, z - Math.sin(turn) * 2.7 + Math.cos(turn) * 0.75] : [still3d.x, still3d.z]
+    const side = show.shuts(id) ? -3.7 : 2.7 // somebody needed the room
+    const [bx, bz] = id ? [x + Math.cos(turn) * side + Math.sin(turn) * 0.75, z - Math.sin(turn) * side + Math.cos(turn) * 0.75] : [still3d.x, still3d.z]
     binSpot.set(bx, ground(bx, bz), bz)
     folk.bin.body.position.copy(binSpot)
     folk.bin.body.rotation.y = id ? turn : Math.PI // he looks at the street
@@ -373,8 +383,8 @@ export function createTownPlace(game) {
     fresh: { title: TOWN, blurb: '', go: 'Go' },
     dirty: `${TOWN} is right where you left it: in the bathtub.`,
     spotless: `${TOWN} is right where you left it: in the bathtub.`,
-    rightTool: {}, next: {}, legend: {},
-    get allDone() { return plainly() },
+    rightTool: { portrait: WARES.wrong }, next: { portrait: WARES.next }, legend: { portrait: WARES.leftovers },
+    get allDone() { return show.busy ? WARES.done : plainly() },
     full: { rag: 'Your rag is FILTHY. Wash it at the next house', vacuum: 'The vacuum is STUFFED. Empty it at the next house', duster: 'The duster is all cobweb. Shake it out at the next house' },
     takeRag: 'Your rag is still in the wash. There are clean ones in every house',
     goes: {}, basket: 'Litterally',
@@ -384,7 +394,7 @@ export function createTownPlace(game) {
   const at = ({ x, z, yaw }) => ({ x, y: ground(x, z), z, yaw, pitch: 0 })
 
   return {
-    scene, places: {}, pokeables: folk.pokeables, words,
+    scene, places, pokeables: folk.pokeables, words,
     far: 235, // you can see a long way out here
     plan,
     blocks: () => solids,
@@ -400,8 +410,13 @@ export function createTownPlace(game) {
       cameFrom = from
       return at(doorstep(PLACES[from] ? from : 'room'))
     },
-    ways: knocks.filter(({ id }) => id).map(({ id, box }) => ({ box, to: () => (letsIn(id, jobs()) ? id : null) })),
-    chores: {},
+    ways: knocks.filter(({ id }) => id).map(({ id, box }) => ({ box, to: () => (opens(id) ? id : null) })),
+    chores: game.choresFrom(places),
+    toDo: () => (show.house && session().has('portrait') ? ['portrait'] : []),
+    mutter: () => !show.busy, // nobody hears a painting from across town
+    won: show.won,
+    // Nobody phones in the middle of a show.
+    staged: () => show.busy || bush.chased(clean.body.x, clean.body.z),
     showAll() {
       gadget.root.visible = true
       for (const { faces = [] } of folk.pokeables) faces.forEach((eye) => (eye.visible = true))
@@ -410,6 +425,7 @@ export function createTownPlace(game) {
       seals.showAll()
       rock.showAll()
       bush.showAll()
+      show.showAll()
     },
     hideAgain() {
       gadget.root.visible = met
@@ -417,6 +433,7 @@ export function createTownPlace(game) {
       people.hideAgain()
       rock.reset()
       bush.show()
+      show.show()
       seals.show(session().blessed())
     },
     leave() {
@@ -433,12 +450,13 @@ export function createTownPlace(game) {
     messAgain() {},
     belongs: () => false,
 
-    open: () => ({
-      room: plan, things: [], surfaces: [], tools: [], calls: CALLS, cash: [], snacks: [],
+    open: (mess, pockets) => ({
+      room: plan, things: [], surfaces: [show.surface(pockets)], tools: [], calls: CALLS, cash: [], snacks: [],
       show() {
         met = game.toldBefore('met Gee P.S.')
         if (!met && cameFrom && cameFrom !== 'room' && !game.toldBefore('Litterally by room')) game.firstTime(`Litterally by ${cameFrom}`)
         else if (!met && cameFrom === 'room' && !Object.keys(PLACES).some((id) => game.toldBefore(`Litterally by ${id}`))) game.firstTime('Litterally by room')
+        show.show()
         putBin()
         // She turns up once he knows his way around, and never lets him go anywhere without her again.
         adopted = game.toldBefore('met Waggles')
@@ -490,13 +508,14 @@ export function createTownPlace(game) {
     snackSpot: () => null,
     // Q, out here: ask him.
     ask() {
+      if (show.seek()) return sound.chime()
       if (!met) return screen.hint(plainly(), 6)
       say(GEE_PS, feelings.sulking ? 'sulking' : goal ? 'asked' : 'nowhere')
       sound.chime()
       gadget.jump()
       screen.hint([plainly(), people.parcel()].filter(Boolean).join('<br>'), 8)
     },
-    get showing() { return met && gadget.root.visible },
+    get showing() { return met && gadget.root.visible && !show.painting }, // he needs both hands and a good look
     // --- Sitting in the wagon ---
     get riding() { return wagon.mode === 'ridden' },
     honk() {
@@ -538,8 +557,8 @@ export function createTownPlace(game) {
       if (here && !adopted && Math.hypot(wagon.x - x, wagon.z - z) < 11) return puppy.center.clone().setY(puppy.top)
       if (!met && Math.hypot(binSpot.x - x, binSpot.z - z) < 9) return binSpot.clone().setY(litterally.top)
       if (rock.lies) return rock.top()
-      const twigs = bush.guide(x, z)
-      if (twigs) return twigs
+      const look = bush.guide(x, z) ?? show.guide()
+      if (look) return look
       const bell = people.door()
       if (goal && left !== null && left < 13 && !bell) return door
       if (bell) return bell
@@ -555,11 +574,12 @@ export function createTownPlace(game) {
       const soap = bush.hand(ray)
       if (soap) return soap
       const there = doorAt(ray)
-      if (there && (there.who || !letsIn(there.id, jobs()))) return { words: people.expects(there.mail) ? 'deliver the parcel' : 'ring the bell', run: () => knock(there) }
+      if (there && (there.who || !opens(there.id))) return { words: people.expects(there.mail) ? 'deliver the parcel' : 'ring the bell', run: () => knock(there) }
       if (there) return null
       const hi = people.hand(ray)
       if (hi) return hi
       if (wagon.mode === 'ridden') return { words: wagon.leaving ? '' : 'hop off', run: wagon.hopOff }
+      if (show.painting) return null
       if (met && feelings.sulking) return { words: 'say sorry to Gee P.S.', run: apologize }
       return adopted && Math.hypot(wagon.x - clean.body.x, wagon.z - clean.body.z) < 3.2 ? { words: 'hop on Waggles', run: hopOn } : null
     },
@@ -567,7 +587,7 @@ export function createTownPlace(game) {
     update(dt, { calm, mouth, time }) {
       const { x, y, z } = clean.body
       const free = game.free()
-      sound.mood('town')
+      sound.mood(show.mood ?? 'town')
       // --- Where to, and how he feels about it ---
       if ((checked -= dt) <= 0) {
         checked = 0.4
@@ -590,7 +610,7 @@ export function createTownPlace(game) {
       }
       if (met && free && !screen.talking) {
         const wasSulking = feelings.sulking
-        const felt = (wagon.mode === 'ridden' && !wasSulking) || bush.chased(x, z) ? null : feelings.update(dt, { left, going: goal }) // on wheels, anything goes
+        const felt = (wagon.mode === 'ridden' && !wasSulking) || bush.chased(x, z) || show.busy ? null : feelings.update(dt, { left, going: goal }) // on wheels, anything goes
         if (felt) {
           say(GEE_PS, felt)
           gadget.nudge(felt === 'forgives' ? 9 : 5)
@@ -605,6 +625,9 @@ export function createTownPlace(game) {
           } else if (bush.state === 'hides' && game.firstTime(`glitter on day ${session().mischief().since}`)) {
             say(GEE_PS, 'glitter')
             screen.hint(`Glitter FOOTPRINTS! <b>Cleaner</b> was at ${nameOf(session().mischief().house)} last night. ${goal === session().mischief().house ? 'Clean up after him, or follow' : 'Follow'} the footprints to his car`, 14)
+          } else if (show.shuts(show.house) && game.firstTime(`stolen on day ${session().mischief().since}`)) {
+            say(GEE_PS, 'stolen')
+            screen.hint(WARES.news(nameOf(show.house), Boolean(worksFor(session(), game.equipped))), 14)
           } else if (game.firstTime(`hello on day ${session().day()}`)) {
             say(GEE_PS, 'hello')
             game.add(GEE_PS, kind)
@@ -612,7 +635,7 @@ export function createTownPlace(game) {
           gadget.nudge()
           gadget.jump()
         }
-        if (goal && !arrived && left < 4.5 && hello <= 0 && !(screamed && screen.busy)) {
+        if (goal && !arrived && left < 4.5 && hello <= 0 && !show.busy && !(screamed && screen.busy)) {
           arrived = true
           say(GEE_PS, wasSulking ? 'toldYou' : 'arrives')
           gadget.nudge(8)
@@ -687,6 +710,7 @@ export function createTownPlace(game) {
       if (rock.update(dt, { may: met && free && !screen.busy && hello <= 0, speed: wagon.mode === 'ridden' ? wagon.speed : 0, toward: PLACES.slasher, mouth })) quiet = 5
       seals.update(time, { calm }, particles)
       if (bush.update(dt, time, { calm, mouth, free: free && hello <= 0 })) quiet = Math.max(quiet, 6)
+      if (show.update(dt, time, { calm, mouth, free: free && hello <= 0 })) quiet = Math.max(quiet, 6)
       if (people.update(dt, time, { calm, mouth, free, quiet: hello > 0 || !met })) quiet = 7
       folk.talk(mouth.speaker, mouth.open)
       folk.update(dt, time, world)
@@ -714,7 +738,7 @@ export function createTownPlace(game) {
         sun.target.position.copy(seen).addScaledVector(toward, 2)
       }
     },
-    parts: { rock, bush, folk, people, wagon, waggles, puppy, get adopted() { return adopted }, gadget, feelings, land, heavens, front, get goal() { return goal }, get left() { return left }, get hop() { return hop }, get met() { return met }, dig },
+    parts: { rock, bush, show, folk, people, wagon, waggles, puppy, get adopted() { return adopted }, gadget, feelings, land, heavens, front, get goal() { return goal }, get left() { return left }, get hop() { return hop }, get met() { return met }, dig },
   }
   // The light of the day, or of the end of it.
   function paint() {
