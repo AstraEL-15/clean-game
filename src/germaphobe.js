@@ -27,6 +27,7 @@ import { createLife } from './life.js'
 import { SUN, createLivingRoom } from './livingroom.js'
 import { group, mesh, toon } from './look.js'
 import { createPatch } from './patch.js'
+import { glitterBits } from './starprints.js'
 import { createPaths } from './paths.js'
 import { POOL_TROUBLE } from './pooltrouble.js'
 import { confetti, createRug } from './rug.js'
@@ -113,7 +114,7 @@ export function createGermaphobePlace(game) {
   const { bubble: seat, basket, rug: rugAt } = LIVING_ROOM
   const table = createCoffeeTable(LIVING_ROOM.table)
   const rug = createRug({
-    who: RUGBERT, size: PARTY_RUG, at: [rugAt.x, rugAt.z], bits: confetti,
+    who: RUGBERT, size: PARTY_RUG, at: [rugAt.x, rugAt.z], bits: () => ({ ...confetti(), ...glitterBits() }),
     colors: { wool: 0x4fd0bd, ring: 0xffffff, ink: 0x0d4a4c, base: 0x2a978b, tassels: 0xffffff },
   })
   const her = createGermaphobe(seat)
@@ -141,7 +142,7 @@ export function createGermaphobePlace(game) {
   let made = {} // what each mess looks like. grown: after an emergency that got as big as it gets.
   const soil = (id) => {
     const big = session().emergency(messes[id]?.problem)?.grew
-    places[id].soil(session().dirtPicture(id), (big && made.grown[id]) || made.mess[id], session().cleanliness(id) === 1)
+    places[id].soil(session().dirtPicture(id), session().ruined(id) ? made.mess.glitter : (big && made.grown[id]) || made.mess[id], session().cleanliness(id) === 1)
   }
   const fire = createKitchenFire(game, { scene, roots, here: () => here(), soil, heat: rooms.kitchen.heat })
   const binTop = new THREE.Vector3(basket.x, basket.rim + 0.1, basket.z)

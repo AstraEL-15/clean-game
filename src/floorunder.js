@@ -14,6 +14,7 @@ import { createFlounderYard } from './flounderyard.js'
 import { createHousehold } from './folks.js'
 import { createNooks, inReach } from './nooks.js'
 import { createPatch } from './patch.js'
+import { glitterBits } from './starprints.js'
 import { createScoot } from './scoot.js'
 import { createShowoff } from './showoff.js'
 import { createTelling } from './telling.js'
@@ -125,12 +126,12 @@ export function createFloorunderPlace(game) {
   const hatchBox = new THREE.Box3(HATCH.clone().subScalar(0.9), HATCH.clone().addScalar(0.9)).expandByVector(V(0, 0, -0.5))
   const hatchTop = V(0, 2.95, FRONT + 0.7)
 
-  const drive = createPatch({ who: CONNIE, size: DRIVEWAY, at: [DRIVEWAY.x, 0.022, DRIVEWAY.z], faces: 'up', mess: 'grime', bits: leaves() })
+  const drive = createPatch({ who: CONNIE, size: DRIVEWAY, at: [DRIVEWAY.x, 0.022, DRIVEWAY.z], faces: 'up', mess: 'grime', bits: { ...leaves(), ...glitterBits() } })
   const glass = createPatch({ who: OPHELIA, size: GLASS, at: [GLASS.x, GLASS.y, FRONT + 0.03], faces: 0, mess: 'grime' })
   drive.onCrumb = game.crumb
   const places = { drive, glass }
   let made = {}
-  const soil = (id) => places[id].soil(session().dirtPicture(id), made[id], session().cleanliness(id) === 1)
+  const soil = (id) => places[id].soil(session().dirtPicture(id), session().ruined(id) ? made.glitter : made[id], session().cleanliness(id) === 1)
   const { bin: binAt } = OUTSIDE
   const ricky = createBin({ who: RICKY, at: [binAt.x, binAt.z], turn: -1.35, paint: 0x2f9be0, trim: 0x1f6fb0, extras: arrows() })
   const papers = createLaundry({ ...FLOUNDER_HOUSE, basket: { ...FLOUNDER_HOUSE.basket, swallows: true } }, game.bounced)

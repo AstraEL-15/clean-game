@@ -2,21 +2,64 @@
 
 const SMELLS_IT = 0.14 // how much of a job has to be clean before he hears about it
 
+export const THANKS = 15 // for getting his glitter off
+const ENOUGH = 2 // finished jobs, before Clean is worth the trouble
+// How many mornings he leaves Clean alone.
+const SOAKED = 3 // with his car full of soap
+const BORED = 0 // if somebody just cleaned up after him: only this one
+
 const day = (some) => (Number.isInteger(some) && some > 0 ? some : 0)
 
-// was: what save() gave last time.
-export function createRival(was) {
+// was: what save() gave last time. finished: the houses with a finished job. A damaged save could name anybody.
+export function createRival(was, finished = []) {
   let last = day(was?.last) // the day he came by. 0: never
+  let peace = day(was?.peace) // the last day he leaves Clean alone
+  // Whose house he was at when. The one that was longest ago is next.
+  const went = Object.fromEntries(Object.entries(was?.went ?? {}).filter(([house, when]) => finished.includes(house) && day(when)))
+  // What he's up to: { kind: 'dirties', house, since, soaped, tidy }. Only ever one thing.
+  const then = was?.act
+  let act = then?.kind === 'dirties' && finished.includes(then.house) ? { kind: then.kind, house: then.house, since: day(then.since), soaped: then.soaped === true, tidy: then.tidy === true } : null
+  // Both done, or nothing left to look pleased about: that's the end of it.
+  function over(today, mornings) {
+    act = null
+    peace = today + mornings
+  }
   return {
+    // Whether something that was written down is about what he's up to now, and not about some earlier time.
+    sameAs: (before) => Boolean(act) && before?.act?.since === act.since,
+    act: () => act && { kind: act.kind, house: act.house, since: act.since, soaped: act.soaped, tidy: act.tidy },
+    // It's night. finished: the same houses, by now. busy: the one Clean is working on. blessed: where he can't do a thing.
+    creeps({ finished, busy, blessed, today }) {
+      if (act?.tidy) over(today, BORED)
+      if (act || today <= peace || finished.length < ENOUGH) return
+      const [house] = finished.filter((id) => id !== busy && !blessed.includes(id)).sort((a, b) => (went[a] ?? 0) - (went[b] ?? 0))
+      if (!house) return
+      went[house] = today
+      act = { kind: 'dirties', house, since: today, soaped: false, tidy: false }
+    },
     // Whether he drives up now: 'working', 'late' for a job that was over before he ever heard about it, or null.
     // job: how far Clean got with it: undefined, 'accepted' or 'done'. washed: from 0 to 1.
     showsUp({ job, washed, today }) {
-      if (!job || last === today || washed < SMELLS_IT) return null
+      if (act || !job || last === today || washed < SMELLS_IT) return null
       if (job === 'done' && washed === 1) return last ? null : 'late'
       return 'working'
     },
     cameBy: (today) => void (last = today),
-    save: () => ({ last }),
+    // Clean got all of it off again. Says whether there was anything to get off.
+    tidied(today) {
+      if (!act || act.tidy) return false
+      if (act.soaped) over(today, SOAKED)
+      else act.tidy = true
+      return true
+    },
+    // Enough soap on his car, and he's gone. Says whether he was there.
+    soaped(today) {
+      if (!act || act.soaped) return false
+      if (act.tidy) over(today, SOAKED)
+      else act.soaped = true
+      return true
+    },
+    save: () => ({ last, peace, went: { ...went }, act: act && { ...act } }),
   }
 }
 

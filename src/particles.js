@@ -45,7 +45,7 @@ class Pool {
   }
 }
 
-const bubbleMaterial = new THREE.ShaderMaterial({
+export const bubbleMaterial = new THREE.ShaderMaterial({
   transparent: true,
   depthWrite: false,
   vertexShader: /* glsl */ `
@@ -67,7 +67,7 @@ const bubbleMaterial = new THREE.ShaderMaterial({
     }`,
 })
 
-function starGeometry() {
+export function starGeometry() {
   const star = new THREE.Shape()
   for (let i = 0; i < 8; i++) {
     const r = i % 2 ? 0.2 : 1

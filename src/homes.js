@@ -51,6 +51,8 @@ export function nextStop(session, { tired, shopping, curious, ready, stranger } 
   if (shopping && curious) return 'shop'
   const house = worksFor(session, ready)
   if (house && (session.chosen() || jobs[house] === 'accepted')) return house
+  const { house: ruined, tidy } = session.mischief?.() ?? {}
+  if (ruined && !tidy) return ruined
   if (shopping && Object.keys(jobs).some((id) => jobs[id] === 'accepted')) return 'shop' // the tool he said yes without
   return stranger ?? (letterFor(jobs) ? homeOf(jobs) : null) ?? house ?? (shopping ? 'shop' : null)
 }

@@ -17,6 +17,7 @@ import { createHiccups } from './septichics.js'
 import { createInterior } from './interior.js'
 import { createLaundry } from './laundry.js'
 import { createPatch } from './patch.js'
+import { glitterBits } from './starprints.js'
 import { createSepticDay } from './septicday.js'
 import { createSmallTalk } from './smalltalk.js'
 import { createTempleBath } from './templebath.js'
@@ -79,7 +80,7 @@ export function createTemplePlace(game) {
 
   const patches = {
     tablet: createPatch({ who: STONE_WHO, size: { width: TABLET.width, height: TABLET.height }, at: [TABLET.x, TABLET.y, TABLET.z], faces: 0, giggle: 250 }),
-    mat: createPatch({ who: RUG_WHO, size: { width: RUNNER.width, height: RUNNER.height }, at: [RUNNER.x, 0.01, RUNNER.z], faces: 'up', mess: 'crumbs', bits: litter() }),
+    mat: createPatch({ who: RUG_WHO, size: { width: RUNNER.width, height: RUNNER.height }, at: [RUNNER.x, 0.01, RUNNER.z], faces: 'up', mess: 'crumbs', bits: { ...litter(), ...glitterBits() } }),
     rafters: createPatch({ who: RAFFERTY, size: { width: WEBS.width, height: WEBS.height }, at: [WEBS.x, WEBS.y, WEBS.z], faces: 'down', mess: 'cobwebs', leans: 0.7 }),
   }
   for (const patch of Object.values(patches)) roots.hall.add(patch.root)
@@ -92,7 +93,7 @@ export function createTemplePlace(game) {
   for (const patch of Object.values(patches)) patch.onCrumb = game.crumb
   let made = {}
   let grown = {} // what's left after hiccups that got as big as they get
-  const soil = (id) => patches[id].soil(session().dirtPicture(id), (messes[id] && session().emergency(messes[id].problem)?.grew && grown[id]) || made[id], session().cleanliness(id) === 1)
+  const soil = (id) => patches[id].soil(session().dirtPicture(id), session().ruined(id) ? made.glitter : (messes[id] && session().emergency(messes[id].problem)?.grew && grown[id]) || made[id], session().cleanliness(id) === 1)
   const wishes = createLaundry({ basket: { ...TEMPLE.basket, swallows: true }, bed: null }, game.bounced)
   scene.add(wishes.root)
 

@@ -357,6 +357,8 @@ export const DREAMS = [
   'You dream your rag wins a prize. It thanks everyone but you.',
   'You dream about a sandwich. Nothing happens. It is wonderful.',
 ]
+// The ones after a night with somebody else in it.
+export const GLITTERY = ['Something went TWINKLE in the night', 'Somebody giggled outside. Somebody with a HORN', 'The street smells of glitter. Glitter has no smell. Something is wrong']
 export const MORNINGS = [
   'The Bananos grew back. Do not ask how.',
   'Somebody in town is a rooster. Nobody knows who.',

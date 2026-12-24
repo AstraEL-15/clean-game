@@ -21,6 +21,14 @@ export const GEE_PS = {
   'to floorunder': ['Somewhere flat. Somewhere damp. P.S. Watch where you step when we get there.', 'To the driveway. P.S. If it screams, that is normal.'],
   'to septic': ['To the temple house. Walk softly. P.S. She blesses electronics.', 'Uphill for the soul, downhill for the feet. P.S. I made that up.'],
   'to slasher': ['To the woods at the end of the street. I will be whispering. P.S. I am brave. I am just quiet about it.', 'All the way to the end. P.S. If I go silent, it is the battery. It is NOT fear.'],
+  // The morning after somebody "helped".
+  glitter: [
+    'There is GLITTER on my street. With STARS in it. P.S. Only one bottle in town wears star shoes.',
+    'ALERT! Pink footprints! P.S. They go to a bush. The bush has WHEELS.',
+    'Somebody walked GLITTER all over my map. P.S. I am not mad. I am pink.',
+  ],
+  // There he sits.
+  'the bush': ['That bush was not on my map. P.S. That bush is HONKING.', 'You have arrived at: a BUSH. P.S. Throw something soapy at it.'],
   arrives: [
     'You have ARRIVED. P.S. We did it. Say WE.',
     'Destination reached! P.S. Do not go in yet. Look how good I pointed.',

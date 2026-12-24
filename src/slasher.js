@@ -11,6 +11,7 @@ import { createIggy, createSlasherGarden } from './slashergarden.js'
 import { createLaundry } from './laundry.js'
 import { createNooks, inReach } from './nooks.js'
 import { createPatch } from './patch.js'
+import { glitterBits } from './starprints.js'
 import { createSlasherDay } from './slasherday.js'
 import { createWords } from './townland.js'
 import { leadsTo, wantedBy } from './homes.js'
@@ -56,13 +57,13 @@ export function createSlasherPlace(game) {
   melt(scene)
   const nooks = createNooks(game, household.nooks)
 
-  const slabs = createPatch({ who: PATTY, size: PATIO, at: [PATIO.x, 0.024, PATIO.z], faces: 'up', mess: 'grime', bits: leftovers() })
+  const slabs = createPatch({ who: PATTY, size: PATIO, at: [PATIO.x, 0.024, PATIO.z], faces: 'up', mess: 'grime', bits: { ...leftovers(), ...glitterBits() } })
   const shed = createPatch({ who: SHEDRICK, size: WALL, at: [WALL.x + 0.028, WALL.y, WALL.z], faces: Math.PI / 2, mess: 'grime' })
   const lid = createPatch({ who: JUSTIN, size: LID, at: [LID.x, LID.y, LID.z + 0.05], faces: 0, mess: 'dust' })
   slabs.onCrumb = game.crumb
   const places = { slabs, shed, lid }
   let made = {}
-  const soil = (id) => places[id].soil(session().dirtPicture(id), made[id], session().cleanliness(id) === 1)
+  const soil = (id) => places[id].soil(session().dirtPicture(id), session().ruined(id) ? made.glitter : made[id], session().cleanliness(id) === 1)
   const wool = createLaundry(YARD, game.bounced)
   scene.add(slabs.root, shed.root, lid.root, wool.root)
   const man = createSlasherDay({ world, particles, sound })

@@ -23,6 +23,8 @@ import { SLASHER_FRIENDSHIP } from './slasherchats.js'
 import { TREE_HOUSE } from './treehouse.js'
 import { TREE_PROBLEMS } from './treeproblems.js'
 import { makeCoffee, makeCry, makePieces, makePulp } from './tomatoes.js'
+import { SPOILS, makeGlitter } from './glitter.js'
+import { WHILE } from './mischieflines.js'
 import { across, blobs, cloudy, randomFrom, scratched, smooth, writeInDust } from './messes.js'
 
 // --- Ms. Germaphobe: a cotton swab who lives in a soap bubble ---
@@ -374,6 +376,9 @@ const surfaceOf = ({ id, size, mess, up, fine, problem, after, who, made: { dirt
   id, ...size, mess, up, fine, problem, after, dirt, sticky, lines: who.whileCleaning, turned: grown && { dirt: grown.dirt, sticky: grown.sticky },
 })
 
+// The first job, with what it looks like after Cleaner did it "cleaner".
+const spoilable = (house, glitter, surfaces) => surfaces.map((surface) => (surface.id === SPOILS[house].surface ? { ...surface, spoiled: { dirt: glitter.dirt, sticky: glitter.sticky, lines: WHILE[surface.id] } } : surface))
+
 // Every job there is. problems: what else is wrong in that house. after: how many chores Clean has finished before they dare to call.
 // needs: a tool of his own that he can't do it without. perfect: what the list says once the whole house is.
 // inside: a second place, if everything else that's wrong is somewhere else than the first job. It has its own cash.
@@ -411,14 +416,14 @@ export const JOBS = {
     walk: ["Ms. Germaphobe's", 'You washed your hands on the way. In a puddle.'],
     open(seed) {
       const more = trouble(this)
-      const mess = { table: makeGermPuddles(seed), rug: makeConfetti(seed), bubble: makeFog(seed), ...Object.fromEntries(more.map(({ id, made }) => [id, made])) }
+      const mess = { table: makeGermPuddles(seed), rug: makeConfetti(seed), bubble: makeFog(seed), glitter: makeGlitter(seed, PARTY_RUG), ...Object.fromEntries(more.map(({ id, made }) => [id, made])) }
       return {
         ...terms(this),
         mess,
         grown: Object.fromEntries(more.filter(({ grown }) => grown).map(({ id, grown }) => [id, grown])),
         room: HER_HOUSE,
         things: makeTissues(seed),
-        surfaces: [
+        surfaces: spoilable(this.id, mess.glitter, [
           { id: 'table', ...TABLE, dirt: mess.table.dirt, sticky: mess.table.sticky, lines: TABLETHA.whileCleaning },
           { id: 'rug', ...PARTY_RUG, mess: 'crumbs', dirt: mess.rug.dirt, lines: RUGBERT.whileCleaning },
           { id: 'bubble', width: BUBBLE.width, height: BUBBLE.height, up: 1, dirt: mess.bubble.dirt, sticky: mess.bubble.sticky, lines: [
@@ -427,7 +432,7 @@ export const JOBS = {
             { at: 0.75, text: 'There is a whole ROOM out here! Has it always been this... room?' },
           ] },
           ...more.map(surfaceOf),
-        ],
+        ]),
       }
     },
   },
@@ -470,17 +475,17 @@ export const JOBS = {
     cash: [{ id: 'in Clam-entine', amount: 4 }, { id: 'under Matt', amount: 2 }, { id: 'in Barry', amount: 3 }],
     walk: ["Mr. Floorunder's", 'Watch your step. No, really. Watch it.'],
     open(seed) {
-      const mess = { drive: makeGrime(seed, DRIVEWAY), glass: makeAlgae(seed, GLASS) }
+      const mess = { drive: makeGrime(seed, DRIVEWAY), glass: makeAlgae(seed, GLASS), glitter: makeGlitter(seed, DRIVEWAY) }
       return {
         ...terms(this),
         mess,
         grown: {},
         room: FLOUNDER_HOUSE,
         things: makePapers(seed),
-        surfaces: [
+        surfaces: spoilable(this.id, mess.glitter, [
           { id: 'drive', width: DRIVEWAY.width, height: DRIVEWAY.height, mess: 'grime', fine: 40, dirt: mess.drive.dirt, lines: CONNIE.whileCleaning },
           { id: 'glass', width: GLASS.width, height: GLASS.height, mess: 'grime', fine: 50, up: 0.6, dirt: mess.glass.dirt, lines: OPHELIA.whileCleaning },
-        ],
+        ]),
       }
     },
   },
@@ -508,19 +513,19 @@ export const JOBS = {
     walk: ["Auntie Septic's temple", 'Breathe in. Breathe out. Wipe your feet.'],
     open(seed) {
       const more = trouble(this)
-      const mess = { tablet: makeWax(seed), mat: makeAsh(seed), rafters: makeWebs(seed), ...Object.fromEntries(more.map(({ id, made }) => [id, made])) }
+      const mess = { tablet: makeWax(seed), mat: makeAsh(seed), rafters: makeWebs(seed), glitter: makeGlitter(seed, RUNNER), ...Object.fromEntries(more.map(({ id, made }) => [id, made])) }
       return {
         ...terms(this),
         mess,
         grown: Object.fromEntries(more.filter(({ grown }) => grown).map(({ id, grown }) => [id, grown])),
         room: TEMPLE,
         things: makeWishes(seed),
-        surfaces: [
+        surfaces: spoilable(this.id, mess.glitter, [
           { id: 'tablet', width: STONE.width, height: STONE.height, up: 0.6, fine: 120, dirt: mess.tablet.dirt, sticky: mess.tablet.sticky, lines: HALL_LINES.tablet },
           { id: 'mat', width: RUNNER.width, height: RUNNER.height, mess: 'crumbs', fine: 70, dirt: mess.mat.dirt, lines: HALL_LINES.mat },
           { id: 'rafters', width: WEBS.width, height: WEBS.height, mess: 'cobwebs', up: 3.9, fine: 60, dirt: mess.rafters.dirt, lines: HALL_LINES.rafters }, // up: from a cloud
           ...more.map(surfaceOf),
-        ],
+        ]),
       }
     },
   },
@@ -565,18 +570,18 @@ export const JOBS = {
     cash: [{ id: 'in the coin slot', amount: 4 }, { id: 'under Graham', amount: 3 }, { id: "under Hayden's hat", amount: 5 }],
     walk: ["Mr. Slasher's", 'Do not scream. He will think it is a song.'],
     open(seed) {
-      const mess = { slabs: makePulp(seed, PATIO), shed: makeCry(seed, WALL), lid: makeCoffee(seed, LID) }
+      const mess = { slabs: makePulp(seed, PATIO), shed: makeCry(seed, WALL), lid: makeCoffee(seed, LID), glitter: makeGlitter(seed, PATIO) }
       return {
         ...terms(this),
         mess,
         grown: {},
         room: YARD,
         things: makePieces(seed),
-        surfaces: [
+        surfaces: spoilable(this.id, mess.glitter, [
           { id: 'slabs', width: PATIO.width, height: PATIO.height, mess: 'grime', fine: 40, dirt: mess.slabs.dirt, lines: PATTY.whileCleaning },
           { id: 'shed', width: WALL.width, height: WALL.height, mess: 'grime', fine: 50, up: 0.3, dirt: mess.shed.dirt, lines: SHEDRICK.whileCleaning },
           { id: 'lid', width: LID.width, height: LID.height, up: 0.4, fine: 120, dirt: mess.lid.dirt, sticky: mess.lid.sticky, lines: JUSTIN.whileCleaning },
-        ],
+        ]),
       }
     },
   },

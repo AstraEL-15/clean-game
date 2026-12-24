@@ -1,7 +1,7 @@
 // Puts it all together: input, the rules, the places to be, Clean and the sounds.
 import * as THREE from 'three'
 import { createSession } from './session.js'
-import { DREAMS, MORNINGS, POSTER, RANKS } from './content.js'
+import { DREAMS, GLITTERY, MORNINGS, POSTER, RANKS } from './content.js'
 import { createPointer } from './bin.js'
 import { memory } from './memory.js'
 import { createLean } from './aura.js'
@@ -24,6 +24,7 @@ import { createSlasherPlace } from './slasher.js'
 import { createTemplePlace } from './temple.js'
 import { CAR, howFar } from './wares.js'
 import { homeOf, houseOf, letsIn, placesOf, wakesUpAt, worksFor } from './homes.js'
+import { createAftermath } from './aftermath.js'
 import { createBlessing } from './blessing.js'
 import { createCash } from './cash.js'
 import { createHaul } from './haul.js'
@@ -244,6 +245,8 @@ function roomAhead() {
 const haul = createHaul(game, crew, roomAhead)
 // What people gave him for later.
 const blessing = (game.blessing = createBlessing(game))
+// What Cleaner left behind, if he was here.
+const aftermath = createAftermath(game, crew, nextLine)
 // Who he's turning into, a little at a time.
 const lean = (game.lean = createLean(() => session.path()))
 let settled = 0 // seconds he has been here, with nothing else going on
@@ -319,6 +322,7 @@ function enter(name, { through = false, pockets } = {}) {
 function warmUp() {
   home.showAll?.()
   treats.showAll()
+  aftermath.showAll()
   clean.showAll()
   jet.showAll()
   const cautious = []
@@ -333,6 +337,7 @@ function warmUp() {
   treats.reset()
   jet.reset()
   home.hideAgain?.()
+  aftermath.show(at)
 }
 let mess = 0
 function begin(setup) {
@@ -363,7 +368,10 @@ function messUp() {
 }
 const unfinished = () => (home.toDo?.() ?? Object.keys(home.chores)).filter((id) => session.cleanliness(id) < 1)
 // What to suggest next. A full bin is hard to work around, so he goes first.
-const nextUp = (left) => home.words.next[left.includes('curb') && session.binFullness() === 1 ? 'curb' : left[0]]
+const nextUp = (left) => {
+  const id = left.includes('curb') && session.binFullness() === 1 ? 'curb' : left[0]
+  return aftermath.next(id) ?? home.words.next[id]
+}
 
 function pickUpWhereWeLeftOff() {
   const { pockets, room } = records
@@ -507,7 +515,8 @@ let settling = false // whether they're still talking about the job he just did
 function jobList() {
   // The house he's in. Anywhere else, the one that needs him most.
   const jobs = session.jobs()
-  const id = jobs[houseOf(at)] ? houseOf(at) : worksFor(session, game.equipped) ?? Object.keys(jobs).at(-1)
+  const hit = !session.chosen() && !Object.values(jobs).includes('accepted') && session.mischief()?.house
+  const id = jobs[houseOf(at)] ? houseOf(at) : hit || (worksFor(session, game.equipped) ?? Object.keys(jobs).at(-1))
   const state = jobs[id]
   const job = JOBS[id]
   if (!job || onCall) return null
@@ -521,6 +530,11 @@ function jobList() {
     const left = problems.filter(({ solved }) => !solved)
     const over = session.doneForToday()
     const { party, prize, back, all } = job.perfect ?? {}
+    // Something else comes first.
+    const extra = aftermath.list(id).filter(({ done }) => !done)
+    const partying = here && !left.length && !session.celebrated(id)
+    const chasing = here && left.length && extra.length === 1 // that part is out in town
+    if (extra.length && !session.chosen() && !partying && !chasing) return aftermath.note(id)
     if (session.perfect(id) && !left.length) {
       const todo = !session.celebrated(id) ? party : session.treasure(id) === 'open' ? prize : null
       if (!todo && !here) return null
@@ -532,6 +546,7 @@ function jobList() {
         title: job.list, day: session.day(),
         tasks: [
           { words: job.words, done: true, kind: 'problem' },
+          ...extra,
           ...problems.flatMap(({ id: each, solved, chosen, again }) => {
             const { words, tasks } = job.problems.find((problem) => problem.id === each)
             return [{ words: again ? `${words}. ${back}` : words, done: solved, kind: chosen ? 'picked' : 'problem' }, ...(chosen ? tasks.map((task) => ({ words: task.words, done: did(task.id), kind: 'task' })) : [])]
@@ -582,7 +597,7 @@ function travel(dt) {
   trip = null
   sound.door()
   screen.dismissHint()
-  home.arrived?.(from)
+  if (!aftermath.greets(at, from)) home.arrived?.(from)
 }
 // Picks the next problem on the list.
 function nextProblem() {
@@ -625,7 +640,7 @@ function sleep(dt) {
     if (gone < DOZING + NIGHT || !session.sleep()) return
     save()
     sound.dawn()
-    Object.assign(trip, { there: true, time: 0, words: [`Day ${session.day()}`, pick(MORNINGS, session.day())] })
+    Object.assign(trip, { there: true, time: 0, words: [`Day ${session.day()}`, session.mischief()?.since === session.day() ? pick(GLITTERY, session.day()) : pick(MORNINGS, session.day())] })
     clean.look.pitch = 0.75
     home.wake?.()
     return
@@ -1438,6 +1453,7 @@ function tick(dt) {
   sound.scrub(wipe && clean.contact > 0.5 ? speed * { rag: 1, vacuum: 0, duster: 0.45, washer: 0 }[tool] : 0, wiped ? session.cleanliness(wiped.id) : 0)
 
   const crossedOff = []
+  let restored = null // whatever Cleaner did, undone
   const news = session.takeEvents()
   const payday = news.some(({ type }) => type === 'paid' || type === 'solved') // the customer has something to say first
   for (const event of news) {
@@ -1460,6 +1476,10 @@ function tick(dt) {
     }
     if (event.type === 'calmed') {
       home.calmed()
+      continue
+    }
+    if (event.type === 'restored') {
+      restored = event
       continue
     }
     if (event.type === 'solved') {
@@ -1533,7 +1553,8 @@ function tick(dt) {
     }
   }
 
-  for (const id of crossedOff) home.crossedOff?.(id)
+  if (restored) aftermath.restored(restored)
+  else for (const id of crossedOff) home.crossedOff?.(id)
 
   if (free() && (unsaved += dt) > 5) save()
   session.pass(dt, { paused: !free() || screen.talking })

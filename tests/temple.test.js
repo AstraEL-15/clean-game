@@ -274,7 +274,7 @@ test('she turns around to whoever she hears, and running is louder than sneaking
 const friendly = (more = {}) => createSession({ surfaces: [], things: [], problems: PROBLEMS, houses: HOUSES, folks: FOLKS, room: { bounds: TEMPLE.bounds, solids: [], bed: { made: true } }, pockets: { jobs: { ...DRY, septic: 'done' }, friends: { septic: { points: 10 } }, ...more } })
 
 test('her best friend can bless a finished job, one a day, and it stays blessed', () => {
-  const game = friendly()
+  const game = friendly({ rival: { peace: 99 } }) // nobody comes by at night
   assert.equal(game.bless('germaphobe'), false, 'not before she has shown him how')
   assert.equal(game.befriend('septic').blesses, true)
   assert.equal(game.bless('slasher'), false, 'nobody blesses what is not done')

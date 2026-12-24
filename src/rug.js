@@ -225,6 +225,7 @@ export function createRug({ who, size, at, colors, bits }) {
       uniforms.uSweep.value = -1
       uniforms.uReveal.value = EVERYWHERE
       proud = done ? 1 : 0
+      uniforms.uDust.value.setHex(mess.tint ?? 0x8d7a72)
       loose.scatter(mess.crumbs, picture)
       this.show(picture)
     },
