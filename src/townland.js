@@ -1,5 +1,7 @@
 // The ground Muckingham stands on: a bathtub nobody ever cleaned, with hills, one long street, a pond and a tap.
 import * as THREE from 'three'
+import { chunkyHeap, renewed, rocks } from './chunky.js'
+import { fresh, quiet } from './facets.js'
 import { UNIFORMS, outdoors } from './daylight.js'
 import { GRID, PLAZA, POND, ROAD, STREET, TREES, TUB, WATER, ground, inset } from './townmap.js'
 import { box as rounded, group, lumpy, mesh, mix, painting, smooth, toon } from './look.js'
@@ -92,7 +94,7 @@ function hills() {
   geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3))
   geometry.setIndex(order)
   geometry.computeVertexNormals()
-  return mesh(geometry, toon(0xffffff, { vertexColors: true, grain: 0.22, rim: 0 }), NONE, NONE, FLAT)
+  return mesh(geometry, toon(0xffffff, { vertexColors: true, grain: 0.22, rim: 0, patch: renewed({ calm: 0.16, cut: 2.4 }) }), NONE, NONE, FLAT)
 }
 
 function street() {
@@ -102,8 +104,8 @@ function street() {
   const edge = [[half - 0.02, 0], [half, 0.1], [half + 0.16, 0.11], [half + 0.17, 0.05]]
   const curb = (side) => STREET.map((_, i) => (side > 0 ? edge : [...edge].reverse()).map(([across, up]) => beside(i, across * side, up)))
   const root = group(
-    strip(line(-half, half, 0.03), toon(PURPLE, on({ grain: 0.4 }))),
-    strip(line(-walk, -half, 0.06), toon(PEACH, on({ grain: 0.3 }))), strip(line(half, walk, 0.06), toon(PEACH, on({ grain: 0.3 }))),
+    strip(line(-half, half, 0.03), toon(PURPLE, on({ grain: 0.4, patch: renewed({ calm: 0.1, cut: 1.7 }) }))),
+    strip(line(-walk, -half, 0.06), toon(PEACH, on({ grain: 0.3, patch: renewed({ calm: 0.1, cut: 1.3 }) }))), strip(line(half, walk, 0.06), toon(PEACH, on({ grain: 0.3, patch: renewed({ calm: 0.1, cut: 1.3 }) }))),
     strip(curb(-1), toon(0xffffff, { rim: 0.2 })), strip(curb(1), toon(0xffffff, { rim: 0.2 })),
   )
   // Dashes down the middle, joints in the sidewalk, and one zebra crossing. The zebra is not included.
@@ -176,14 +178,14 @@ function tub() {
     const roll = [[0.35, 0.75], [1.1, 1.25], [2.1, 1.3], [3, 0.8], [3.3, -0.2]].map(([far, up]) => [at(far)[0], rim + up, at(far)[1]])
     return [...bottom, ...wall, ...roll]
   })
-  const root = group(strip(rows, toon(0xf7f4ff, { side: THREE.DoubleSide, grain: 0.06, rim: 0.25, emissive: 0xffe6d0, emissiveIntensity: 0.16 }), undefined, true))
+  const root = group(strip(rows, toon(0xf7f4ff, { side: THREE.DoubleSide, grain: 0.06, rim: 0.25, emissive: 0xffe6d0, emissiveIntensity: 0.16, patch: renewed({ rock: 1.1 }) }), undefined, true))
   // THE RING. It has been there longer than the town.
   const wave = (i, k) => Math.sin(i * 0.9 + k) * 0.25 + Math.sin(i * 0.37 + k * 2) * 0.35
   const ring = (y, tall, color, k, drips) => strip(AROUND.map(({ at }, i) => {
     const [x, z] = at(-0.05 - k * 0.02)
     const drop = drips && i % 7 === 3 ? 1.6 + (i % 3) * 0.7 : 0
     return [[x, y - tall / 2 + wave(i, k) - drop, z], [x, y + tall / 2 + wave(i + 5, k), z]]
-  }), toon(color, { side: THREE.DoubleSide, grain: 0.5, rim: 0 }), undefined, true)
+  }), toon(color, { side: THREE.DoubleSide, grain: 0.5, rim: 0, patch: renewed({ rock: 0.5, calm: 0.4 }) }), undefined, true)
   root.add(ring(rim - 2.9, 1.5, 0xd9c49a, 0, false), ring(rim - 3.1, 0.7, 0xb99b6b, 1, true), ring(rim - 1.8, 0.22, 0xe6d8b8, 2, false))
   return root
 }
@@ -257,17 +259,24 @@ export function createLand(words) {
 
 // Trees: round ones, pointy ones, and ones like a stack of scoops.
 export function trees(add) {
-  const kinds = [0, 1, 2].map((kind) => TREES.filter((tree) => tree.kind === kind))
-  const trunk = new Heap(TREES.length, new THREE.CylinderGeometry(0.15, 0.26, 2, 9).translate(0, 0.6, 0), toon(0xa9683d, { grain: 0.4 }))
-  TREES.forEach(({ x, z, size, spin }, i) => trunk.put(i, x, ground(x, z), z, size, [0, spin, 0]))
+  grove(add, TREES.filter(({ z }) => !fresh(z)))
+  grove(add, TREES.filter(({ z }) => fresh(z)), true)
+}
+// anew: with the new look.
+function grove(add, all, anew = false) {
+  const heaped = (count, geometry, color, more, bend) => (anew ? chunkyHeap(count, geometry, quiet(color), { bend }) : new Heap(count, geometry, toon(color, more)))
+  const kinds = [0, 1, 2].map((kind) => all.filter((tree) => tree.kind === kind))
+  const trunk = heaped(all.length, new THREE.CylinderGeometry(0.15, 0.26, 2, 9).translate(0, 0.6, 0), 0xa9683d, { grain: 0.4 }, 0.03)
+  all.forEach(({ x, z, size, spin }, i) => trunk.put(i, x, ground(x, z), z, size, [0, spin, 0]))
   add(trunk)
   const tones = [[0x3fae54, 0x57c465, 0x2f9d5b], [0x2f9d6b, 0x38a876, 0x248a63], [0xff9dc8, 0xffb4a8, 0xffd36b]]
   const crown = (geometry, list, spots, colors, wobble) => {
-    const heap = new Heap(list.length * spots.length, wobble ? lumpy(geometry, wobble, 3) : geometry, toon(0xffffff, { grain: 0.3, rim: 0.25 }))
+    if (!list.length) return
+    const heap = heaped(list.length * spots.length, anew ? geometry : lumpy(geometry, wobble, 3), 0xffffff, { grain: 0.3, rim: 0.25 }, 0.07)
     list.forEach(({ x, z, size, spin }, i) => spots.forEach(([dx, y, dz, r], n) => {
       const [cos, sin] = [Math.cos(spin), Math.sin(spin)]
       heap.put(i * spots.length + n, x + (dx * cos + dz * sin) * size, ground(x, z) + y * size, z + (dz * cos - dx * sin) * size, r * size, [0, spin + n, 0])
-      heap.tint(i * spots.length + n, colors[i % colors.length])
+      heap.tint(i * spots.length + n, anew ? quiet(colors[i % colors.length]) : colors[i % colors.length])
     }))
     add(heap)
   }
@@ -277,11 +286,17 @@ export function trees(add) {
 }
 
 export function greenery(add, { free, roll }, clear) {
-  const blades = new Heap(1500, new THREE.ConeGeometry(0.035, 0.26, 4).translate(0, 0.1, 0), toon(0x5cc455, { rim: 0 }), { cast: false })
-  for (let i = 0; i < 1500; i++) {
-    const { x, z } = free(clear)
-    blades.put(i, x, ground(x, z) - 0.02, z, roll(0.7, 1.7), [roll(-0.3, 0.3), roll(0, 3), roll(-0.3, 0.3)])
-  }
+  const tufts = Array.from({ length: 1500 }, () => ({ ...free(clear), size: roll(0.7, 1.7), lean: [roll(-0.3, 0.3), roll(0, 3), roll(-0.3, 0.3)] }))
+  const [old, cut] = [tufts.filter(({ z }) => !fresh(z)), tufts.filter(({ z }) => fresh(z))]
+  const blades = new Heap(old.length, new THREE.ConeGeometry(0.035, 0.26, 4).translate(0, 0.1, 0), toon(0x5cc455, { rim: 0 }), { cast: false })
+  old.forEach(({ x, z, size, lean }, i) => blades.put(i, x, ground(x, z) - 0.02, z, size, lean))
+  // Three fat blades each, and fewer of them.
+  const fat = chunkyHeap(cut.length, new THREE.ConeGeometry(0.075, 0.3, 3).translate(0, 0.1, 0), 0x6fcf5e, { cast: false })
+  cut.forEach(({ x, z, size, lean }, i) => {
+    const near = cut[i - (i % 3)]
+    const [px, pz] = [near.x + Math.cos(i * 2.1) * 0.09, near.z + Math.sin(i * 2.1) * 0.09]
+    fat.put(i, px, ground(px, pz) - 0.02, pz, size, [Math.sin(i * 2.1) * 0.35, lean[1], -Math.cos(i * 2.1) * 0.35])
+  })
   const blooms = new Heap(320, new THREE.SphereGeometry(0.085, 6, 4).scale(1, 0.55, 1).translate(0, 0.2, 0), toon(0xffffff, { rim: 0.4 }), { cast: false })
   const colors = [0xff5f93, 0xffffff, 0xffd21f, 0xb69af5, 0xff9d3c]
   for (let i = 0; i < 320; ) {
@@ -292,13 +307,21 @@ export function greenery(add, { free, roll }, clear) {
       blooms.tint(i, colors[(i >> 3) % 5])
     }
   }
-  const bushes = new Heap(90, lumpy(new THREE.SphereGeometry(0.6, 12, 9).scale(1, 0.78, 1), 0.04, 5), toon(0xffffff, { grain: 0.3, rim: 0.25 }))
-  for (let i = 0; i < 90; i++) {
-    const { x, z } = free((at) => clear(at, 1))
-    bushes.put(i, x, ground(x, z) + 0.18, z, roll(0.6, 1.25), [0, roll(0, 6), 0])
-    bushes.tint(i, [0x46b85a, 0x5cc96a, 0x3aa564][i % 3])
+  const spots = Array.from({ length: 90 }, () => ({ ...free((at) => clear(at, 1)), size: roll(0.6, 1.25), spin: roll(0, 6) }))
+  const ball = () => new THREE.SphereGeometry(0.6, 12, 9).scale(1, 0.78, 1)
+  for (const anew of [false, true]) {
+    const list = spots.map((each, i) => ({ ...each, color: [0x46b85a, 0x5cc96a, 0x3aa564][i % 3] })).filter(({ z }) => Boolean(fresh(z)) === anew)
+    const bushes = anew ? chunkyHeap(list.length, ball(), 0xffffff, { bend: 0.06 }) : new Heap(list.length, lumpy(ball(), 0.04, 5), toon(0xffffff, { grain: 0.3, rim: 0.25 }))
+    list.forEach(({ x, z, size, spin, color }, i) => {
+      bushes.put(i, x, ground(x, z) + 0.18, z, size, [0, spin, 0])
+      bushes.tint(i, anew ? quiet(color) : color)
+    })
+    add(bushes)
   }
-  add(blades, blooms, bushes)
+  // And rocks: small ones in the grass, big ones at the foot of the wall. That's what falls off it.
+  const stones = Array.from({ length: 260 }, () => ({ ...free((at) => clear(at, 0.6)), size: roll(0.12, 0.42), spin: roll(0, 6) })).filter(({ z }) => fresh(z) === 1).map((each) => (inset(each.x, each.z) > -5 ? { ...each, size: each.size * 3.4 } : each))
+  add(rocks(stones.map((each) => ({ ...each, y: ground(each.x, each.z) + each.size * 0.2 })), toon))
+  add(blades, fat, blooms)
 }
 
 // Loch Mess. Somebody's bathwater.

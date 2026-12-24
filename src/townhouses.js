@@ -2,6 +2,7 @@
 // Every one of them stands with its front on z = 0, looking at +z.
 import * as THREE from 'three'
 import { COLORS, box as rounded, group, lumpy, mesh, painting, toon } from './look.js'
+import { loud } from './chunky.js'
 import { repeat, tiles } from './walls.js'
 import { stripes } from './yard.js'
 
@@ -28,7 +29,7 @@ function door(color, [x, y, z] = NONE, { wide = 1, high = 1.95, trim = WHITE } =
     mesh(ball(0.055), paint(COLORS.pink, { rim: 0.8 }), [wide / 2 + 0.3, high * 0.55, 0.08]), mesh(box(1.5, 0.12, 0.6, 0.04), paint(CREAM), [0, 0.05, 0.36]),
   )
   made.position.set(x, y, z)
-  return made
+  return loud(made)
 }
 const pane = (r, [x, y, z], trim = WHITE, glass = LIT) => group(mesh(new THREE.CircleGeometry(r, 26), paint(glass), NONE, NONE, { cast: false }), mesh(ring(r, r * 0.16), paint(trim), [0, 0, 0.01]), mesh(box(r * 2, r * 0.12, 0.04, 0.01), paint(trim), [0, 0, 0.02])).translateX(x).translateY(y).translateZ(z)
 const prism = (points, deep, color, more, bevel = 0.06) => {
@@ -177,12 +178,12 @@ export function laundromat(words) {
   const root = group(
     mesh(box(wide, high + 1.5, deep, 0.12), paint(0x8c5bd6), [middle, high / 2 - 0.75, -deep / 2 - 0.02]), mesh(new THREE.PlaneGeometry(wide - 0.1, high), wall, [middle, high / 2, 0], NONE, flat),
     mesh(box(wide + 0.3, 0.35, deep + 0.3, 0.12), paint(WHITE), [middle, high + 0.1, -deep / 2]),
-    mesh(box(1.04, 2.05, 0.14, 0.05), paint(0x7a4fd0), [0, 1.05, 0.05]), mesh(ball(0.07), paint(COLORS.glove, { rim: 0.8 }), [0.36, 1, 0.16]), mesh(box(1.3, 0.14, 0.22, 0.05), paint(COLORS.pink), [0, 2.16, 0.06]), ...[-1, 1].map((side) => mesh(box(0.13, 2.16, 0.22, 0.05), paint(COLORS.pink), [side * 0.59, 1.08, 0.06])),
+    loud(mesh(box(1.04, 2.05, 0.14, 0.05), paint(0x7a4fd0), [0, 1.05, 0.05])), mesh(ball(0.07), paint(COLORS.glove, { rim: 0.8 }), [0.36, 1, 0.16]), mesh(box(1.3, 0.14, 0.22, 0.05), paint(COLORS.pink), [0, 2.16, 0.06]), ...[-1, 1].map((side) => mesh(box(0.13, 2.16, 0.22, 0.05), paint(COLORS.pink), [side * 0.59, 1.08, 0.06])),
     ...[3.1, 5.4].flatMap((x) => [mesh(new THREE.CircleGeometry(0.78, 36), new THREE.MeshBasicMaterial({ color: 0xffe9a0 }), [x, 1.5, 0.012], NONE, { cast: false, receive: false }), mesh(ring(0.86, 0.13), chrome, [x, 1.5, 0.05])]),
     mesh(new THREE.BoxGeometry(5.4, 0.08, 1.1), awning, [4.25, 2.72, 0.5], [0.35, 0, 0]), mesh(box(5.2, 0.86, 0.16, 0.08), paint(INK), [4.25, 3.5, 0.08]), mesh(new THREE.PlaneGeometry(4.9, 0.96), neon, [4.25, 3.5, 0.18], NONE, { cast: false, receive: false }),
     mesh(tube(0.3, 0.3, 1.8, 20), chrome, [6, high + 0.9, -4.5]), mesh(tube(0.42, 0.42, 0.16, 20), chrome, [6, high + 1.8, -4.5]),
     words.board(0.8, 0.5, [['ROOM IN BACK', 76], ['no pets. one Clean', 50]], '#fffaf0', '#7a4fd0').translateX(-1.05).translateY(1.7).translateZ(0.03).rotateZ(0.05),
   )
   root.add(...washers)
-  return { root, washers, steam: [6, high + 2, -4.5] }
+  return { root, washers, steam: [6, high + 2, -4.5], walls: new Map([[wall, 0x2bb3ac]]) }
 }

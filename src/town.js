@@ -25,6 +25,8 @@ import { createSeals } from './blessing.js'
 import { createJobBoard } from './jobboard.js'
 import { createSky } from './sky.js'
 import { createTownNight } from './townnight.js'
+import { chunky, chunkyFence } from './chunky.js'
+import { fresh } from './facets.js'
 import { ease, group } from './look.js'
 import { melt, still } from './melt.js'
 import { sunshine } from './walls.js'
@@ -75,8 +77,14 @@ export function createTownPlace(game) {
     part.rotation.y = turn
     return add(part)
   }
-  for (const filler of FILLERS) settle(melt(still(house(filler.kind, filler.tint ?? 0, words3d))), filler)
+  // The first street has the new look already.
+  const renews = ({ z }) => fresh(z) === 1
+  for (const filler of FILLERS) {
+    const home = house(filler.kind, filler.tint ?? 0, words3d)
+    settle(melt(still(renews(filler) ? chunky(home, { bend: 0.045 }) : home)), filler)
+  }
   const front = laundromat(words3d)
+  chunky(front.root, { walls: front.walls })
   settle(front.root, PLACES.room)
   const busy = [] // fronts with something going on
   const shutters = [] // fronts that look different once they let him in
@@ -88,8 +96,9 @@ export function createTownPlace(game) {
     const [low, high] = along ? [place.x - minX, maxX - place.x] : [place.z - minZ, maxZ - place.z]
     const swapped = place.side === 'south' || place.side === 'west'
     const made = build(words3d, { left: swapped ? high : low, right: swapped ? low : high, deep: along ? maxZ - minZ : maxX - minX })
+    if (renews(place)) chunky(made.root)
     settle(melt(made.still === false ? made.root : still(made.root)), place)
-    for (const fence of made.fences ?? []) settle(fence, place)
+    for (const fence of made.fences ?? []) settle(renews(place) ? chunkyFence(fence) : fence, place)
     if (made.update) busy.push({ ...made, id })
     if (made.open) shutters.push({ id, open: settle(melt(still(made.open)), place), shut: settle(melt(still(made.shut)), place) })
   }

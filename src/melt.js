@@ -9,6 +9,7 @@ const turn = new THREE.Matrix3()
 
 // What two parts must share to become one. Color, grain and shine don't matter: every corner remembers its own.
 function kind({ material: m, castShadow, receiveShadow }) {
+  if (m.userData.chunky) return ['chunky', castShadow, receiveShadow].join()
   if (Array.isArray(m) || m.transparent || m.vertexColors || !(m.isMeshToonMaterial || m.isMeshBasicMaterial)) return null
   if (m.isMeshToonMaterial && !/^toon \S+ \S+ 0$/.test(m.customProgramCacheKey())) return null // it has a trick of its own
   return [m.type, m.map?.uuid, m.side, m.emissive?.getHex(), m.emissiveIntensity, castShadow, receiveShadow, JSON.stringify(m.userData.outdoors)].join()
@@ -39,8 +40,34 @@ function paint(old) {
   material.customProgramCacheKey = () => 'fused toon'
   return material
 }
+// Chunky parts have their color in every corner already, and all of them use the same paint.
+function fuseChunky(parts) {
+  const [{ mesh: first }] = parts
+  const count = parts.reduce((sum, { mesh }) => sum + mesh.geometry.attributes.position.count, 0)
+  const sizes = { position: 3, normal: 3, color: 3, lit: 1 }
+  const all = Object.fromEntries(Object.entries(sizes).map(([name, size]) => [name, new Float32Array(count * size)]))
+  let v = 0
+  for (const { mesh: { geometry }, matrix } of parts) {
+    const { attributes: from } = geometry
+    turn.getNormalMatrix(matrix)
+    for (let i = 0; i < from.position.count; i++) {
+      spot.fromBufferAttribute(from.position, i).applyMatrix4(matrix).toArray(all.position, (v + i) * 3)
+      spot.fromBufferAttribute(from.normal, i).applyMatrix3(turn).normalize().toArray(all.normal, (v + i) * 3)
+    }
+    all.color.set(from.color.array, v * 3)
+    all.lit.set(from.lit.array, v)
+    v += from.position.count
+  }
+  const geometry = new THREE.BufferGeometry()
+  for (const [name, list] of Object.entries(all)) geometry.setAttribute(name, new THREE.BufferAttribute(list, sizes[name]))
+  const made = new THREE.Mesh(geometry, first.material)
+  made.castShadow = first.castShadow
+  made.receiveShadow = first.receiveShadow
+  return made
+}
 function fuse(parts) {
   const [{ mesh: first }] = parts
+  if (first.material.userData.chunky) return fuseChunky(parts)
   const count = (name) => parts.reduce((sum, { mesh: { geometry: g } }) => sum + (name === 'index' ? g.index?.count ?? g.attributes.position.count : g.attributes.position.count), 0)
   const [position, normal, color, uv, feel] = [3, 3, 3, 2, 2].map((size) => new Float32Array(count('position') * size))
   const index = new Uint32Array(count('index'))

@@ -1,6 +1,7 @@
 // The front gates of everybody Clean can visit, now or one day, as you see them from the street.
 // Everything is built with the gate at 0, 0 and the street on the +z side.
 import * as THREE from 'three'
+import { loud } from './chunky.js'
 import { COLORS, box as rounded, group, mesh, painting, toon } from './look.js'
 import { facade as familyFront } from './familyyard.js'
 import { facade as herFront, pump } from './garden.js'
@@ -40,7 +41,7 @@ function fence({ left, right, deep, gap = 0.72, step = 0.42, plank, colors = [WH
 const path = (color, wide, long) => mesh(box(wide, 0.05, long, 0.02), paint(color, { grain: 0.3 }), [0, 0.005, -long / 2], NONE, { cast: false })
 const gate = (post, top, door, words) => {
   words.position.set(0, 0.56, 0.05)
-  return group(...[-1, 1].flatMap((side) => [mesh(box(0.18, 1.35, 0.18, 0.04), paint(post), [side * 0.72, 0.6, 0]), at(top(), side * 0.72, 1.42, 0)]), mesh(box(1.2, 0.8, 0.08, 0.03), paint(door), [0, 0.52, 0]), words)
+  return loud(group(...[-1, 1].flatMap((side) => [mesh(box(0.18, 1.35, 0.18, 0.04), paint(post), [side * 0.72, 0.6, 0]), at(top(), side * 0.72, 1.42, 0)]), mesh(box(1.2, 0.8, 0.08, 0.03), paint(door), [0, 0.52, 0]), words))
 }
 
 const plank = (w, h) => box(w, h, 0.06, 0.028, 0, 1).translate(0, h / 2 - 0.05, 0)
@@ -63,7 +64,7 @@ const shutDoors = ({ doors }, colors) => doors.filter(({ between }) => between.i
   )
   leaf.rotation.y = across === 'x' ? Math.PI / 2 : 0
   leaf.position.set(across === 'x' ? door.x + out : along, 0, across === 'x' ? along : door.z + out)
-  return leaf
+  return loud(leaf)
 })
 
 // Four walls of green water, with somebody in it.
