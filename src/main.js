@@ -1574,7 +1574,7 @@ function tick(dt) {
   // Under water, everything pushes back.
   if (hosing) clean.drift(ray.direction, -2.2 * dt)
   if (running) clean.drift(ray.direction, 0.9 * dt)
-  for (const id of session.scrubbed()) home.places[id]?.show(session.dirtPicture(id)) // soap that carries on by itself
+  for (const id of session.scrubbed()) home.places[id]?.show(session.dirtPicture(id)) // soap that carries on by itself, or somebody else with a rag
   sound.washer(hosing, jet.lands && water.hits ? 1 : 0)
   sound.vacuum(running, wipe ? Math.min(1, 0.35 + speed * 0.5) : 0)
   if (free() && (squirts.on || squirts.owed) && (squirts.wait -= dt) <= 0) {

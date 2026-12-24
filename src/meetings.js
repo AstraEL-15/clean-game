@@ -39,6 +39,12 @@ const count = (some) => (Number.isInteger(some) && some > 0 ? some : 0)
 const counts = (some, known) => Object.fromEntries(Object.entries(plain(some)).filter(([key, many]) => known(key) && count(many)))
 const sceneOf = (id) => SCENES.find((scene) => scene.id === id)
 
+// A parcel somebody is carrying, as it was written down, or null if that makes no sense.
+export function errandIn(was) {
+  const { from, to } = plain(was)
+  return DOORS.includes(to) && Object.hasOwn(PERSONS, from) ? { from, to, pays: ERRAND } : null
+}
+
 // was: what save() gave last time. random: a number from 0 up to 1.
 export function createMeetings(was, random = Math.random) {
   const old = plain(was)
@@ -48,8 +54,6 @@ export function createMeetings(was, random = Math.random) {
   if (sceneOf(id) && ['x', 'z', 'turn'].every((side) => Number.isFinite(plain(at)[side])) && KINDS.includes(kind) && (kind !== 'job' || DOORS.includes(to))) {
     now = { id, who: sceneOf(id).who, at: { x: at.x, z: at.z, turn: at.turn }, kind, line: count(line), to, had: had === true }
   }
-  const carried = plain(old.errand)
-  let errand = DOORS.includes(carried.to) && Object.hasOwn(PERSONS, carried.from) ? { from: carried.from, to: carried.to, pays: ERRAND } : null
   let trip = count(old.trip)
   let lastKind = KINDS.includes(old.kind) ? old.kind : null
   let lastDoor = DOORS.includes(old.door) ? old.door : null
@@ -57,9 +61,9 @@ export function createMeetings(was, random = Math.random) {
   const did = Object.fromEntries(Object.entries(plain(old.did)).filter(([who, id]) => sceneOf(id)?.who === who))
   const said = counts(old.said, () => true)
 
-  // What somebody will have for him this time. along: whose doors he'll pass anyway.
-  function brings(who, along) {
-    const kind = (lastKind = pick(KINDS.filter((each) => each !== lastKind && !(each === 'job' && errand))))
+  // What somebody will have for him this time. along: whose doors he'll pass anyway. busy: he's still carrying a parcel.
+  function brings(who, along, busy) {
+    const kind = (lastKind = pick(KINDS.filter((each) => each !== lastKind && !(each === 'job' && busy))))
     const line = said[`${who} ${kind}`] ?? 0
     said[`${who} ${kind}`] = line + 1
     if (kind !== 'job') return { kind, line, to: null }
@@ -70,10 +74,9 @@ export function createMeetings(was, random = Math.random) {
 
   return {
     now: () => now && { ...now, at: { ...now.at } },
-    errand: () => errand && { ...errand },
     // Clean walks out of somebody's door. from: whose. goal: where he's headed. knows: the places he has been in, by name.
-    // place(kind, not): finds a spot for them, away from the last one. along: whose doors he'll pass.
-    outing({ from, goal, knows = {}, jobs = {}, along = [], place }) {
+    // place(kind, not): finds a spot for them, away from the last one. along: whose doors he'll pass. busy: he's still carrying a parcel for somebody else.
+    outing({ from, goal, knows = {}, jobs = {}, along = [], busy = false, place }) {
       const free = Object.entries(PERSONS)
         .filter(([who, { home, job, place: known }]) => who !== now?.who && home !== goal && home !== from && (!job || jobs[job] === 'done') && (!known || knows[known]))
         .map(([who]) => who).sort((a, b) => (seen[a] ?? 0) - (seen[b] ?? 0))
@@ -87,7 +90,7 @@ export function createMeetings(was, random = Math.random) {
           const scene = theirs.splice(Math.floor(random() * theirs.length), 1)[0]
           const at = place(scene.spot, not)
           if (!at) continue
-          now = { id: scene.id, who, at: { x: at.x, z: at.z, turn: at.turn }, ...brings(who, along), had: false }
+          now = { id: scene.id, who, at: { x: at.x, z: at.z, turn: at.turn }, ...brings(who, along, busy), had: false }
           seen[who] = trip
           did[who] = scene.id
           return this.now()
@@ -101,16 +104,8 @@ export function createMeetings(was, random = Math.random) {
       now.had = true
       const { who, kind, line, to } = now
       const { snack, tip } = PERSONS[who].gives
-      if (kind === 'job') errand = { from: who, to, pays: ERRAND }
-      return { kind, line, treat: kind === 'snack' ? snack : null, amount: kind === 'tip' ? tip : 0, errand: kind === 'job' ? this.errand() : null }
+      return { kind, line, treat: kind === 'snack' ? snack : null, amount: kind === 'tip' ? tip : 0, errand: kind === 'job' ? { from: who, to, pays: ERRAND } : null }
     },
-    // He rings at somebody's door with a parcel. Says what that pays.
-    deliver(to) {
-      if (errand?.to !== to) return 0
-      const { pays } = errand
-      errand = null
-      return pays
-    },
-    save: () => ({ now, errand, trip, kind: lastKind, door: lastDoor, seen: { ...seen }, did: { ...did }, said: { ...said } }),
+    save: () => ({ now, trip, kind: lastKind, door: lastDoor, seen: { ...seen }, did: { ...did }, said: { ...said } }),
   }
 }

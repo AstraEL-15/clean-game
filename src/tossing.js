@@ -32,7 +32,8 @@ export function createTossing({ things = [], bounds, solids = [], basket, bed, a
     }
   }
   const find = (id) => all.find((thing) => thing.id === id)
-  const held = () => all.find((thing) => thing.state === 'held') ?? null
+  // by: whose hands it's in, if there's more than one person here.
+  const held = (by) => all.find((thing) => thing.state === 'held' && thing.by === by) ?? null
 
   function step(thing, dt) {
     thing.vy -= GRAVITY * dt
@@ -159,8 +160,9 @@ export function createTossing({ things = [], bounds, solids = [], basket, bed, a
   }
 
   return {
-    list: () => all.map(({ id, goes, x, y, z, vx, vy, vz, state }) => ({ id, goes, x, y, z, speed: Math.hypot(vx, vy, vz), state })),
-    held: () => held()?.id ?? null,
+    // who: whoever is asking. Something in somebody else's hands says whose they are.
+    list: (who) => all.map(({ id, goes, x, y, z, vx, vy, vz, state, by }) => ({ id, goes, x, y, z, speed: Math.hypot(vx, vy, vz), state, ...(state === 'held' && by !== who && { by }) })),
+    held: (by) => held(by)?.id ?? null,
     save: () => ({
       things: Object.fromEntries(all.map(({ id, state, x, y, z }) => [id, state === 'away' ? 'away' : [x, y, z]])),
       pulls: { ...pulls },
@@ -170,15 +172,20 @@ export function createTossing({ things = [], bounds, solids = [], basket, bed, a
     tug,
     // How far each cover is pulled up, from 0 to 1.
     covers: () => ({ sheet: pulls.sheet / TUGS, blanket: pulls.blanket / TUGS }),
-    grab(id) {
+    grab(id, by) {
       const thing = find(id)
-      if (held() || !thing || thing.state === 'away') return false
-      thing.state = 'held'
+      if (held(by) || !thing || thing.state === 'away' || thing.state === 'held') return false
+      Object.assign(thing, { state: 'held', by })
       return true
     },
+    // Whoever had it isn't here anymore, so it falls down where it came from.
+    drop(by) {
+      const thing = held(by)
+      if (thing) Object.assign(thing, { state: 'flying', by: undefined })
+    },
     // Throws the held thing in an arc that comes down where you aimed.
-    toss({ from: [x, y, z], to }) {
-      const thing = held()
+    toss({ from: [x, y, z], to }, by) {
+      const thing = held(by)
       if (!thing) return
       const time = 0.28 + 0.13 * Math.hypot(to[0] - x, to[1] - y, to[2] - z)
       Object.assign(thing, {

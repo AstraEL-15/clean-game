@@ -176,6 +176,18 @@ test('nobody sneaks up on a house while Clean stands in the street. That waits u
   assert.equal(aunt(street.pockets()).mischief().house, 'uncle', 'not where he goes in, either')
 })
 
+test('one night on the street is one visit from Cleaner, also when Clean comes back to that street', () => {
+  const both = { jobs: { aunt: 'done', uncle: 'done' }, day: 5, solved: ['aunt attic', 'aunt cellar', 'uncle roof'], clock: BEFORE_DAWN }
+  const outside = (more) => createSession({ surfaces: [], things: [], room: { bounds, solids: [], basket, street: true }, problems, ...more })
+  const street = outside({ pockets: both })
+  wait(street, 10)
+  const indoors = home(street.pockets())
+  assert.ok(indoors.mischief())
+  // The street was written down while he was still waiting for his chance.
+  const back = outside({ saved: street.save(), pockets: indoors.pockets() })
+  assert.equal(back.pockets().sneaks, false)
+})
+
 test('the night holds while something is going on that nobody should miss', () => {
   const game = aunt({ ...known, clock: BEFORE_DAWN })
   wait(game, MINUTE, { busy: true })

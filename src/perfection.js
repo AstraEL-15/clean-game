@@ -6,9 +6,8 @@ const among = (list, allowed) => (Array.isArray(list) ? list.filter((id) => allo
 // houses: { house: { bonus, treasure } }. problems: [{ id, house }]. jobs, solved: how far Clean is, as it changes.
 // today(): which day it is. was: what save() gave last time.
 export function createPerfection({ houses, problems, jobs, solved, today }, was) {
-  const { parties, treasures, again } = plain(was)
+  const { parties, again } = plain(was)
   const partied = new Set(among(parties, Object.keys(houses)))
-  const owned = new Set(among(treasures, Object.values(houses).map(({ treasure }) => treasure)))
   const inside = (house) => problems.filter((problem) => problem.house === house).map(({ id }) => id)
   // By house: which of its problems was last on a note, how many notes that makes, and whether he's still busy with that one.
   const notes = new Map()
@@ -33,15 +32,6 @@ export function createPerfection({ houses, problems, jobs, solved, today }, was)
       rested.set(house, today())
       return houses[house].bonus
     },
-    // 'locked' until the party, then 'open', and 'taken' once Clean has it.
-    treasure: (house) => (!partied.has(house) ? 'locked' : owned.has(houses[house].treasure) ? 'taken' : 'open'),
-    claim(house) {
-      if (this.treasure(house) !== 'open') return null
-      owned.add(houses[house].treasure)
-      return houses[house].treasure
-    },
-    treasures: () => [...owned],
-    owns: (treasure) => owned.has(treasure),
 
     // Which problem it says on their note on the board, or null if there is none: a new one only comes on a new day, and never while he's busy with the last one.
     note: (house) => (partied.has(house) && perfect(house) && !open(house) && rested.get(house) < today() ? next(house) : null),
@@ -66,6 +56,6 @@ export function createPerfection({ houses, problems, jobs, solved, today }, was)
       const then = plain(plain(plain(before).again)[house])
       return then.open === true && then.round === open(house)?.round
     },
-    save: () => ({ parties: [...partied], treasures: [...owned], again: Object.fromEntries([...rested].map(([house, day]) => [house, { ...notes.get(house), day }])) }),
+    save: () => ({ parties: [...partied], again: Object.fromEntries([...rested].map(([house, day]) => [house, { ...notes.get(house), day }])) }),
   }
 }
