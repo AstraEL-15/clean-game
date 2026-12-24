@@ -2,7 +2,7 @@
 import { NOVEL } from './smidgelines.js'
 
 const MOST = 3 // things on one page, or nobody would listen to the end
-const IMPORTANT = ['boss', 'sofa', 'job', 'solved', 'rank', 'tipped', 'crash', 'wrung', 'night'] // what goes in first
+const IMPORTANT = ['boss', 'sofa', 'job', 'solved', 'rank', 'tipped', 'crash', 'flop', 'wrung', 'night'] // what goes in first
 const plain = (value) => (value && typeof value === 'object' && !Array.isArray(value) ? value : {})
 const isPage = (it) => Number.isInteger(it?.chapter) && typeof it.title === 'string' && Array.isArray(it.lines) && it.lines.every((line) => typeof line === 'string')
 const listed = (names) => (names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0])

@@ -777,6 +777,7 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
       chill: me.bar.chill,
       warm: me.bar.warm,
       bruise: me.bar.bruise,
+      foam: me.bar.foam,
       heal: me.bar.heal,
       // Whether he had breakfast today.
       fed: () => me.fed,

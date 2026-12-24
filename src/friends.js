@@ -8,7 +8,7 @@ import { createDuster, createLance, createSprayBottle, createVacuum } from './to
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
 export const TOOLS = ['rag', 'spray', 'vacuum', 'duster', 'washer']
-export const DOES = { reaches: 1, carries: 2, hauls: 4, slides: 8, busy: 16, away: 32, bare: 64, lifts: 128 }
+export const DOES = { reaches: 1, carries: 2, hauls: 4, slides: 8, busy: 16, away: 32, bare: 64, lifts: 128, limp: 256, sways: 512 }
 const WAVES_FOR = 2.2
 const POINTS_FOR = 5
 const BEHIND = 9 // how quickly they catch up with where they are by now
@@ -95,10 +95,14 @@ function somebody(name, look) {
   const hand = V()
   const tip = V()
   const grip = V()
+  const lies = new THREE.Quaternion()
+  const backwards = new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), Math.PI)
+  const falls = V()
   let turn = 0
   let steps = 0
   let stride = 0
   let fresh = true
+  let wasLimp = false
   let waves = 0
   let points = null // { at, left }
   let puffs = 0
@@ -133,6 +137,31 @@ function somebody(name, look) {
       const speed = Math.hypot(him.position.x - before.x, him.position.z - before.z) / Math.max(dt, 0.001)
       turn += Math.atan2(Math.sin(yaw - turn), Math.cos(yaw - turn)) * (1 - Math.exp(-12 * dt))
       him.rest()
+      const limp = is('limp') && Number.isFinite(rx)
+      // He lies there however he lies there. His arms and legs hang wherever down is.
+      if (limp) {
+        lies.set(rx, ry, rz, Math.sqrt(Math.max(0, 1 - rx * rx - ry * ry - rz * rz)))
+        if (wasLimp) him.quaternion.slerp(lies, 1 - Math.exp(-14 * dt))
+        else him.quaternion.copy(lies)
+        him.position.lerp(goal.set(x, y, z).sub(falls.set(0, 0.72, 0).applyQuaternion(him.quaternion)), wasLimp ? 1 - Math.exp(-14 * dt) : 1)
+        wasLimp = true
+        him.updateMatrixWorld()
+        falls.set(0, -1, 0).applyQuaternion(lies.copy(him.quaternion).invert())
+        him.hands.forEach((hand, i) => hand.set((i ? 1 : -1) * 0.3, 0.86, 0).addScaledVector(falls, 0.42 + 0.05 * Math.sin(time * 5 + i)))
+        him.feet.forEach((foot, i) => foot.set((i ? 1 : -1) * 0.15, 0.12, 0).addScaledVector(falls, 0.16))
+        him.look.set(x - Math.sin(yaw) * Math.cos(pitch) * 4, y + Math.sin(pitch) * 4, z - Math.cos(yaw) * Math.cos(pitch) * 4)
+        him.open = talking
+        him.smile = -0.4
+        him.curl = 0
+        for (const part of [rag, bottle.bottle, pole.lance, load]) part.visible = false
+        for (const made of [vacuum, duster]) if (made) made.root.visible = false
+        him.update(dt, time)
+        tag.sprite.position.set(x, y + 1.3, z)
+        if (status !== shown) tag.draw((shown = status))
+        return
+      }
+      if (wasLimp) him.quaternion.identity()
+      wasLimp = false
       him.rotation.y = turn + Math.PI
       stride = ease(stride, Math.min(1.2, speed / 2.4), 10, dt)
       steps += dt * (3 + speed * 0.7)
@@ -141,6 +170,7 @@ function somebody(name, look) {
         him.body.position.y = 0.3
       } else if (stride > 0.05) him.walk(steps, stride)
       him.body.rotation.x -= pitch * 0.25
+      if (is('sways') && !calm) him.body.rotation.z += Math.sin(time * 1.9) * 0.13 + Math.sin(time * 3.1) * 0.06
       him.updateMatrixWorld()
       him.look.set(x - Math.sin(yaw) * Math.cos(pitch) * 4, y + 1.36 + Math.sin(pitch) * 4, z - Math.cos(yaw) * Math.cos(pitch) * 4)
       him.open = talking

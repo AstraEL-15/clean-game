@@ -33,6 +33,7 @@ import { createSerenade } from './serenade.js'
 import { createCash } from './cash.js'
 import { createHaul } from './haul.js'
 import { createSidekick } from './sidekick.js'
+import { createFlop, fetchPhysics } from './flop.js'
 import { LENS, createClean } from './clean.js'
 import { createParticles } from './particles.js'
 import { createJet } from './jet.js'
@@ -256,6 +257,16 @@ const game = {
     return { ray, far: Math.min(sight(ray), landing(ray).at.distanceTo(ray.origin)), someone: pokeTarget(ray) }
   },
   save: () => save(),
+  // Whatever he has in his hands or was in the middle of, he isn't any more.
+  dropAll() {
+    stopScrubbing()
+    squirts.on = false
+    treats.putBack()
+    haul.drop?.()
+    if (home.armful?.holding) home.armful.leave()
+    if (session.held()) toss(session.held(), landing(gazeRay()))
+    clean.hold(null)
+  },
   busyArms: () => Boolean(armful()) || session.carryingBin(),
   visited: (name) => Boolean(records[name].room),
   // Whether his parents have yet to hear about his first pay.
@@ -300,6 +311,11 @@ const blessing = (game.blessing = createBlessing(game))
 // What Cleaner left behind, if he was here.
 const aftermath = createAftermath(game, crew, nextLine)
 // Who he's turning into, a little at a time.
+const flop = (game.flop = createFlop(game, {
+  friends: () => together.limp(),
+  tell: (what, more) => together.tell(what, more),
+  blocks: (y) => [...(home.blocks?.(y) ?? home.colliders), ...(home.shut?.() ?? []).map(({ min, max }) => ({ minX: min.x, maxX: max.x, minZ: min.z, maxZ: max.z, bottom: min.y, top: max.y }))],
+}))
 const lean = (game.lean = createLean(() => session.path()))
 let settled = 0 // seconds he has been here, with nothing else going on
 function becoming(dt) {
@@ -359,6 +375,7 @@ const messOf = ({ mess }) => (Number.isInteger(mess) && mess >= 0 && mess < 1e6 
 // Walks Clean into a place, the way he last left it. through: he came in by the door.
 function enter(name, { through = false, pockets } = {}) {
   haul.reset()
+  flop.reset()
   jet.reset()
   blessing.stop()
   highNote.stop()
@@ -749,6 +766,7 @@ const NIGHT = 3.1
 const MORNING = 2.2
 let dreams = 0
 function goToBed() {
+  flop.reset()
   save()
   treats.putBack()
   stopScrubbing()
@@ -871,7 +889,7 @@ function stopScrubbing() {
 }
 
 function choose(next) {
-  if (clean.visiting || session.carryingBin() || armful() || home.riding) return
+  if (flop.down || clean.visiting || session.carryingBin() || armful() || home.riding) return
   if (next === tool) return other()
   if (!session.tools().includes(next)) return
   tool = next
@@ -1029,6 +1047,9 @@ function thingBefore(ray, things, reach = 3) {
 
 // What the free hand would do here: { words, run }. grabs: the loose thing it would pick up.
 function handJob(ray) {
+  if (flop.down) return flop.joking ? { words: 'get up', run: flop.stands } : null
+  const limp = haul.holding || armful() ? null : flop.before(ray)
+  if (limp) return { words: flop.holding ? `dragging ${limp.name}` : `slide ${limp.name}. Hold it to drag`, run: () => flop.grabs(limp) }
   if (haul.holding) return curbJob(ray)
   if (armful()) return armful().job?.(ray) ?? doorJob(ray)
   const id = session.held()
@@ -1070,6 +1091,7 @@ const roomBounds = () => {
 
 function useHand() {
   if (free() && screen.asking) return screen.hurry()
+  if (flop.down) return void (free() && flop.stands())
   if (free()) handJob(gazeRay())?.run()
 }
 function toss(id, { at: where, on }) {
@@ -1186,7 +1208,7 @@ renderer.domElement.addEventListener('mousedown', (event) => {
   if (event.button === 2) return useHand()
   if (event.button === 0 && screen.replyNow()) return
   if (event.button === 0) [pressed, resumes] = [true, 0]
-  if (!free() || event.button !== 0 || emptying || clean.visiting) return
+  if (!free() || event.button !== 0 || emptying || clean.visiting || flop.down) return
   if (home.riding) return home.honk()
   if (haul.holding) return haul.squeeze()
   if (session.carryingBin()) return // he's just going over the edge
@@ -1250,7 +1272,7 @@ addEventListener('keydown', (event) => {
   if (event.repeat || trip) return
   keys.add(event.code)
   if (event.code === 'Space') {
-    const how = home.riding ? home.leap() : clean.hop()
+    const how = flop.down ? flop.hop() : home.riding ? home.leap() : clean.hop()
     if (how) sound[how === 'flap' ? 'flap' : 'boing']()
   }
   if (screen.wheel.open && /^Digit[1-9]$/.test(event.code)) return screen.wheel.pick(event.code.at(-1) - 1) && treats.choose()
@@ -1259,7 +1281,8 @@ addEventListener('keydown', (event) => {
     if (home.armful?.holding) home.armful.leave()
     choose(TOOLS[event.code.at(-1) - 1])
   }
-  if (event.code === 'KeyC') bellySlide()
+  if (event.code === 'KeyC' && !flop.down) bellySlide()
+  if (event.code === 'KeyL') lieDown()
   if (event.code === 'KeyE') useHand()
   if (event.code === 'KeyF') treats.press()
   if (event.code === 'KeyH' && !home.riding) highNote.use()
@@ -1308,6 +1331,7 @@ function watching(event) {
 addEventListener('keyup', (event) => {
   keys.delete(event.code)
   if (event.code === 'KeyM') together.talkKey(false)
+  if (event.code === 'KeyE') flop.release()
   if (event.code === 'KeyF' && free()) treats.up()
 })
 
@@ -1356,6 +1380,13 @@ function bother({ thing, along }, ray) {
 // --- The belly-slide ---
 
 let slid = {} // where he was on every floor he's sliding over
+// For no reason at all.
+function lieDown() {
+  if (!free() || screen.talking) return
+  if (flop.down) return void flop.stands()
+  if (home.riding || home.water || clean.visiting || session.carryingBin() || !clean.grounded || home.staged?.()) return
+  fetchPhysics().then(() => free() && !flop.down && flop.lie())
+}
 function bellySlide() {
   if (home.water || !session.powers().includes(FLOUNDER_FRIENDSHIP.power.name) || armful() || session.carryingBin()) return
   if (!clean.slide()) return clean.sliding || screen.hint('For a belly-slide, run first: hold <kbd>Shift</kbd> and then press <kbd>C</kbd>', 5)
@@ -1514,7 +1545,6 @@ function restingReach(ray, hit, fits) {
 
 const WORRIES = [['hungry', 0.4], ['dirty', 0.5], ['cold', 0.25], ['bruised', 0.15]] // from when on it shows on his face
 const NEEDS = { hungry: 'snack time?', dirty: 'rinse?', cold: 'brrr!', bruised: 'ouch!', loaded: 'heavy!' }
-const HIGH = 3.4 // meters he can drop without a scratch. That's over any railing in town.
 function bothers(of) {
   const { who, sound: noise, first, short } = TROUBLES[of]
   sound[noise]()
@@ -1582,7 +1612,9 @@ function tick(dt) {
     clean.turn(edge((cursor.x / innerWidth) * 2 - 1) * pace, edge((cursor.y / innerHeight) * 2 - 1) * pace * 0.7)
   }
   if (!playing && !started) clean.look.yaw = calm ? 0.1 : Math.sin(time * 0.35) * 0.1
-  const ride = home.ride?.(free() ? dt : 0, { push: -walk.z, turn: walk.x, calm, time }) ?? null
+  flop.update(free() || flop.down ? dt : 0, { walk, soap: session.soap().left, calm, free: free() })
+  if (flop.down) Object.assign(walk, { x: 0, z: 0, up: 0 })
+  const ride = flop.ride() ?? home.ride?.(free() ? dt : 0, { push: -walk.z, turn: walk.x, calm, time }) ?? null
 
   const ray = gazeRay()
   const hit = free() ? lookedAt(ray) : null
@@ -1923,18 +1955,21 @@ function tick(dt) {
     weary,
     wobble: settings.wobble,
     bare: session.bare(),
-    hug: () => armful()?.hug(),
+    hug: () => flop.hug() ?? armful()?.hug(),
+    sways: flop.unsteady(soap.left),
     show: Boolean(home.showing),
     onStep() {
       if (!home.wet?.()) return sound.footstep()
       sound.drip()
       particles.bubbles(spot.copy(clean.body).setY(clean.body.y + 0.3), 4, 0.5)
     },
-    onLand: (fell) => {
+    onLand: (fell, going) => {
       if (home.falls?.(fell, keys.has('Space'))) return
       sound.thud(0.22)
       if (!calm) home.jolt()
-      if (fell > HIGH && !clean.light.on) hurts(Math.min(0.6, 0.15 + (fell - HIGH) * 0.1))
+      if (clean.light.on) return
+      const bruise = flop.falls(fell, going)
+      if (bruise) hurts(bruise)
     },
     onHop: () => sound.boing(),
     // On his belly, into something.
@@ -1949,8 +1984,11 @@ function tick(dt) {
   if (clean.sliding) swab(dt)
   jet.update(dt, { on: hosing, from: clean.nozzle(), to: water.to, normal: water.hits ? water.normal : null, calm, broad: session.kind('washer') === 'evil' ? 1.63 : 1 })
   haul.update(dt)
+  const fallen = free() && !flop.down ? flop.before(ray) : null
+  const rubs = pressed && tool === 'rag' && !session.bare() ? fallen : null
+  flop.helps(dt, rubs)
   sidekick.update(dt, { mouth, time, free: free() })
-  screen.sends(free() && !scrub.on ? sidekick.offer(ray, dt, Boolean(wipe) || hosing) : '')
+  screen.sends(fallen ? rubs ? `Rubbing ${fallen.name}` : `Hold the mouse to rub ${fallen.name} back to life` : free() && !scrub.on && !flop.down ? sidekick.offer(ray, dt, Boolean(wipe) || hosing) : '')
   treats.update(dt, { calm, lookAt: camera.position })
   blessing.update(dt)
   highNote.update(dt)
@@ -2051,7 +2089,7 @@ if (['localhost', '127.0.0.1'].includes(location.hostname)) {
         else if (curtain) reveal(1 / fps)
       }
     },
-    records, answer, together, sidekick, setOff, goToBed, cash, haul, treats, jet, water, nose, serenade,
+    records, answer, together, sidekick, flop, setOff, goToBed, cash, haul, treats, jet, water, nose, serenade,
     // What the crosshair is on right now.
     aimed() {
       const ray = gazeRay()

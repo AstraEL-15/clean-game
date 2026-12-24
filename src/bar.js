@@ -109,6 +109,8 @@ export function createBar(was) {
     warm: (much) => worse('cold', -much),
     // A fall, and what helps with that: a plaster, a friend, or a night in bed.
     bruise: (much) => worse('bruised', much),
+    // A friend rubbed him foamy again.
+    foam: grow,
     heal: (much) => worse('bruised', -much),
     // A whole night of it. Nobody wakes up fed or washed, though.
     sleep() {

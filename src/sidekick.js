@@ -341,6 +341,10 @@ export function createSidekick(game, { crew, lookedAt, loose, inside, grab, frie
       if (event.type === 'promoted') novel.note('rank', event.name)
       if (event.type === 'won') novel.note('boss', 'Cleaner')
       if (event.type === 'crash') novel.note('crash')
+      if (event.type === 'flopped') {
+        novel.note('flop')
+        if (here && met() && !writing) quiet = 0, talk('flopped', 8)
+      }
       if (event.type === 'finished' && session().clock().phase === 'night') novel.note('night')
       if (event.type === 'delivered' || event.type === 'tipped') if (it.doing === 'holds') comes()
     },

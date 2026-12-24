@@ -35,3 +35,7 @@ Measured right before that, the old town took 5.25 ms with 559,824 triangles.
 | family | 265 | 308,114 | 3.13 |
 | septic | 310 | 395,152 | 3.40 |
 | aquarium | 456 | 485,130 | 3.25 |
+
+## With falling and flopping (ticket 54)
+
+The town took 4.8 ms, measured four times, and the version before all of this took 4.9 right after that. Lying limp costs 0.1 ms per frame. The first flop, with loading the physics, had no frame longer than 23 ms.

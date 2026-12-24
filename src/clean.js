@@ -1,5 +1,6 @@
 // Clean himself: walking, jumping, looking, and two stretchy arms in big rubber gloves.
 import * as THREE from 'three'
+import { createBalance } from './limp.js'
 import { COLORS, Spring, box, clamp, ease, group, mesh, mix, smooth, toon } from './look.js'
 import { NoodleArm } from './noodle.js'
 import { pushOut } from './bump.js'
@@ -140,6 +141,7 @@ export function createClean(scene, camera) {
   let water = null // see swim.js: there is some, in a house full of it
   const him = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 } // where his eyes are, in there
   let rolling = 0 // how far he leans into a turn
+  const balance = createBalance()
   let strokes = 0
   const slide = createSlide()
   const light = createLightness() // how much he weighs
@@ -397,7 +399,7 @@ export function createClean(scene, camera) {
     // ride: { at, speed, lean, rattle, grip } while he sits in something that moves by itself. grip: what his right hand holds on to.
     // stands: he's standing up in it, or hanging on it. other: what his left hand holds on to.
     // hug(): asked every frame while he has something big in his arms. Says where on it each hand goes, and which way it faces.
-    update(dt, { walk, wipe, aimAt, reach, running, hosing, buddy: speaking = null, full, bare, hug, carry, show, ride, weary, scrubbing, calm, wobble, onStep, onLand, onHop, onBump }) {
+    update(dt, { sways = 0, walk, wipe, aimAt, reach, running, hosing, buddy: speaking = null, full, bare, hug, carry, show, ride, weary, scrubbing, calm, wobble, onStep, onLand, onHop, onBump }) {
       time += dt
       if (errand) {
         errand.left -= dt
@@ -417,6 +419,9 @@ export function createClean(scene, camera) {
       const fast = (walk.run ? RUN : WALK) * (1 - (walk.drag ?? 0))
       const wx = ((walk.x * cos + walk.z * sin) / Math.max(1, length)) * fast
       const wz = ((-walk.x * sin + walk.z * cos) / Math.max(1, length)) * fast
+      // The less soap there is, the more his legs disagree with him.
+      const swaying = balance.pass(dt, { off: ride || water || slide.on ? 0 : sways, moving: grounded ? Math.hypot(velocity.x, velocity.z) / WALK : 0 })
+      const [ox, oz] = [cos * swaying.push, -sin * swaying.push]
       if (ride) {
         for (const { place } of arms) place.add(ride.at).sub(body) // his hands come along, however fast that is
         body.copy(ride.at)
@@ -444,8 +449,8 @@ export function createClean(scene, camera) {
       for (let i = 0; i < steps && !ride && !swims; i++) {
         const h = dt / steps
         if (!slippery) {
-          velocity.x = ease(velocity.x, wx, grounded ? 13 : 4, h)
-          velocity.z = ease(velocity.z, wz, grounded ? 13 : 4, h)
+          velocity.x = ease(velocity.x, wx + ox, grounded ? 13 : 4, h)
+          velocity.z = ease(velocity.z, wz + oz, grounded ? 13 : 4, h)
         }
         body.x += velocity.x * h
         body.z += velocity.z * h
@@ -470,7 +475,7 @@ export function createClean(scene, camera) {
             velocity.y = 0
             const fell = peak - floor
             peak = floor
-            onLand(fell)
+            onLand(fell, velocity)
           }
         }
       }
@@ -519,7 +524,7 @@ export function createClean(scene, camera) {
       eye.copy(camera.position)
       if ((nodded -= dt) <= 0) nodding.target = 0
       nodding.update(dt)
-      camera.rotation.set(clamp(look.pitch + (calm ? 0 : nodding.value * wobble), -1.5, 1.5), look.yaw, Math.sin(stride) * 0.006 * bob * wobble + (ride && !calm ? ride.lean * wobble : 0) + rolling * wobble)
+      camera.rotation.set(clamp(look.pitch + (calm ? 0 : nodding.value * wobble), -1.5, 1.5), look.yaw, Math.sin(stride) * 0.006 * bob * wobble + (ride && !calm ? ride.lean * wobble : 0) + rolling * wobble - (calm ? 0 : swaying.roll * wobble))
       camera.updateMatrixWorld()
       right.set(1, 0, 0).applyQuaternion(camera.quaternion)
       forward.set(0, 0, -1).applyQuaternion(camera.quaternion)

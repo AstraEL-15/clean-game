@@ -256,6 +256,7 @@ export function createTogether({ game, scene, records, wordsFor, begin, packs, h
       waved.set(who, time)
       fives(who)
     }
+    if (['shove', 'drag', 'rub'].includes(what) && Array.isArray(more) && more[0] === id) game.flop.feels(what, more.slice(1))
     if (what === 'folk' && more?.at === game.at() && more.all && typeof more.all === 'object') folk = more.all
     if (what === 'point' && Array.isArray(more) && more.length === 3 && more.every(Number.isFinite)) {
       friends.point(who, more)
@@ -283,7 +284,9 @@ export function createTogether({ game, scene, records, wordsFor, begin, packs, h
     const { body, look: { yaw, pitch }, sliding } = clean
     const session = game.session()
     const busy = session.emergency(session.chosen())?.underway
-    const does = (reach ? DOES.reaches : 0) | (session.held() || game.home().holding ? DOES.carries : 0) | (session.carryingBin() ? DOES.hauls : 0) | (session.end() !== null ? DOES.lifts : 0) | (sliding ? DOES.slides : 0) | (busy ? DOES.busy : 0) | (free ? 0 : DOES.away) | (session.bare() ? DOES.bare : 0)
+    const does = (reach ? DOES.reaches : 0) | (session.held() || game.home().holding ? DOES.carries : 0) | (session.carryingBin() ? DOES.hauls : 0) | (session.end() !== null ? DOES.lifts : 0) | (sliding ? DOES.slides : 0) | (game.flop?.down ? DOES.limp : 0) | (game.flop?.unsteady(session.soap().left) > 0.3 ? DOES.sways : 0) | (busy ? DOES.busy : 0) | (free ? 0 : DOES.away) | (session.bare() ? DOES.bare : 0)
+    const lies = game.flop?.down ? game.flop.lies() : null
+    if (lies) return [...lies.slice(0, 3), yaw, pitch].map(round).concat(-1, does, lies.slice(3).map(round))
     return [body.x, body.y, body.z, yaw, pitch].map(round).concat(TOOLS.indexOf(tool), does, reach ? [reach.x, reach.y, reach.z].map(round) : [])
   }
 
@@ -306,13 +309,15 @@ export function createTogether({ game, scene, records, wordsFor, begin, packs, h
     },
     get look() { return look },
     nameFor,
+    // Who's lying around in here: { who, name, at }.
+    limp: () => (crew && !crew.over() ? crew.here().filter(({ pose: is }) => is && is[6] & DOES.limp).map(({ id: who, pose: is }) => ({ who, name: nameFor(who), at: aside.clone().set(is[0], is[1], is[2]) })) : []),
+    tell: (what, more) => crew && !crew.over() && crew.show(what, more),
     // Where everybody else in here stands, by who they are: { id: [x, z] }.
     spots: () => (crew && !crew.over() ? Object.fromEntries(crew.here().filter(({ pose: is }) => is).map(({ id: who, pose: is }) => [who, [is[0], is[2]]])) : {}),
     invite, join, leave, talkKey, voices, mic,
     code: () => code,
     crew: () => crew,
     body: (who) => friends.get(who),
-    nameFor,
     // He's somewhere else now, with a fresh session.
     entered(session, place) {
       folk = {}
