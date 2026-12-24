@@ -283,7 +283,7 @@ export function createTogether({ game, scene, records, wordsFor, begin, packs, h
     const { body, look: { yaw, pitch }, sliding } = clean
     const session = game.session()
     const busy = session.emergency(session.chosen())?.underway
-    const does = (reach ? DOES.reaches : 0) | (session.held() || game.home().holding ? DOES.carries : 0) | (session.carryingBin() ? DOES.hauls : 0) | (sliding ? DOES.slides : 0) | (busy ? DOES.busy : 0) | (free ? 0 : DOES.away) | (session.bare() ? DOES.bare : 0)
+    const does = (reach ? DOES.reaches : 0) | (session.held() || game.home().holding ? DOES.carries : 0) | (session.carryingBin() ? DOES.hauls : 0) | (session.end() !== null ? DOES.lifts : 0) | (sliding ? DOES.slides : 0) | (busy ? DOES.busy : 0) | (free ? 0 : DOES.away) | (session.bare() ? DOES.bare : 0)
     return [body.x, body.y, body.z, yaw, pitch].map(round).concat(TOOLS.indexOf(tool), does, reach ? [reach.x, reach.y, reach.z].map(round) : [])
   }
 
@@ -306,6 +306,8 @@ export function createTogether({ game, scene, records, wordsFor, begin, packs, h
     },
     get look() { return look },
     nameFor,
+    // Where everybody else in here stands, by who they are: { id: [x, z] }.
+    spots: () => (crew && !crew.over() ? Object.fromEntries(crew.here().filter(({ pose: is }) => is).map(({ id: who, pose: is }) => [who, [is[0], is[2]]])) : {}),
     invite, join, leave, talkKey, voices, mic,
     code: () => code,
     crew: () => crew,

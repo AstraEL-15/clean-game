@@ -1,5 +1,6 @@
 // Ms. Germaphobe's house: where every room, door and piece of furniture is, and what they all say. Plain data, no rules.
 import { createHouse } from './house.js'
+import { opens } from './sofa.js'
 
 // Her living room, in meters. The rest of the house is built onto it.
 export const LIVING_ROOM = {
@@ -76,6 +77,11 @@ export const BATHROOM = {
   toilet: { x: 0.5, z: 9.32 },
   sinks: { x: -0.73, z: 7.6 },
 }
+
+// Sofia wants to see the pool, and the next day she wants to go home. Her two ends, and how close is close enough.
+const trip = (x, z, radius) => ({ x, z, radius, lies: { a: [x - 0.95, z], b: [x + 0.95, z] } })
+const HOME = trip(-1, -2.24, 1.9)
+const AT_THE_POOL = trip(-11.2, 0.2, 2.4)
 
 export const GARAGE = {
   minX: -1, maxX: 3, minZ: -7.3, maxZ: -2.9,
@@ -160,6 +166,8 @@ export const HER_HOUSE = createHouse({
     'in the lint': [-3.08, 0.2, 7.76],
   },
 })
+
+export const SOFIAS_TRIP = { lies: HOME.lies, pays: 20, goals: { pool: AT_THE_POOL, home: HOME }, open: opens(HER_HOUSE) }
 
 // --- The doors. They open by themselves, so nobody has to touch a knob. ---
 

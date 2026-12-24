@@ -1,7 +1,7 @@
 // The customers: who they are, what they say, what they want done and what it pays. Plain data, no rules.
 // A new customer means a new entry here and a place to clean.
 import { AFTER } from './bigday.js'
-import { HER_HOUSE, NOSY } from './herhouse.js'
+import { HER_HOUSE, NOSY, SOFIAS_TRIP } from './herhouse.js'
 import { HER_FRIENDSHIP, HER_TEMPER } from './herchats.js'
 import { HER_DAY } from './herlines.js'
 import { HER_PROBLEMS } from './herproblems.js'
@@ -214,6 +214,21 @@ export const SOFIA = {
   pitch: 250,
   poked: ["SQUEAK! That was the plastic. It's always the plastic.", 'Nine years a sofa. Zero bottoms. I have a dream.', "There's something under my cushion, and it is NOT a pea."],
   found: ['AAH! My CUSHION! ...Oh, the two dollars. Take it. It pinches.'],
+  wants: ["Nine years I've been looking at that carpet. There's a POOL out there. I have HEARD it.", "Psst. Take me by the arm. Take me to the POOL. I want to see something bluer than her rules."],
+  tanned: ["I've had SUN. I've had WIND. I've had a DUCK. Take me home before I like it.", "Something is nesting in my left arm. Home, please."],
+  lifted: ["WHEEE! I'm off the FLOOR! ...Half of me is off the floor!", "Lift with your knees! ...Where ARE your knees?", 'Gentle! I have never been held!'],
+  together: ["Both ends! I'm a BRIDGE!", "Two of you! I feel like ROYALTY. Royalty with legs like bottle caps.", "Don't look down. ...I looked down. It's CARPET."],
+  halfway: ['One of you let GO! I felt that! In my LEFT!', "Hello? My other end? Come BACK!"],
+  alone: ['My other half is meeting every single crumb.', "It's fine. Drag me. I'm sure the floor is lovely. It TICKLES.", 'You know who carries sofas alone? NOBODY. You are doing GREAT.'],
+  ride: ["Is this what LEGS are like?", 'Left! No, YOUR left! No, the OTHER your left!', "I can see the TOP of things!", 'Nobody sneeze.'],
+  carried: ['HEE! Not while I am in the AIR!', 'SQUEAK! That was ME this time.'],
+  door: ["It's a door! Breathe in! EVERYBODY breathe in!", "I'm thin. I'm a bench. I'm a very thin BENCH."],
+  tugged: ["I'm a SOFA! Not an ACCORDION!", 'One of you is fast and one of you is WRONG!', "I'm getting LONGER! Is that ALLOWED?"],
+  tipped: ["And now I'm a BED.", "I'm fine! I've always wanted to see the ceiling!", 'TIMBERRR! ...Do sofas say that?'],
+  dropped: ['Oof. Here? Here is fine. I live HERE now.', 'My feet! All four of them!'],
+  squashed: ['SOMEBODY SAT ON ME! ...Oh. You walked. It still COUNTS.', 'A bottom?! No. A foot. Close ENOUGH!'],
+  pool: ["It's so BLUE. Is it always this blue? I'm going to cry. I'm wrapped in plastic, nobody will know.", 'The POOL! Put me down. Leave me. Tell Pump-ernickel he was RIGHT.'],
+  home: ['Home! Did anybody miss me? ...Grandpa? ...He nodded. I saw it.', "I've got a tan line. It's shaped like Clean's hands."],
   wiped: ["Ooh. Do my arms. I've got two."],
   sprayed: ["It just rolls right off me. Like compliments."],
   vacuumed: ["Careful! That's my OUTFIT!"],
@@ -421,6 +436,7 @@ export const JOBS = {
         mess,
         grown: Object.fromEntries(more.filter(({ grown }) => grown).map(({ id, grown }) => [id, grown])),
         room: HER_HOUSE,
+        sofa: SOFIAS_TRIP,
         things: makeTissues(seed),
         surfaces: spoilable(this.id, mess.glitter, [
           { id: 'table', ...TABLE, dirt: mess.table.dirt, sticky: mess.table.sticky, lines: TABLETHA.whileCleaning },

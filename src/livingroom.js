@@ -1,7 +1,8 @@
 // Ms. Germaphobe's living room, and everyone who is stuck in it with her. Everything is wrapped in something.
 import * as THREE from 'three'
 import { COLORS, GooglyEye, Spring, box, clamp, ease, group, lumpy, mesh, painting, toon } from './look.js'
-import { HER_HOUSE, LIVING_ROOM } from './herhouse.js'
+import { HER_HOUSE, LIVING_ROOM, SOFIAS_TRIP } from './herhouse.js'
+import { createBend, longBox } from './couch.js'
 import { GRANDPA, PLANTHONY, PUMP, SHOES, SOFIA } from './jobs.js'
 import { LOUD, bubbleWrap, cappedLamp, framed, plastic, sign, soapShelf } from './sterile.js'
 import { porthole, repeat, shell, sunbeam, tiles, townView } from './walls.js'
@@ -143,6 +144,7 @@ export function createLivingRoom(root) {
   add(soaps)
 
   // --- Sofia, a sofa who has never been sat on ---
+  let couch
   {
     const cloth = painting(256, 256, (g) => {
       g.fillStyle = '#ff8a5c'
@@ -189,21 +191,26 @@ export function createLivingRoom(root) {
       mesh(new THREE.CapsuleGeometry(0.012, 0.18, 4, 8).rotateZ(Math.PI / 2), toon(0xd8345f), [0, 0, 0], [0, 0, 0], { cast: false }),
     )
     mouth.position.set(0, 0.76, -0.155)
-    const sofa = group(
-      wrapped(box(2.1, 0.26, 0.86, 0.07, 0.008), fabric(5, 0.7), [0, 0.21, 0]),
-      wrapped(box(2, 0.66, 0.28, 0.12, 0.01), fabric(4.4, 1.5), [0, 0.69, -0.31]),
+    const long = [
+      wrapped(longBox(2.1, 0.26, 0.86, 0.07), fabric(5, 0.7), [0, 0.21, 0]),
+      wrapped(longBox(2, 0.66, 0.28, 0.12), fabric(4.4, 1.5), [0, 0.69, -0.31]),
+    ]
+    const short = [
       ...[-1, 1].map((side) => wrapped(box(0.24, 0.56, 0.88, 0.11, 0.008), fabric(0.6, 1.2), [side * 0.99, 0.36, 0])),
       ...[-1, 1].flatMap((x) => [-1, 1].map((z) => mesh(new THREE.CylinderGeometry(0.045, 0.03, 0.09, 14), gold, [x * 0.92, 0.045, z * 0.33]))),
       ...flaps, ...eyes, mouth,
-    )
+    ]
+    const sofa = group(...long, ...short)
     sofa.position.set(-1, 0, minZ + 0.46)
     add(sofa)
     const squash = new Spring(1, 210, 8)
     const lift = new Spring(0, 120, 8)
     let lifted = 0
     let talking = 0
+    let breath = 0
+    let ducks = 0
     talkers.push([SOFIA, (open) => (talking = open)])
-    pokeables.push({
+    const poke = {
       who: SOFIA, center: new THREE.Vector3(-1, 0.72, minZ + 0.42), radius: 0.62,
       react(world) {
         squash.speed = -3
@@ -211,19 +218,35 @@ export function createLivingRoom(root) {
         world.sound.squeak(9)
         world.sound.giggle(300)
       },
-    })
-    nooks.push({
+    }
+    pokeables.push(poke)
+    const nook = {
       id: 'under Sofia', who: SOFIA, words: 'look under the cushion',
       center: new THREE.Vector3(-0.57, 0.46, minZ + 0.6), radius: 0.4,
       from: new THREE.Vector3(-0.57, 0.52, minZ + 0.62),
       open: () => (lifted = 1.6),
       // There's a lump in it, and it fidgets.
       restless: (on) => (flaps[1].userData.lump = on),
-    })
+    }
+    nooks.push(nook)
+    // What it takes to carry her: see sofatrip.js.
+    couch = {
+      home: [new THREE.Vector3(-1.95, 0, minZ + 0.46), new THREE.Vector3(-0.05, 0, minZ + 0.46)], goals: SOFIAS_TRIP.goals,
+      root: sofa, bend: createBend(long, short), react: poke.react,
+      squash: (hard) => (squash.speed = hard),
+      breathe: (much, low) => ([breath, ducks] = [much, low]),
+      // What you can poke, and what's under her cushion, come along.
+      moves(root, middle) {
+        root.updateMatrixWorld()
+        poke.center.set(middle.x, 0.72 + root.position.y, middle.z)
+        root.localToWorld(nook.center.set(0.43, 0.46, 0.14))
+        root.localToWorld(nook.from.set(0.43, 0.52, 0.16))
+      },
+    }
     dancers.push(() => (squash.speed = -2.6))
     updates.push((dt, t, world) => {
       const tall = clamp(squash.update(dt), 0.7, 1.3)
-      sofa.scale.set(1 + (1 - tall) * 0.3, tall, 1 + (1 - tall) * 0.3)
+      sofa.scale.set(1 + (1 - tall) * 0.3, tall + breath * 0.1 - ducks, 1 + (1 - tall) * 0.3 - breath * 0.24)
       lifted = Math.max(0, lifted - dt)
       lift.target = lifted > 0 ? 0.85 : 0
       const fidget = flaps[1].userData.lump && !world.calm ? Math.max(0, Math.sin(t * 1.1) - 0.86) * 0.9 * Math.abs(Math.sin(t * 13)) : 0
@@ -475,6 +498,7 @@ export function createLivingRoom(root) {
     pokeables,
     nooks,
     dancers,
+    couch,
     talk: (speaker, open) => talkers.forEach(([who, set]) => set(who === speaker ? open : 0)),
     colliders: [
       { minX: -2.12, maxX: 0.12, minZ, maxZ: -1.78 }, // Sofia

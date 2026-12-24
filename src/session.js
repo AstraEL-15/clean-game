@@ -12,6 +12,7 @@ import { THANKS, createRival } from './rival.js'
 import { worksFor } from './homes.js'
 import { SPECIALS } from './specials.js'
 import { createTossing } from './tossing.js'
+import { createSofa } from './sofa.js'
 import { createTrash } from './trash.js'
 import { TOOLS, createWorker, plain, recall } from './worker.js'
 
@@ -44,10 +45,11 @@ const LYING_AROUND = Object.keys(TOOLS).filter((tool) => tool !== 'washer') // n
 // folks: who might become a friend, by the name of their house: see friendship.js.
 // emergency: { task, starts, grows } if it gets bigger by itself. Surfaces that come after it say so: after: the task. turned: what's different about them if it got as big as it gets.
 // room: the walls, the bin and the bed. water: whether it's full of that.
+// sofa: somebody big who wants to be carried, once the first job here is done: { lies, goals: { pool, home }, pays, open }, see sofa.js. Each goal is { x, z, radius, lies }, and lies is how she ends up there.
 // practice: how many chores Clean has ever finished, if no save says so.
 // saved: what save() gave last time, if there was a last time.
 // pockets: what pockets() gave in the place he just came from. It wins over anything saved here.
-export function createSession({ surfaces, things, room, snacks = [], calls = [], tools = LYING_AROUND, job, cash = [], problems = [], houses = {}, folks = {}, practice = 0, saved, pockets, random }) {
+export function createSession({ surfaces, things, room, snacks = [], calls = [], tools = LYING_AROUND, job, cash = [], problems = [], houses = {}, folks = {}, sofa: trip = null, practice = 0, saved, pockets, random }) {
   const own = { ...plain(saved), ...plain(pockets) }
   // Everybody who's working here. The first one is whoever has always been here, and the others can come and go.
   const loot = Object.values(houses).map(({ treasure }) => treasure)
@@ -239,6 +241,33 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
   let bearer = null // who has him in their arms
   const carries = (who) => bearer === who && trash.carried()
 
+  // Somebody who's as long as two people, and where she wants to go. She pays once a day.
+  const sofa = trip && createSofa({ ...trip, goal: null, saved: plain(saved?.sofa) })
+  let heads = trip?.goals[plain(saved?.sofa).heads] ? saved.sofa.heads : 'pool'
+  let treated = recall(plain(saved?.sofa).treated, 0) // the day she last got where she wanted to be
+  const sofaWants = () => (trip && jobs[job?.id] === 'done' && day > treated ? heads : null)
+  function hauls(dt, at, others) {
+    if (!sofa) return
+    if (at) sofa.at(ME, ...at)
+    for (const [who, spot] of Object.entries(others)) sofa.at(who, ...spot)
+    sofa.aim(trip.goals[sofaWants()] ?? null)
+    for (const { type } of sofa.pass(dt, { decides: !led.place })) {
+      if (type === 'arrives' && !sofa.carried()) continue
+      did(FIRST, type === 'tips' ? 'tipped' : 'delivered', ...(type === 'tips' ? [sofa.save()] : [heads]))
+      if (type === 'tips') tell({ type: 'tipped' })
+      else delivered(heads)
+    }
+  }
+  function delivered(where) {
+    if (sofaWants() !== where) return
+    treated = day
+    heads = where === 'pool' ? 'home' : 'pool'
+    sofa.tip()
+    sofa.put(trip.goals[where].lies)
+    pay(trip.pays)
+    tell({ type: 'delivered', to: where, amount: trip.pays })
+  }
+
   // Sticky dirt has to be nearly gone too, or the desk would forgive jam nobody sprayed.
   // And a surface that keeps getting dirty is never done.
   const nearlyDone = (grid) =>
@@ -331,8 +360,9 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
   const remembered = (some, how = remember) => Object.fromEntries(some.map(([id, grid]) => [id, how(grid)]))
 
   // Time goes by for the place itself.
-  function passHere(dt, { paused = false, busy = false, waits = false } = {}) {
+  function passHere(dt, { paused = false, busy = false, waits = false, at = null, others = {} } = {}) {
     tossing.pass(dt)
+    if (!paused) hauls(dt, at, others)
     if (!paused) for (const [id, left] of up) left > dt ? up.set(id, left - dt) : up.delete(id)
     if (!paused && !busy) listen(dt)
     if (!paused) boss.pass(dt, stall, led.place)
@@ -449,6 +479,19 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
     },
     putBack: (who) => void (carries(who) && trash.putBack()),
     curb: (who) => void (carries(who) && toTheCurb()),
+    end(who, [end], final) {
+      const by = sofa?.by(end)
+      if (!sofa || (by && by !== who && !final)) return false
+      if (by && by !== who) sofa.letGo(by)
+      sofa.take(who, end)
+    },
+    letsGo: (who, [where]) => void (sofa?.letGo(who) && where && !sofa.carried() && sofa.put(where)),
+    tipped(who, [where]) {
+      sofa?.tip()
+      sofa?.put(where)
+      tell({ type: 'tipped' })
+    },
+    delivered: (who, [where]) => void (sofa && delivered(where)),
     ate(who, [id]) {
       const snack = larder.find((each) => each.id === id)
       if (snack) eaten(who, snack)
@@ -509,7 +552,7 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
     }
   }
   // The town the way somebody else has it. What's in his pockets has nothing to do with that.
-  function adopt({ town, loose, bin, snacks: left, dirt, trouble, fight }, name) {
+  function adopt({ town, loose, bin, sofa: hers, snacks: left, dirt, trouble, fight }, name) {
     const known = (by) => (by === name ? ME : by)
     const had = grids.size
     if (town) {
@@ -537,6 +580,17 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
       trash.now(bin.full, Boolean(bin.by))
       tookOut = bin.out
       bearer = known(bin.by)
+    }
+    if (hers && sofa) {
+      const [mine, others] = [sofa.now(), hers.by.map((by) => by && known(by))]
+      // As long as somebody moves her, she's never in quite the same spot twice.
+      if (Math.max(...['a', 'b'].map((end) => Math.hypot(mine[end][0] - hers[end][0], mine[end][1] - hers[end][1]))) > (sofa.carried() ? 0.6 : 0.02)) sofa.put(hers)
+      others.forEach((by, end) => {
+        if (sofa.by(end) === by) return
+        if (sofa.by(end)) sofa.letGo(sofa.by(end))
+        if (by) sofa.letGo(by), sofa.take(by, end)
+      })
+      ;[heads, treated] = [hers.heads, hers.treated]
     }
     if (left) larder = snacks.filter(({ id }) => left.includes(id))
     for (const [id, clean] of Object.entries(plain(dirt))) if (clean === 1 && grids.has(id) && !grids.get(id).finished) finish(grids.get(id))
@@ -676,6 +730,19 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
       // How full the bin is, from 0 to 1. A full one can be carried to the curb and emptied there.
       binFullness: trash.fullness,
       carryingBin: () => carries(who),
+      // The sofa: who has which end of her, and where she'd like to go. Null where there is none.
+      sofa: () => sofa && { ...sofa.now(), by: [0, 1].map((end) => (sofa.by(end) === who ? 'me' : sofa.by(end) === ME ? 'they' : sofa.by(end))), wants: sofaWants(), carry: jobs[job?.id] === 'done', tugs: sofa.tugs(who), load: sofa.load(who), pace: sofa.pace(who) },
+      end: () => sofa?.holds(who) ?? null,
+      takeEnd(end) {
+        if (!sofa || jobs[job?.id] !== 'done' || !sofa.take(who, end)) return false
+        did(who, 'end', end)
+        return true
+      },
+      letGo() {
+        if (!sofa?.letGo(who)) return false
+        did(who, 'letsGo', sofa.save())
+        return true
+      },
       liftBin() {
         const coming = swallows && tossing.list().some(({ goes, state }) => goes === 'basket' && state === 'flying')
         if (coming || tossing.held(who) || !trash.lift()) return false
@@ -1043,6 +1110,7 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
         stocked: day,
         loose: tossing.save(),
         bin: { full: trash.fullness(), out: tookOut },
+        ...(sofa && { sofa: { ...sofa.save(), heads, treated } }),
         surfaces: remembered([...grids], sharp ? describe : remember),
       }),
       // The part of that which stays when the first room is messed up again for fun.
@@ -1068,9 +1136,10 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
     // busy: something is going on here that nobody should phone in the middle of. A fight goes on, though.
     // load: how heavy whatever is in his arms is, from 0 to 1. Whoever joined passes only their own time.
     // waits: somebody else is in the middle of something, so the morning isn't coming yet.
+    // at: where he stands, [x, z], and others: where everybody else does, by name. Only whoever carries a sofa needs that.
     // goesOn: with friends around, nothing stops because he's looking at a menu.
-    pass(dt, { paused = false, busy = false, load = 0, waits = false, goesOn = false } = {}) {
-      passHere(dt, { paused: paused && !goesOn, busy, waits })
+    pass(dt, { paused = false, busy = false, load = 0, waits = false, goesOn = false, at = null, others = {} } = {}) {
+      passHere(dt, { paused: paused && !goesOn, busy, waits, at, others })
       first.pass(dt, { paused, load, wet: underwater })
     },
     // Somebody else comes in to help. was: what they have with them, see theirs(). Gives them everything they can do here, or null if that name is taken.
@@ -1086,6 +1155,7 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
       if (!one) return null
       tossing.drop(who)
       if (bearer === who) trash.putBack()
+      sofa?.letGo(who)
       crew.delete(who)
       news.delete(who)
       larder = larder.filter(({ id }) => !plates.has(id) || !everybodyHad(id))
@@ -1108,6 +1178,7 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
     // name: what he's called over there.
     checkup: (name) => ({
       town: ofTown(), loose: tossing.now((by) => (by === ME ? name : by)), bin: { full: trash.fullness(), out: tookOut, by: !trash.carried() ? null : bearer === ME ? name : bearer }, snacks: larder.map(({ id }) => id),
+      ...(sofa && { sofa: { ...sofa.save(), heads, treated, by: [0, 1].map((end) => (sofa.by(end) === ME ? name : sofa.by(end))) } }),
       trouble: Object.fromEntries(problems.filter(({ id, house }) => house === job?.id && emergencies.has(id)).map(({ id }) => [id, emergencies.get(id).save()])),
       fight: boss.how(),
       dirt: Object.fromEntries([...grids].filter(([, { deep }]) => !deep).map(([id, grid]) => [id, grid.finished ? 1 : Math.min(0.9999, ...short([howClean(grid)]))])),

@@ -36,6 +36,7 @@ import { createSprayBottle, createVacuum } from './tools.js'
 import { createBathroom, createBedroom, createLanding } from './upstairs.js'
 import { createSmallTalk } from './smalltalk.js'
 import { createHighFive } from './highfive.js'
+import { createSofaTrip } from './sofatrip.js'
 
 const JOB = JOBS.germaphobe
 
@@ -160,6 +161,7 @@ export function createGermaphobePlace(game) {
     const from = her.center.add(new THREE.Vector3(-0.35, 0.3, 0.6))
     return here() === 'outside' && !life.outdoors ? frontDoor.clone() : here() === 'outside' ? from : inside.wayTo(from)
   }
+  const trip = createSofaTrip(game, { couch: rooms.living.couch, roots, house: HER_HOUSE, ready: () => ready() && !raging() && !bigDay.busy })
   const highFive = createHighFive(game, { id: JOB.id, her, scene, hop: () => here() === 'living' && dancers.forEach((dance) => dance(1)) })
   const talk = createSmallTalk(game, { id: JOB.id, who: GERMAPHOBE, body: her, scene, out: handsOver, best: highFive.steps })
   const life = createLife(HER_HOUSE, { habits: HER_HABITS, random: Math.random, paths: createPaths(HER_HOUSE, HER_SIZE) })
@@ -410,7 +412,7 @@ export function createGermaphobePlace(game) {
     // What's in his way with his feet at y. The living room has its own, closer-fitting boxes.
     blocks: (y) => [
       fire.collider,
-      ...(y < 2 ? [...rooms.living.colliders, { minX: -1.7, maxX: -0.3, minZ: -1.4, maxZ: -0.6 }, bin.collider] : []),
+      ...(y < 2 ? [...(trip.away ? rooms.living.colliders.slice(1) : rooms.living.colliders), { minX: -1.7, maxX: -0.3, minZ: -1.4, maxZ: -0.6 }, bin.collider] : []),
       ...HER_HOUSE.blocks(y).filter((solid) => !LIVING_ROOM.solids.includes(solid)),
     ],
     chores: {
@@ -447,8 +449,10 @@ export function createGermaphobePlace(game) {
     },
     wayTo: inside.wayTo,
     // Whatever fills both his arms, if it isn't Dustin.
-    get armful() { return [pool.armful, flood.armful].find(({ holding }) => holding) ?? fire.armful },
+    get armful() { return [trip.armful, pool.armful, flood.armful].find(({ holding }) => holding) ?? fire.armful },
+    hears: trip.hears,
     leave() {
+      trip.drop()
       Object.values(dramas).forEach((drama) => drama.reset())
       bigDay.reset()
       highFive.reset()
@@ -486,6 +490,7 @@ export function createGermaphobePlace(game) {
       return {
         ...setup,
         show() {
+          trip.show()
           // Whatever she was up to while he was away. The first time, she's waiting for him.
           pool.show()
           flood.show()
@@ -558,6 +563,8 @@ export function createGermaphobePlace(game) {
       aimedAtHer = Boolean(talking)
       const nook = !talking && !screen.talking && inside.nookAt(ray, far)
       if (nook) return nook
+      const end = !talking && !screen.talking && trip.hand(ray, far)
+      if (end) return end
       if (talking) return { words: highFive.busy ? '' : screen.talking ? 'go on' : `talk to ${GERMAPHOBE.name}`, run: chat }
       return null
     },
@@ -622,7 +629,7 @@ export function createGermaphobePlace(game) {
       if (screen.talking) return null
       if (!ready()) return her.center.setY(1.56)
       if (fuming > 0 && (talk.boils || talk.close)) return her.center.setY(her.center.y + 0.5)
-      const hot = fire.guide() ?? pool.guide() ?? flood.guide() ?? bigDay.guide()
+      const hot = trip.guide() ?? fire.guide() ?? pool.guide() ?? flood.guide() ?? bigDay.guide()
       if (hot || raging()) return hot
       if (seeking > 0 && session().chosen()) {
         const spot = whereIs(session().chosen())
@@ -643,7 +650,7 @@ export function createGermaphobePlace(game) {
       seeking = Math.max(0, seeking - dt)
       fuming = Math.max(0, fuming - dt)
       live(dt)
-      const drawn = inside.look(dt, { flying: [...things.filter(({ state }) => state === 'flying'), ...flood.trail], residents: life.speed ? [{ ...life.at, outdoors: life.outbound }] : [], mouth, time })
+      const drawn = inside.look(dt, { flying: [...things.filter(({ state }) => state === 'flying'), ...flood.trail], residents: [...(life.speed ? [{ ...life.at, outdoors: life.outbound }] : []), ...trip.visitor], mouth, time })
       fire.update(dt, time, { mouth, drawn })
       pool.update(dt, time, { drawn })
       flood.update(dt, time, { mouth, drawn })
@@ -651,6 +658,7 @@ export function createGermaphobePlace(game) {
       her.root.visible = bigDay.busy ? drawn.includes('living') : pool.busy ? pool.drags || drawn.includes('outside') : day.rooms().some((name) => drawn.includes(name))
       if (!pool.busy && !bigDay.busy) day.update(dt, time, { busy: highFive.busy, loud: her.root.visible && Math.hypot(life.at.x - clean.body.x, life.at.z - clean.body.z) < 6 })
       highFive.update(dt, time, { calm, lookAt, mouth })
+      trip.update(dt, time, { near: room === 'living' && !raging() })
       inside.glow(dt, bigDay.dark)
       if (room === 'hallway') rooms.hallway.walk(dt, clean.body, () => screen.busy || say(MISTY, 'passed', false), world)
       else rooms.hallway.forget()

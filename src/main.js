@@ -1731,6 +1731,10 @@ function tick(dt) {
       home.solved(event.problem)
       continue
     }
+    if (event.type === 'tipped' || event.type === 'delivered') {
+      home.hears?.(event)
+      continue
+    }
     if (event.type === 'changed') {
       changed(event)
       continue
@@ -1820,7 +1824,7 @@ function tick(dt) {
 
   if (free() && (unsaved += dt) > 5) save()
   const load = haul.holding ? 0.8 : armful()?.weight ?? 0
-  session.pass(dt, { paused: !free() || screen.talking, busy: home.staged?.(), load, goesOn: together.on, waits: together.waits })
+  session.pass(dt, { paused: !free() || screen.talking, busy: home.staged?.(), load, goesOn: together.on, waits: together.waits, at: [clean.body.x, clean.body.z], others: together.spots() })
   if (haul.holding && !session.carryingBin()) haul.reset() // a friend was faster
   together.pass(dt, { tool, free: playing, reach: hosing ? jet.lands && water.to : wipe ? wipe.at : null })
   if (home.wet?.() && session.rinse() > 0.03) {

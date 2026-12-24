@@ -8,7 +8,7 @@ import { createDuster, createLance, createSprayBottle, createVacuum } from './to
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
 export const TOOLS = ['rag', 'spray', 'vacuum', 'duster', 'washer']
-export const DOES = { reaches: 1, carries: 2, hauls: 4, slides: 8, busy: 16, away: 32, bare: 64 }
+export const DOES = { reaches: 1, carries: 2, hauls: 4, slides: 8, busy: 16, away: 32, bare: 64, lifts: 128 }
 const WAVES_FOR = 2.2
 const POINTS_FOR = 5
 const BEHIND = 9 // how quickly they catch up with where they are by now
@@ -144,13 +144,13 @@ function somebody(name, look) {
       him.sleep = is('away') ? 0.85 : 0
 
       const tool = TOOLS[held]
-      const busy = is('hauls') || is('carries')
+      const busy = is('hauls') || is('carries') || is('lifts')
       rag.visible = tool === 'rag' && !busy && !is('bare')
       bottle.bottle.visible = tool === 'spray' && !busy
       pole.lance.visible = tool === 'washer' && !busy
       load.visible = is('hauls')
       const [right, left] = him.hands
-      if (is('hauls')) for (const [each, side] of [[right, -1], [left, 1]]) each.set(side * 0.21, 0.6, 0.42)
+      if (is('hauls') || is('lifts')) for (const [each, side] of [[right, -1], [left, 1]]) each.set(side * 0.21, 0.6, 0.42)
       else if (is('carries')) right.set(-0.16, 0.72, 0.42)
       const reaches = is('reaches') && Number.isFinite(rx)
       if (reaches) {

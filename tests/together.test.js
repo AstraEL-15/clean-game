@@ -307,3 +307,95 @@ test('somebody who misses the start of a fire or a fight is told how it goes, an
   two.adopt(JSON.parse(JSON.stringify(one.checkup('one'))), 'two')
   assert.equal(two.boss().state, 'frenzy')
 })
+
+// --- A sofa for two ---
+const lies = { a: [-2, 0], b: [-0.1, 0] }
+const sofa = { lies, pays: 20, goals: { pool: { x: 2, z: 0, radius: 1.3, lies: { a: [1.05, 0], b: [2.95, 0] } }, home: { x: -1.05, z: 0, radius: 1.3, lies } } }
+const withSofa = (more) => atAunts({ sofa, saved: { jobs: { aunt: 'done' } }, ...more })
+// Both of them walk with it, and each computer knows where both of them are.
+function carry({ ellie, sam, tell }, from, to, seconds = 2) {
+  for (let t = 0; t <= seconds; t += 0.05) {
+    const spot = (who) => from[who].map((value, i) => value + (to[who][i] - value) * Math.min(1, t / seconds))
+    ellie.pass(0.05, { at: spot('ellie'), others: { sam: spot('sam') } })
+    sam.pass(0.05, { at: spot('sam'), others: { ellie: spot('ellie') } })
+    tell()
+  }
+}
+const near = (p, q, far = 0.15) => assert.ok(Math.hypot(p[0] - q[0], p[1] - q[1]) < far, `${p} and ${q}`)
+
+test('they take an end each, and the sofa is in the same spot at both computers', () => {
+  const both = withSofa()
+  const { ellie, sam, tell } = both
+  sam.follows({ place: true })
+  assert.equal(ellie.takeEnd(0), true)
+  tell()
+  assert.equal(sam.takeEnd(0), false, 'she has that one')
+  assert.equal(sam.takeEnd(1), true)
+  tell()
+  assert.deepEqual([ellie.end(), sam.end()], [0, 1])
+  assert.deepEqual([ellie.sofa().by, sam.sofa().by], [['me', 'sam'], ['ellie', 'me']])
+  carry(both, { ellie: [-2.85, 0], sam: [0.75, 0] }, { ellie: [-2.85, 2], sam: [0.75, 2] })
+  near(ellie.sofa().a, sam.sofa().a)
+  near(ellie.sofa().b, [-0.1, 2], 0.3)
+})
+
+test('two of them grab the same end at once, and only one of them has it', () => {
+  const { ellie, sam, tell } = withSofa()
+  ellie.takeEnd(1)
+  sam.takeEnd(1)
+  tell()
+  assert.deepEqual([ellie.end(), sam.end()], [1, null])
+})
+
+test('it pays both of them when she gets there, once a day, and the next day she wants to go back', () => {
+  const both = withSofa()
+  const { ellie, sam, tell } = both
+  sam.follows({ place: true, town: true })
+  assert.equal(ellie.sofa().wants, 'pool')
+  const had = [ellie.money(), sam.money()]
+  ellie.takeEnd(0)
+  sam.takeEnd(1)
+  tell()
+  carry(both, { ellie: [-2.85, 0], sam: [0.75, 0] }, { ellie: [0.4, 0], sam: [3.5, 0] })
+  assert.deepEqual([ellie.money() - had[0], sam.money() - had[1]], [20, 20])
+  assert.ok(types(sam.takeEvents()).includes('delivered') && types(ellie.takeEvents()).includes('delivered'))
+  assert.deepEqual([ellie.end(), sam.end(), ellie.sofa().wants, sam.sofa().wants], [null, null, null, null])
+  near(sam.sofa().a, [1.05, 0], 0.01)
+  const reloaded = createSession(setup({ job, problems, houses, sofa, saved: JSON.parse(JSON.stringify(ellie.save())) }))
+  assert.equal(reloaded.sofa().wants, null, 'closing the game is no way to get paid twice')
+  for (const who of [ellie, sam]) who.happened('kim', ['slept', 2, null])
+  assert.deepEqual([ellie.sofa().wants, sam.sofa().wants], ['home', 'home'])
+})
+
+test('one of them goes home in the middle of it, and the other one still has their end', () => {
+  const both = withSofa()
+  const { ellie, sam, tell } = both
+  ellie.takeEnd(0)
+  sam.takeEnd(1)
+  tell()
+  ellie.leave('sam')
+  assert.deepEqual([ellie.end(), ellie.sofa().by], [0, ['me', null]])
+})
+
+test('whoever comes in later finds the sofa where it is, and who has it', () => {
+  const { ellie, sam } = withSofa()
+  ellie.takeEnd(0)
+  for (let i = 0; i < 40; i++) ellie.pass(0.05, { at: [-2.6 - i * 0.05, 1] })
+  sam.adopt(JSON.parse(JSON.stringify(ellie.checkup('ellie'))), 'sam')
+  near(sam.sofa().a, ellie.sofa().a, 0.02)
+  assert.deepEqual(sam.sofa().by, ['ellie', null])
+})
+
+test('she stays there in a save, an older save knows nothing about her, and before the first job is done she sits still', () => {
+  const { ellie } = withSofa()
+  ellie.takeEnd(1)
+  for (let i = 0; i < 40; i++) ellie.pass(0.05, { at: [0.5, i * 0.05] })
+  const again = createSession(setup({ job, problems, houses, sofa, saved: JSON.parse(JSON.stringify(ellie.save())) }))
+  near(again.sofa().b, ellie.sofa().b, 0.02)
+  assert.equal(again.end(), null)
+  const old = createSession(setup({ job, problems, houses, sofa, saved: { jobs: { aunt: 'done' }, day: 4 } }))
+  assert.deepEqual([old.sofa().a, old.sofa().wants], [[-2, 0], 'pool'])
+  const early = createSession(setup({ job, problems, houses, sofa }))
+  assert.deepEqual([early.takeEnd(0), early.sofa().wants], [false, null])
+  assert.equal(createSession(setup({ job })).sofa(), null, 'and most places have no such sofa')
+})
