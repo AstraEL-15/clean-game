@@ -29,12 +29,15 @@ export async function sitDown(browser, url, name, { save = {}, wide = 640, tall 
   const page = await context.newPage()
   page.setDefaultTimeout(12000)
   const oops = []
-  page.on('pageerror', (error) => oops.push(`${name}: ${error.stack?.split('\n').slice(0, 3).join(' | ')}`))
+  page.on('pageerror', (error) => oops.push(`${name}: ${error.message} ${error.stack?.split('\n').slice(0, 3).join(' | ')}`))
   page.on('console', (message) => message.type() === 'error' && !/Failed to load resource|WebSocket/.test(message.text()) && oops.push(`${name}: ${message.text().slice(0, 300)}`))
   await page.addInitScript((all) => { if (!localStorage.getItem('clean-game check in')) { localStorage.setItem('clean-game check in', '1'); for (const [what, data] of Object.entries(all)) localStorage.setItem(`clean-game ${what}`, JSON.stringify(data)) } }, save)
   if (before) await page.addInitScript(before)
   await page.goto(url)
-  await page.waitForFunction(() => window.testing && !document.getElementById('go').disabled, null, { timeout: 60000 })
+  await page.waitForFunction(() => window.testing && !document.getElementById('go').disabled, null, { timeout: 25000 }).catch((error) => {
+    console.log('the game never got going:', oops)
+    throw error
+  })
   const player = {
     name, page, oops,
     // Something the game knows, or can do. about: whatever it needs, as plain data.
