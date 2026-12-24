@@ -7,7 +7,7 @@ export const state = () => ({
   show: T.show?.on ?? null, beat: T.show && +T.show.film.seconds.toFixed(1), menu: on('menu'), story: on('story'), suds: on('trip'),
   title: document.getElementById('title').textContent, go: document.getElementById('go').textContent, watch: document.getElementById('watch').textContent,
   says: document.getElementById('says').classList.contains('on') ? document.getElementById('says').textContent : '', card: on('trip') ? document.getElementById('trip').textContent : '',
-  hud: ['aim', 'tools', 'energy', 'money', 'phone', 'list'].filter(on), knows: T.session().knowsStory(), focus: document.activeElement?.id,
+  hud: ['aim', 'tools', 'soap', 'money', 'phone', 'list'].filter(on), knows: T.session().knowsStory(), focus: document.activeElement?.id,
 })
 // Every line and card, with when it came, and how long the slowest step took.
 export function wholeThing() {

@@ -249,6 +249,7 @@ export function createPoolTrouble(game, { scene, her, life, day, basin, flowers,
     avoid: () => ['edge', 'lawn', ...(solved() ? [] : ['swim'])],
     middle: () => her.center,
     armful: {
+      weight: 1, // she soaked up a whole pool
       get holding() { return stage === 'held' },
       // Where she is in Clean's arms: like a hose with an opinion. Asked for every frame, right after the camera moved.
       hug() {

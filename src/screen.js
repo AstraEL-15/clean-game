@@ -1,10 +1,14 @@
 // Everything drawn on top of the game: speech, hints, the aiming ring and the menu.
 import { LETTERS, linger } from './talk.js'
+import { createSoapShow } from './soapshow.js'
+import { KINDS, iconOf, titleOf } from './treaticons.js'
+import { createWheel } from './wheel.js'
 
 const find = (id) => document.getElementById(id)
+const IN_VIEW = 4 // how many things from his pocket there's room for next to the soap
 
 // settings: { speed, volume, wobble } from last time. onSetting is told the name and the new value.
-export function createScreen({ settings, onStart, onStartOver, onSetting, onLetter, onWatch, onSkip }) {
+export function createScreen({ settings, calm, onStart, onStartOver, onSetting, onLetter, onWatch, onSkip }) {
   const says = find('says')
   const [who, words] = says.children
   const hint = find('hint')
@@ -15,8 +19,10 @@ export function createScreen({ settings, onStart, onStartOver, onSetting, onLett
   let hintTime = 0
   let paused = true
   const verb = find('verb')
-  const soap = find('energy')
-  let shownEnergy = -1
+  const soap = find('soap')
+  const bar = createSoapShow(soap, calm)
+  const wheel = createWheel(find('wheel'))
+  let shownSoap = -1
   const promotion = find('promotion')
   let promotionTime = 0
   let offered = ''
@@ -175,23 +181,31 @@ export function createScreen({ settings, onStart, onStartOver, onSetting, onLett
       if (amount < 1 && !now) delete slot.dataset.full
       else if (slot.dataset.full !== words) slot.dataset.full = words
     },
-    // The bar of soap that shows how much energy Clean has. mood: 'fine', 'tired', 'resting' or 'eating'.
-    energy(amount, mood) {
-      const percent = Math.round(amount * 200) / 2
-      if (percent !== shownEnergy) {
-        soap.style.setProperty('--energy', (shownEnergy = percent) / 100)
-        soap.setAttribute('aria-valuenow', Math.round(percent))
-      }
+    // The piece of soap: { left, most, hungry, dirty, cold, bruised, loaded }. mood: which face it makes. needs: a word about what would help, or ''.
+    // holds: he's chewing, and it grows with every bite instead.
+    soap(dt, now, { mood, needs = '', holds = false }) {
+      bar.update(dt, now, { holds, preview: wheel.open && wheel.chosen?.helps ? wheel.chosen.after : null })
+      const percent = Math.round(now.left * 100)
+      if (percent !== shownSoap) soap.setAttribute('aria-valuenow', (shownSoap = percent))
       if (soap.dataset.mood !== mood) soap.dataset.mood = mood
+      if (needs && soap.lastElementChild.textContent !== needs) soap.lastElementChild.textContent = needs
+      soap.classList.toggle('says', Boolean(needs))
+    },
+    soapBar: bar,
+    // Choosing something out of his pocket: see wheel.js.
+    wheel,
+    choosing(choices) {
+      choices ? wheel.show(choices) : wheel.hide()
+      document.body.classList.toggle('choosing', Boolean(choices))
     },
     // Whether that soap is made of gold.
     golden: (on) => soap.classList.toggle('golden', on),
     // Whether a pearl keeps an eye on his tools.
     wise: (on) => find('tools').classList.toggle('wise', on),
     // Whether there's a halo over it.
-    holy: (on) => find('energy').classList.toggle('holy', on),
+    holy: (on) => soap.classList.toggle('holy', on),
     // Whether somebody gave him some of theirs, which makes it a longer piece of soap.
-    longer: (on) => find('energy').classList.toggle('longer', on),
+    longer: (on) => soap.classList.toggle('longer', on),
     // What the name badge says about Clean.
     rank: (name) => (find('rank').textContent = name),
     promote(name) {
@@ -318,13 +332,22 @@ export function createScreen({ settings, onStart, onStartOver, onSetting, onLett
       const now = JSON.stringify([inside, ready])
       if (now === pocketed) return
       pocketed = now
-      pocket.hidden = !Object.keys(inside).length
-      for (const slot of pocket.querySelectorAll('[data-treat]')) {
-        const amount = inside[slot.dataset.treat] ?? 0
-        slot.hidden = !amount
-        slot.dataset.amount = amount > 1 ? amount : ''
-        slot.classList.toggle('ready', slot.dataset.treat === ready)
-      }
+      const kinds = KINDS.filter((kind) => inside[kind])
+      pocket.hidden = !kinds.length
+      // The one that helps comes first, and there's room for a few.
+      if (ready) kinds.sort((a, b) => (b === ready) - (a === ready))
+      const more = kinds.length > IN_VIEW ? kinds.length - IN_VIEW + 1 : 0
+      const slots = kinds.slice(0, more ? IN_VIEW - 1 : IN_VIEW).map((kind) => {
+        const slot = document.createElement('div')
+        slot.innerHTML = iconOf(kind)
+        slot.title = titleOf(kind)
+        slot.dataset.treat = kind
+        slot.dataset.amount = inside[kind] > 1 ? inside[kind] : ''
+        slot.classList.toggle('ready', kind === ready)
+        return slot
+      })
+      if (more) slots.push(Object.assign(document.createElement('b'), { textContent: `+${more}` }))
+      pocket.replaceChildren(pocket.firstElementChild, ...slots)
     },
 
     // The phone. call: { name, ringing, talking }, or null to put it away.

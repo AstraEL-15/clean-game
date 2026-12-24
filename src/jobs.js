@@ -401,7 +401,7 @@ export const JOBS = {
     words: 'Germs in the living room', // what the first job is called, once it's one of many
     problems: HER_PROBLEMS,
     friendship: HER_FRIENDSHIP,
-    house: { bonus: 50, treasure: 'golden soap' }, // for the day all of it is solved
+    house: { bonus: 50, treasure: 'golden soap', snack: 'safe cracker' }, // for the day all of it is solved
     perfect: { party: 'Go to the living room. NOW', prize: 'See what Vaultaire is hiding', back: 'AGAIN', all: 'PERFECT' }, // what the list says from then on
     cash: [
       { id: 'under Sofia', amount: 2 }, { id: 'behind Grandpa', amount: 5 }, { id: 'in Planthony', amount: 3 },
@@ -454,7 +454,7 @@ export const JOBS = {
     words: 'Gunk on the driveway',
     problems: FLOUNDER_PROBLEMS,
     friendship: FLOUNDER_FRIENDSHIP,
-    house: { bonus: 50, treasure: 'pearl' },
+    house: { bonus: 50, treasure: 'pearl', snack: 'kelp crisps' },
     perfect: { party: 'Go to the parlor. Bring your knees', prize: 'See who is snoring in Treasure Chester', back: 'AGAIN', all: 'PERFECT' },
     inside: {
       place: 'aquarium', goIn: 'swim inside', goOut: 'swim out',
@@ -507,7 +507,7 @@ export const JOBS = {
     words: 'Dust in the main hall',
     problems: SEPTIC_PROBLEMS,
     friendship: SEPTIC_FRIENDSHIP,
-    house: { bonus: 50, treasure: 'spare halo' },
+    house: { bonus: 50, treasure: 'spare halo', snack: 'holey donut' },
     perfect: { party: 'Go to the main hall. Leave your weight at the door', prize: 'See what is hanging over Master Watt', back: 'AGAIN', all: 'PERFECT' },
     cash: [{ id: 'in the slippers', amount: 2 }, { id: 'under Frankie', amount: 4 }, { id: 'behind Bon-sigh', amount: 3 }, { id: 'on Cloud Eight', amount: 6 }],
     walk: ["Auntie Septic's temple", 'Breathe in. Breathe out. Wipe your feet.'],
@@ -549,7 +549,7 @@ export const JOBS = {
     words: 'Red, all over the yard',
     problems: TREE_PROBLEMS,
     friendship: SLASHER_FRIENDSHIP,
-    house: { bonus: 50, treasure: 'spare arm' },
+    house: { bonus: 50, treasure: 'spare arm', snack: 'finger food' },
     perfect: { party: 'Go up to the net. Wear your good boots', prize: 'Shake the spare arm on the trunk', back: 'AGAIN', all: 'PERFECT' },
     inside: {
       place: 'treehouse', goIn: 'climb up into the tree', goOut: 'climb down to the yard', out: ['Down you go', 'One hand, one foot, one hand. ...That was not a foot.'],

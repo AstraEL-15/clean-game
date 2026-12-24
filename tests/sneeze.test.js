@@ -66,14 +66,14 @@ test('a sneeze is harmless: it costs nothing, picks nothing and only lands where
   const problems = [{ id: 'attic', house: 'aunt', pays: 25, tasks: ['later'] }]
   const carpet = { ...table, id: 'carpet', mess: 'crumbs' }
   const session = game([table, carpet, { ...table, id: 'later', problem: 'attic' }], { problems, job: { id: 'aunt', pays: 45, lends: [], tasks: ['table'] }, pockets: { jobs: { aunt: 'done' } } })
-  const before = [session.energy(), session.cleanliness('table')]
+  const before = [session.soap().left, session.cleanliness('table')]
   assert.equal(session.sneeze('table', [1, 1], 0.7), true)
   assert.equal(session.sneeze('carpet', [1, 1], 0.7), false)
   assert.equal(session.foamAt('carpet', 1, 1), 0)
   assert.equal(session.sneeze('later', [1, 1], 0.7), true)
   assert.equal(session.chosen(), null, 'that was not a decision')
   assert.equal(session.sneeze('no such thing', [1, 1], 0.7), false)
-  assert.deepEqual([session.energy(), session.cleanliness('table')], before)
+  assert.deepEqual([session.soap().left, session.cleanliness('table')], before)
   assert.deepEqual(session.takeEvents(), [])
 })
 

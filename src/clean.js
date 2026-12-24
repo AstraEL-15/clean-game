@@ -5,6 +5,7 @@ import { NoodleArm } from './noodle.js'
 import { pushOut } from './bump.js'
 import { BODY } from './swim.js'
 import { createSlide } from './slide.js'
+import { createHops } from './hops.js'
 import { createLightness } from './lightness.js'
 import { createDuster, createLance, createSprayBottle, createVacuum } from './tools.js'
 import { createGood } from './goods.js'
@@ -142,6 +143,7 @@ export function createClean(scene, camera) {
   let strokes = 0
   const slide = createSlide()
   const light = createLightness() // how much he weighs
+  const hops = createHops() // and when he gets to push off
   let top = null // how high his head goes before it hits something
   let flapping = 0
   const belly = { x: 0, z: -1 } // which way he slides
@@ -359,12 +361,14 @@ export function createClean(scene, camera) {
       flick = 1
       stretch = null
     },
-    // Says what it was: a 'hop', or a 'flap' if he was in the air already and weighs next to nothing.
+    // Says what it was: a 'hop', or a 'flap' if he was in the air already and weighs next to nothing. A bit too early, and it happens once he lands: see onHop.
     hop() {
       if (water || slide.on) return false
-      const up = light.hop(velocity.y, grounded)
-      if (up === null) return false
-      const flap = !grounded
+      const feet = grounded || hops.late
+      const up = light.hop(velocity.y, feet)
+      if (up === null) return hops.press(), false
+      const flap = !feet
+      hops.left()
       if (flap) flapping = 1
       velocity.y = up
       grounded = false
@@ -377,6 +381,7 @@ export function createClean(scene, camera) {
       if (water) return water.push(him, 0, up * 0.5, 0)
       velocity.y = up
       grounded = false
+      hops.left()
       dip.speed += 0.6
     },
     get grounded() { return grounded },
@@ -392,7 +397,7 @@ export function createClean(scene, camera) {
     // ride: { at, speed, lean, rattle, grip } while he sits in something that moves by itself. grip: what his right hand holds on to.
     // stands: he's standing up in it, or hanging on it. other: what his left hand holds on to.
     // hug(): asked every frame while he has something big in his arms. Says where on it each hand goes, and which way it faces.
-    update(dt, { walk, wipe, aimAt, reach, running, hosing, buddy: speaking = null, full, bare, hug, carry, show, ride, weary, scrubbing, calm, wobble, onStep, onLand, onBump }) {
+    update(dt, { walk, wipe, aimAt, reach, running, hosing, buddy: speaking = null, full, bare, hug, carry, show, ride, weary, scrubbing, calm, wobble, onStep, onLand, onHop, onBump }) {
       time += dt
       if (errand) {
         errand.left -= dt
@@ -469,6 +474,8 @@ export function createClean(scene, camera) {
           }
         }
       }
+      if (ride || swims) hops.left()
+      else if (hops.step(dt, grounded) && this.hop()) onHop?.()
       if (slippery && (body.x - wasX) * belly.x + (body.z - wasZ) * belly.z < slippery * dt * 0.35) {
         slide.bump()
         dip.speed -= 1.2

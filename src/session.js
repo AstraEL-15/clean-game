@@ -1,5 +1,6 @@
 // The game session: every rule of the game, with no graphics.
 // It takes player actions and reports what a player would notice.
+import { createBar } from './bar.js'
 import { PRIZE, createBoss, pulpAt } from './boss.js'
 import { createEmergency } from './emergency.js'
 import { createFriendship } from './friendship.js'
@@ -19,21 +20,17 @@ const FINISHES_ITSELF_AT = 0.95
 const SOAKED = 0.3 // how foamy sticky dirt must be before it lets go
 const WHEN_FULL = 0.2 // a full tool never stops cleaning, but it only works this well
 const WHEN_FULL_ON_DAY_ONE = 0.5 // kinder to a beginner, who has little strength to lose
-const LASTS = 45 // seconds of solid cleaning in a full tank of energy
-const GOLDEN = 1.5 // how much longer that is with the golden soap
+const GOLDEN = 1.5 // how much longer a piece of soap lasts if it's the golden one
 const ROOMY = 1.5 // how much more every tool holds with the pearl
 const FED = 1.25 // and after breakfast
-const LOW = 0.25 // energy left when Clean starts to slow down
 const HARDLY = 0.003 // square meters a second: polishing this little isn't tiring
-const BREATHER = 1 // seconds without rubbing before he starts to recover
-const RECOVERS_IN = 12 // seconds of rest from empty to full
-const PERKY = 0.6 // energy he needs back before he can complain of being tired again
-const NOT_HUNGRY = 0.9 // too much energy left to bother with a snack
-const WHEN_TIRED = 0.55 // how well he works with none left. He never stops.
+const WHEN_TIRED = 0.55 // how well he works with next to no soap left. He never stops.
 // The phone, in seconds.
 const RINGS_AFTER = 4
 const RINGS_FOR = 14
 const TRIES_AGAIN_AFTER = 35
+const FULL_ENOUGH = 0.65 // how dirty his rag must be before a clean one is the best thing in his pocket
+const KISSED_BETTER = 0.5 // how much of a bruise a friend takes away
 const STUCK_AT = 0.3 // how much of the rag must be on dry stickiness before it won't budge
 // Under water, soap does some of the work by itself, and a rag never stays dirty for long.
 const SCRUBS = 0.17 // how much dirt a spot full of soap eats in a second
@@ -226,10 +223,8 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
   const carried = Object.fromEntries(Object.entries(TOOLS).map(([tool, { holds }]) => [tool, recall(own.carried?.[tool], 0, holds && holds * ROOMY)]))
   let bare = false // his rag is in the wash. Never written down, so nobody ends up without one.
   let events = []
-  let energy = recall(own.energy, 1, 1) // Clean's own, from 0 to 1
-  let tired = energy < LOW
+  const bar = createBar(own.bar ?? { left: own.energy }) // older saves only knew how much energy he had
   let larder = snacks.filter(({ id }) => !Array.isArray(saved?.snacks) || saved.snacks.includes(id))
-  let rested = 0 // seconds since he last rubbed at anything
 
   // Every finished chore is practice, and enough practice means a promotion.
   function announce(event) {
@@ -348,8 +343,10 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
     } else jobs[job.id] = 'done'
     Object.assign(today, { problem: null, over: true })
     money += pays
+    const gives = plain(houses[job.id]).snack // nobody works here on an empty stomach
+    if (gives) pocket.put(gives)
     if (friendship.worked(job.id)) events.push({ type: 'calmed', who: job.id })
-    events.push(problem ? { type: 'solved', problem: problem.id, amount: pays } : { type: 'paid', job: job.id, amount: pays })
+    events.push(problem ? { type: 'solved', problem: problem.id, amount: pays, ...(gives && { gives }) } : { type: 'paid', job: job.id, amount: pays, ...(gives && { gives }) })
     if (!before && perfection.perfect(job.id)) events.push({ type: 'perfect', house: job.id })
   }
 
@@ -363,14 +360,10 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
   const trash = createTrash({ announce, full: Math.max(recall(plain(saved?.bin).full, 0, 1), swallows && tissues && !tookOut ? tossing.tidied('basket') : 0) })
   const fullness = (tool) => Math.min(1, (inUse(tool)?.holds === Infinity ? 0 : carried[tool]) / ((TOOLS[tool].holds ?? Infinity) * (perfection.owns('pearl') ? ROOMY : 1)))
 
-  function perkUp(amount) {
-    energy = Math.min(1, energy + amount)
-    if (energy >= PERKY) tired = false
-  }
-
   // How well Clean works: 1 until he runs low, then gently less.
-  const weariness = () => Math.max(0, 1 - energy / LOW)
-  const vigor = () => 1 - (1 - WHEN_TIRED) * weariness()
+  const vigor = () => 1 - (1 - WHEN_TIRED) * bar.weariness()
+  // How much longer his soap lasts, thanks to everybody who helps with that.
+  const longer = () => (perfection.owns('golden soap') ? GOLDEN : 1) * friendship.lasts() * (today.fed ? FED : 1)
 
   const rank = () => PROMOTED_AT.findLastIndex((chores) => practice >= chores)
   // How far he has come, from 0 on his first day to 1.
@@ -402,7 +395,14 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
     }
   }
 
-  const inPockets = () => ({ blessings: { on: [...blessed], day: blessedOn }, practice, energy, carried: { ...carried }, money, kept: [...kept], found: [...found], jobs: { ...jobs }, specials: { owned: [...specials], out: [...out] }, story: knowsStory, day, solved: [...solved], today: { ...today }, trouble: Object.fromEntries([...emergencies].map(([id, each]) => [id, each.save()])), friends: friendship.save(), pocket: pocket.save(), bought: trade.save(), out: meetings.save(), rival: rival.save(), boss: boss.save(), ...perfection.save() })
+  const inPockets = () => ({ blessings: { on: [...blessed], day: blessedOn }, practice, bar: bar.save(), carried: { ...carried }, money, kept: [...kept], found: [...found], jobs: { ...jobs }, specials: { owned: [...specials], out: [...out] }, story: knowsStory, day, solved: [...solved], today: { ...today }, trouble: Object.fromEntries([...emergencies].map(([id, each]) => [id, each.save()])), friends: friendship.save(), pocket: pocket.save(), bought: trade.save(), out: meetings.save(), rival: rival.save(), boss: boss.save(), ...perfection.save() })
+  // Whether something from his pocket would do him any good, and which of them would do the most.
+  const needs = (thing) => (thing === 'fresh rag' ? !trash.carried() && (bare || carried.rag > 0) : bar.helps(TREATS[thing]))
+  function fits(tool) {
+    const inside = Object.keys(pocket.save())
+    if (inside.includes('fresh rag') && needs('fresh rag') && (bare || (tool === 'rag' && fullness('rag') > FULL_ENOUGH))) return 'fresh rag'
+    return inside.filter((kind) => kind !== 'fresh rag').map((kind) => ({ kind, good: bar.suits(TREATS[kind]) })).filter(({ good }) => good > 0).sort((a, b) => b.good - a.good)[0]?.kind ?? null
+  }
   const stalls = () => [...grids.values()].filter(({ deep }) => deep)
   // How much of his stall is under fruit, from 0 to 1.
   function covered() {
@@ -448,14 +448,7 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
       const cleaned = (before - grid.left) / grid.fine ** 2
       if (grid.deep) boss.wiped(cleaned, stall) // juice drips right off, so that never fills anything up
       else if (special?.holds !== Infinity) carried[tool] += cleaned
-      rested = 0
-      if (cleaned > HARDLY * dt && !special?.tireless) {
-        energy = Math.max(0, energy - dt / (LASTS * (perfection.owns('golden soap') ? GOLDEN : 1) * friendship.lasts() * (today.fed ? FED : 1)))
-        if (energy < LOW && !tired) {
-          tired = true
-          events.push({ type: 'tired' })
-        }
-      }
+      if (bar.work(dt, { tiring: cleaned > HARDLY * dt && !special?.tireless, longer: longer(), messy: tool !== 'washer' && special?.holds !== Infinity, filthy: fullness(tool) === 1 })) events.push({ type: 'tired' })
       if (underwater && tool === 'spray') soapy.add(surface)
       if (!wasFull && fullness(tool) === 1) events.push({ type: 'full', tool })
       if (!grid.finished && nearlyDone(grid)) finish(grid)
@@ -527,6 +520,7 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
     washRag() {
       if (bare || trash.carried()) return false
       carried.rag = 0
+      bar.rinse() // he's up to his elbows in it
       return (bare = true)
     },
     takeRag() {
@@ -564,35 +558,55 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
     // Chores until the next promotion, or 0 at the top.
     untilPromoted: () => (PROMOTED_AT[rank() + 1] ?? practice) - practice,
 
-    // How much energy Clean has left, from 0 to 1.
-    energy: () => energy,
+    // His piece of soap: { left, most, hungry, dirty, cold, bruised, loaded }, all from 0 to 1. See bar.js.
+    soap: bar.look,
     // 0 until he runs low, then up to 1.
-    weariness,
+    weariness: bar.weariness,
+    // Water, weather, falls, and what helps with them. Each says how much that changed.
+    rinse: bar.rinse,
+    chill: bar.chill,
+    warm: bar.warm,
+    bruise: bar.bruise,
+    heal: bar.heal,
     // Whether he had breakfast today.
     fed: () => today.fed,
     // The snacks that are left. Eating one gives its energy back at once. There's always room for breakfast.
     snacks: () => larder.map((snack) => snack.id),
     eat(id) {
       const snack = larder.find((each) => each.id === id)
-      if (!snack || (energy > NOT_HUNGRY && !snack.breakfast)) return false
+      if (!snack || (!bar.helps(snack) && !snack.breakfast)) return false
       if (snack.breakfast) today.fed = true
       larder = larder.filter((each) => each !== snack)
-      perkUp(snack.energy)
+      bar.eat(snack)
+      return true
+    },
+    // Whether one of them would do him any good right now.
+    wants(id) {
+      const snack = larder.find((each) => each.id === id)
+      return Boolean(snack && (snack.breakfast || bar.helps(snack)))
+    },
+    // Takes one along instead, for later. Says whether that's the kind that comes along: nobody puts pancakes in a pocket.
+    pack(id) {
+      const snack = larder.find((each) => each.id === id)
+      if (!snack || snack.breakfast || !TREATS[snack.kind]) return false
+      larder = larder.filter((each) => each !== snack)
+      pocket.put(snack.kind)
       return true
     },
 
     // Time goes by: thrown things fly, the phone rings, and Clean gets his breath back. Nobody calls while the game is paused.
     // busy: something is going on here that nobody should phone in the middle of. A fight goes on, though.
-    pass(dt, { paused = false, busy = false } = {}) {
+    // load: how heavy whatever is in his arms is, from 0 to 1.
+    pass(dt, { paused = false, busy = false, load = 0 } = {}) {
       tossing.pass(dt)
       if (!paused && !busy) listen(dt)
       if (!paused) boss.pass(dt, stall)
       if (!paused && !busy && underway() && problems.some(({ id, house }) => id === underway() && house === job?.id) && emergencies.get(underway()).grow(dt, day)) events.push({ type: 'turned', problem: underway() })
       if (underwater && !paused && !busy) scrubAlone(dt)
-      if (underwater && rested > 0.4) carried.rag = Math.max(0, carried.rag - (TOOLS.rag.holds * dt) / RINSES_IN)
+      if (underwater && bar.rested() > 0.4) carried.rag = Math.max(0, carried.rag - (TOOLS.rag.holds * dt) / RINSES_IN)
       settleUp()
-      rested += dt
-      if (rested > BREATHER) perkUp(dt / RECOVERS_IN)
+      bar.pass(dt, { paused, load, wet: underwater })
+      for (const of of bar.news()) events.push({ type: 'trouble', of })
     },
 
     // Who is calling right now, or null.
@@ -692,6 +706,7 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
       if (!came) return null
       money += came.tip
       if (came.gives) pocket.put(came.gives)
+      if (came.feels > 0) bar.heal(KISSED_BETTER)
       return came
     },
     // What would calm somebody down: a 'song', a 'snack' if he has one ready, or the right one of a few 'words'.
@@ -699,15 +714,25 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
     comfort: (id, way, index) => (way === 'snack' && !(friendship.look(id)?.upset && pocket.take('mint')) ? null : friendship.comfort(id, way, index)),
 
     // He sings to somebody, just because: { calm, feels, again }, or null if they don't know him yet. See friendship.js.
-    serenade: (id) => (jobs[id] ? friendship.serenade(id, day) : null),
+    serenade(id) {
+      const came = jobs[id] ? friendship.serenade(id, day) : null
+      if (came && !came.again) bar.heal(KISSED_BETTER)
+      return came
+    },
     // The little things in his pocket: { mint: 2 }.
     pocket: pocket.save,
-    // Uses one up, if he needs it now: a mint for energy, or a fresh rag instead of the one he has.
+    // Everything in there, for choosing: [{ kind, amount, helps, food, pep, heals, after }]. after: what his soap would be like, { left, most }. best: the one that fits.
+    choices(tool) {
+      const inside = pocket.save()
+      const best = fits(tool)
+      return Object.keys(TREATS).filter((kind) => inside[kind]).map((kind) => ({ kind, amount: inside[kind], helps: needs(kind), best: kind === best, ...TREATS[kind], after: bar.after(TREATS[kind]) }))
+    },
+    // The one that would help most right now with the least waste, or null if nothing would. tool: what he's holding.
+    fits,
+    // Uses one up, if he needs it now: something to eat, or a fresh rag instead of the one he has.
     use(thing) {
-      const { energy: gives } = TREATS[thing]
-      const needed = gives ? energy <= NOT_HUNGRY : !trash.carried() && (bare || carried.rag > 0)
-      if (!needed || !pocket.take(thing)) return false
-      if (gives) perkUp(gives)
+      if (!needs(thing) || !pocket.take(thing)) return false
+      if (thing !== 'fresh rag') bar.eat(TREATS[thing])
       else {
         carried.rag = 0
         bare = false
@@ -801,7 +826,7 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
       Object.assign(today, { problem: null, over: false, fed: false })
       for (const each of emergencies.values()) each.rest()
       friendship.wake(day, (id) => jobs[id] === 'done')
-      perkUp(1)
+      bar.sleep()
       larder = [...snacks]
       events.push({ type: 'new day', day })
       return true

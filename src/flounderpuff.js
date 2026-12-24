@@ -152,6 +152,7 @@ export function createPuffUp(game, { id: ID, fish, day, bathroom, here, soil }) 
     get stay() { return picked() && !state().over ? 'leak' : undefined },
     avoid: () => ['leak'],
     armful: {
+      weight: 0.3, // he is mostly air
       get holding() { return stage === 'held' },
       // By the tail, like the balloon he is. Asked for every frame, right after the camera moved.
       hug() {

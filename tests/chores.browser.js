@@ -3,7 +3,7 @@ import { click, key, lookAt, stand, step, tap, verb } from './helpers.browser.js
 const T = window.testing
 
 // A clean slate, the way it is right after the first call: the rookie days are over and she's waiting. Only before the game was started.
-export const FRESH = { version: 1, at: 'room', told: [], practice: 5, energy: 1, carried: {}, money: 0, kept: [], found: [], jobs: { germaphobe: 'accepted' }, story: true }
+export const FRESH = { version: 1, at: 'room', told: [], practice: 5, bar: { left: 1 }, carried: {}, money: 0, kept: [], found: [], jobs: { germaphobe: 'accepted' }, story: true }
 // Many moments on one sheet, over the page. shots: [name, what to do right before the picture].
 export function film(shots, across = 3) {
   document.getElementById('sheet')?.remove()

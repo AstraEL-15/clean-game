@@ -40,14 +40,14 @@ let hungry = false
 let pace = 1
 let lowest = 1
 let tiredFor = 0
-let trace = [] // how much energy is left, every five seconds
+let trace = [] // how much soap is left, every five seconds
 export function step(frames = 1) {
   for (let i = 0; i < frames; i++) {
     T.run(1 / 60)
     seconds += 1 / 60
-    lowest = Math.min(lowest, T.session().energy())
+    lowest = Math.min(lowest, T.session().soap().left)
     if (T.session().weariness() > 0) tiredFor += 1 / 60
-    if (Math.floor(seconds / 5) > Math.floor((seconds - 1 / 60) / 5)) trace.push(Math.round(T.session().energy() * 100))
+    if (Math.floor(seconds / 5) > Math.floor((seconds - 1 / 60) / 5)) trace.push(Math.round(T.session().soap().left * 100))
     const hint = document.getElementById('hint')
     const [who, words] = document.getElementById('says').children
     if (hint.classList.contains('on') && hint.textContent !== hinted) log.push(`${seconds.toFixed(1)} hint: ${(hinted = hint.textContent)}`)
@@ -304,7 +304,7 @@ export async function cleanRoom(seed, { snacking = true, pace: speed = 1 } = {})
   const done = [laundry, bed, await cleanDesk(seed), await cleanRug(), await cleanCeiling(seed)]
   step(20)
   hungry = false
-  return { seed, done, seconds: Math.round(step() - from), lowest: +lowest.toFixed(2), tiredFor: Math.round(tiredFor), energy: trace.join(' '), snacksLeft: T.session().snacks().length, hint: document.getElementById('hint').textContent }
+  return { seed, done, seconds: Math.round(step() - from), lowest: +lowest.toFixed(2), tiredFor: Math.round(tiredFor), soap: trace.join(' '), snacksLeft: T.session().snacks().length, hint: document.getElementById('hint').textContent }
 }
 // Starts a second copy of the game after running a bit of script in it first.
 export async function copyWith(script) {
@@ -389,8 +389,8 @@ export function tidy() {
   return { laundry: cleanliness('laundry'), bed: cleanliness('bed'), offers }
 }
 
-export const energy = () => +T.session().energy().toFixed(2)
-// Scrubs any dirty bit of the rug until Clean has this little energy left.
+export const soap = () => +T.session().soap().left.toFixed(2)
+// Scrubs any dirty bit of the rug until Clean has this little soap left.
 export async function tireOut(left = 0.1) {
   stand(0, 1.6, 0, -0.5)
   tap('Digit3')
@@ -398,16 +398,16 @@ export async function tireOut(left = 0.1) {
   const path = rows(0.05, 2.85, 0.05, 1.88, 0.2)
   face('rug', path[0])
   mouse('mousedown', ...middle())
-  sweep('rug', path, 0.5, () => T.session().energy() <= left || T.session().cleanliness('rug') >= 1)
+  sweep('rug', path, 0.5, () => T.session().soap().left <= left || T.session().cleanliness('rug') >= 1)
   await release()
-  return energy()
+  return soap()
 }
 
 // What the player would see and have right now, to compare before and after closing the game.
 export const everything = () => ({
   at: T.at, money: T.session().money(),
   ...Object.fromEntries(Object.keys(T.home.chores).map((id) => [id, cleanliness(id)])),
-  energy: energy(), snacks: T.session().snacks().length, practice: T.session().practice(), badge: document.getElementById('rank').textContent, ...fullness(),
+  soap: soap(), snacks: T.session().snacks().length, practice: T.session().practice(), badge: document.getElementById('rank').textContent, ...fullness(),
 })
 
 // What he says when somebody asks him something. kind: false says the worst thing. way: 1 sings, 2 gives a mint and 3 looks for words.

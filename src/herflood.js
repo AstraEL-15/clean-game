@@ -601,6 +601,7 @@ export function createFlood(game, { scene, root, room, here, soil }) {
     get trail() { return stage === 'pulls' || stage === 'pops' ? trail : [] },
     middle: () => V(drain.x, 0.3, drain.z),
     armful: {
+      weight: 0.5,
       get holding() { return stage === 'pulls' || stage === 'pops' || stage === 'carried' },
       get drag() { return stage === 'pulls' ? 0.12 + 0.46 * stretched() ** 2 : 0 },
       hug() {

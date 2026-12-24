@@ -131,12 +131,12 @@ export function makeWebs(seed) {
   }
 }
 
-// energy: how much of Clean's tank it fills, from 0 to 1.
+// food: how much hunger it takes away. pep: how much soap it brings back at once.
 export const SNACKS = [
-  { id: 'banano 1', kind: 'banano', energy: 0.6 },
-  { id: 'banano 2', kind: 'banano', energy: 0.6 },
-  { id: 'banano 3', kind: 'banano', energy: 0.6 },
-  { id: 'can', kind: 'can', energy: 1 },
+  { id: 'banano 1', kind: 'banano', food: 0.6, pep: 0.35 },
+  { id: 'banano 2', kind: 'banano', food: 0.6, pep: 0.35 },
+  { id: 'banano 3', kind: 'banano', food: 0.6, pep: 0.35 },
+  { id: 'can', kind: 'can', food: 0, pep: 1 },
 ]
 
 // The laundry escaped. Everything lands somewhere silly, and somewhere else each time.

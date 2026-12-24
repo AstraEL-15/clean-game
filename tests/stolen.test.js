@@ -120,7 +120,7 @@ test('the portrait has things to say, half of it is still half of it later, and 
 
 test('they can always be won back: with no breath left, a filthy rag, nothing else, and after a long day', () => {
   const night = sleep(both)
-  const game = street({ ...night.pockets(), energy: 0, carried: { rag: 99 }, kept: [], practice: 0, money: 0, today: { problem: null, over: true } })
+  const game = street({ ...night.pockets(), bar: { left: 0, hungry: 1, dirty: 1, bruised: 1 }, carried: { rag: 99 }, kept: [], practice: 0, money: 0, today: { problem: null, over: true } })
   scrub(game)
   assert.equal(game.cleanliness('portrait'), 1)
   assert.equal(game.stolen('aunt'), false)

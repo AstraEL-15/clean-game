@@ -31,6 +31,7 @@ const nameOf = (id) => JOBS[id]?.place ?? NAMES[id]
 const DOORS = 2.4 // how close he has to be to a door
 const SEAT = 0.17 // how far back he sits in the wagon
 const AREA = 27 // how far around him things have a shadow
+const CRASH = 6 // from this many meters per second on, it hurts
 const DAY = { sun: 0xffe2ad, power: 3.9, above: 0xf4fbff, below: 0x9fd98f, fill: 2.05, fog: 0xcfeef2 }
 const DUSK = { sun: 0xffa066, power: 3.2, above: 0xe6c4ff, below: 0xb98a9a, fill: 1.95, fog: 0xf5b48c }
 
@@ -333,6 +334,7 @@ export function createTownPlace(game) {
     if (what === 'bonk') {
       sound.clonk(hard)
       waggles.bump(2 + hard * 0.5)
+      if (hard > CRASH) game.hurts(Math.min(0.3, (hard - CRASH) * 0.06 + 0.1))
       particles.stars(center, 8 + Math.round(hard * 2), 0.6)
       const victim = folk.pokeables.find((one) => one !== puppy && !one.gone && Math.hypot(one.center.x - wagon.x, one.center.z - wagon.z) < 1.9)
       if (victim) {

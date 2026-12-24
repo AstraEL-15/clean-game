@@ -43,7 +43,7 @@ export function eat() {
     tap('KeyE')
     step(130)
   }
-  return { verbs, left: s().snacks().length, energy: +(s().energy?.() ?? s().stamina?.() ?? 0).toFixed(2), hint: text('hint') }
+  return { verbs, left: s().snacks().length, soap: +s().soap().left.toFixed(2), hint: text('hint') }
 }
 // Behind the drawing.
 export function secret() {

@@ -41,6 +41,7 @@ import { createCinema } from './cinema.js'
 import { THE_END } from './story.js'
 import { TOWN } from './townmap.js'
 import { createTreats } from './treats.js'
+import { TROUBLES } from './munchlines.js'
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
 const sound = createSound()
@@ -83,7 +84,7 @@ const settings = { speed: 1, volume: 0.7, wobble: calm ? 0 : 1 }
 const wanted = memory.read('settings')
 for (const name of Object.keys(settings)) if (Number.isFinite(wanted[name])) settings[name] = wanted[name]
 const screen = createScreen({
-  settings,
+  settings, calm,
   onStart: () => (show ? roll() : play()),
   onWatch: () => (show ? endStory() : watch()),
   onSkip: () => endStory(),
@@ -121,6 +122,7 @@ const pointer3d = createPointer()
 crew.add(pointer3d.root)
 let owed = 0 // money that is still in the air
 let wages = 0 // what a customer is about to pay him, once she's done talking
+let meal = null // and the snack that comes with it
 const cash = createCash(crew, (worth) => {
   owed = Math.max(0, owed - worth)
   sound.coin(worth)
@@ -168,7 +170,7 @@ const game = {
   // Just under Clean's nose, where snacks go.
   mouthSpot: () => camera.localToWorld(mouthAt.set(-0.09, -0.17, -0.42)),
   // The soap grows a bit with every bite.
-  fillUp: (bite) => (energyShown += (session.energy() - energyShown) / (3 - bite)),
+  fillUp: (bite) => screen.soapBar.grow(session.soap(), 1 / (3 - bite)),
   bounced(at, bump) {
     sound.flop(Math.min(1, bump / 6))
     if (bump > 2) particles.dust(at, new THREE.Vector3(), 2)
@@ -191,6 +193,11 @@ const game = {
   payUp(from) {
     const amount = wages
     wages = 0
+    if (meal) {
+      treats.give(meal, from)
+      treats.meet(meal)
+    }
+    meal = null
     return game.pocket(from, amount)
   },
   // Shows the tools he can pick from here. some: only these, while the rest are still on their way.
@@ -356,7 +363,7 @@ function begin(setup) {
   const { show, ...room } = home.open((mess = setup.mess), setup.pockets)
   session = createSession({ ...room, problems: PROBLEMS, houses: HOUSES, folks: FOLKS, saved: setup.saved, pockets: setup.pockets })
   show()
-  energyShown = session.energy()
+  screen.soapBar.set(session.soap())
   promotion = null
   thrown = null
   hosed = 0
@@ -376,7 +383,7 @@ function begin(setup) {
 // Messes this place up again. Clean gets his breath back and clean tools, and keeps everything he earned.
 function messUp() {
   haul.reset()
-  begin({ mess: mess + 1, saved: home.keeps?.(), pockets: { ...session.pockets(), energy: 1, carried: {} } })
+  begin({ mess: mess + 1, saved: home.keeps?.(), pockets: { ...session.pockets(), bar: { ...session.pockets().bar, left: 1 }, carried: {} } })
 }
 const unfinished = () => (home.toDo?.() ?? Object.keys(home.chores)).filter((id) => session.cleanliness(id) < 1)
 // What to suggest next. A full bin is hard to work around, so he goes first.
@@ -579,6 +586,7 @@ let outings = Math.floor(Math.random() * OUTINGS.length)
 let trip = null // { to, time, there } while he's on his way
 function setOff(to) {
   save()
+  treats.putBack()
   stopScrubbing()
   keys.clear()
   sound.door()
@@ -633,6 +641,7 @@ const MORNING = 2.2
 let dreams = 0
 function goToBed() {
   save()
+  treats.putBack()
   stopScrubbing()
   keys.clear()
   screen.hush()
@@ -700,6 +709,8 @@ function play() {
 function pause() {
   if (!playing) return
   playing = false
+  pressed = false
+  treats.putBack()
   stopScrubbing()
   keys.clear()
   sound.scrub(0, 0)
@@ -712,6 +723,7 @@ function pause() {
 }
 
 function stopScrubbing() {
+  resumes = Infinity
   scrub.on = scrub.latched = squirts.on = squirts.owed = false
   home.armful?.release()
 }
@@ -722,6 +734,7 @@ function choose(next) {
   if (!session.tools().includes(next)) return
   tool = next
   stopScrubbing()
+  resumes = SWAPS
   emptying = null
   clean.hold(tool)
   screen.tool(tool)
@@ -1011,6 +1024,7 @@ document.addEventListener('visibilitychange', () => document.hidden && started &
 addEventListener('mousemove', (event) => {
   cursor.x = event.clientX
   cursor.y = event.clientY
+  if (screen.wheel.open) return screen.wheel.pull(event.movementX, event.movementY) && sound.tick()
   if (!free() || !locked) return
   // Browsers sometimes report one giant jump; ignore the excess.
   const limit = (value) => Math.max(-180, Math.min(180, value))
@@ -1018,8 +1032,10 @@ addEventListener('mousemove', (event) => {
 })
 renderer.domElement.addEventListener('mousedown', (event) => {
   if (show) return show.on === 'playing' && show.film.next()
+  if (screen.wheel.open) return treats.choose()
   if (event.button === 2) return useHand()
   if (event.button === 0 && screen.replyNow()) return
+  if (event.button === 0) [pressed, resumes] = [true, 0]
   if (!free() || event.button !== 0 || emptying || clean.visiting) return
   if (home.riding) return home.honk()
   if (haul.holding) return haul.squeeze()
@@ -1051,6 +1067,7 @@ renderer.domElement.addEventListener('mousedown', (event) => {
   }
 })
 addEventListener('mouseup', () => {
+  pressed = false
   squirts.on = false
   home.armful?.release()
   if (!scrub.on || scrub.latched) return
@@ -1058,7 +1075,11 @@ addEventListener('mouseup', () => {
   else stopScrubbing()
 })
 addEventListener('wheel', (event) => {
-  if (!free() || performance.now() - lastWheel < (screen.asking ? 130 : 260)) return
+  if (!free() || performance.now() - lastWheel < (screen.asking || screen.wheel.open ? 130 : 260)) return
+  if (screen.wheel.open) {
+    lastWheel = performance.now()
+    return void (screen.wheel.turn(Math.sign(event.deltaY)) && sound.tick())
+  }
   if (screen.asking) screen.replyNext(Math.sign(event.deltaY))
   else if (armful()) return
   lastWheel = performance.now()
@@ -1080,6 +1101,7 @@ addEventListener('keydown', (event) => {
     const how = home.riding ? home.leap() : clean.hop()
     if (how) sound[how === 'flap' ? 'flap' : 'boing']()
   }
+  if (screen.wheel.open && /^Digit[1-9]$/.test(event.code)) return screen.wheel.pick(event.code.at(-1) - 1) && treats.choose()
   if (screen.asking && /^Digit[1-9]$/.test(event.code)) return screen.reply(event.code.at(-1) - 1)
   if (/^Digit[1-5]$/.test(event.code)) {
     if (home.armful?.holding) home.armful.leave()
@@ -1087,7 +1109,7 @@ addEventListener('keydown', (event) => {
   }
   if (event.code === 'KeyC') bellySlide()
   if (event.code === 'KeyE') useHand()
-  if (event.code === 'KeyF') treats.use()
+  if (event.code === 'KeyF') treats.press()
   if (event.code === 'KeyH' && !home.riding) highNote.use()
   if (event.code === 'KeyG') serenade.sing()
   if (event.code === 'KeyT') nose.tickle()
@@ -1120,7 +1142,10 @@ function watching(event) {
   event.preventDefault()
   show.film.next()
 }
-addEventListener('keyup', (event) => keys.delete(event.code))
+addEventListener('keyup', (event) => {
+  keys.delete(event.code)
+  if (event.code === 'KeyF' && free()) treats.up()
+})
 
 let lastWheel = 0
 const down = (...codes) => (codes.some((code) => keys.has(code)) ? 1 : 0)
@@ -1321,6 +1346,39 @@ function restingReach(ray, hit, fits) {
   return { at: inRoom(at), grounded: true }
 }
 
+// --- What his soap has to say ---
+
+const WORRIES = [['hungry', 0.4], ['dirty', 0.5], ['cold', 0.25], ['bruised', 0.15]] // from when on it shows on his face
+const NEEDS = { hungry: 'snack time?', dirty: 'rinse?', cold: 'brrr!', bruised: 'ouch!', loaded: 'heavy!' }
+const HIGH = 3.4 // meters he can drop without a scratch. That's over any railing in town.
+function bothers(of) {
+  const { who, sound: noise, first, short } = TROUBLES[of]
+  sound[noise]()
+  const news = game.firstTime(`bothered by ${of}`)
+  const helps = of === 'hungry' && session.fits(tool) ? '. Press <kbd>F</kbd> to eat something from your pocket' : ''
+  screen.hint((news ? first : short) + helps, news ? 13 : 6)
+  if (!screen.talking && (news || !screen.busy)) screen.say(who, news ? who.lines[0] : pick(who.lines, session.day() + Math.floor(time)), false)
+}
+// He hits something, or the ground.
+function hurts(much) {
+  if (!session.bruise(much)) return
+  screen.soapBar.bump(6)
+  sound.bonk()
+  particles.stars(camera.localToWorld(new THREE.Vector3(0, 0.05, -0.8)), 14, 0.7)
+}
+game.hurts = hurts
+
+// --- A button that stays down ---
+
+const ADMIRES = 0.7 // seconds to look at something that's finished before he starts on the next
+const SWAPS = 0.25 // and to get another tool out
+let pressed = false
+let resumes = 0 // seconds until he may go on by himself
+function resumable(hit, fits, ray) {
+  if (emptying || clean.visiting || home.riding || armful() || session.carryingBin() || screen.wheel.open || screen.asking) return false
+  return fits && session.cleanliness(hit.id) < 1 && !someoneBefore(hit, ray)
+}
+
 // --- The loop --------------------------------------------------------------
 
 const heading = new THREE.Vector2()
@@ -1333,8 +1391,7 @@ let stuck = false
 let lastStuck = -9
 let lastNag = 0
 let lastTired = -99
-let energyShown = 1
-let energyBefore = 1
+let soapBefore = 1
 let promotion = null // { rank, wait } a promotion about to be announced
 let rubbed = 0 // seconds a beginner has been cleaning the same thing
 let fruitless = 0 // seconds of cleaning that cleaned nothing
@@ -1351,7 +1408,7 @@ function tick(dt) {
     drag: armful()?.drag, // some things don't want to come along
   }
   if (trip) (trip.night ? sleep : travel)(dt)
-  if (free() && !locked) {
+  if (free() && !locked && !screen.wheel.open) {
     // Cursor mode: the outer edges of the window turn your head.
     const edge = (value) => Math.sign(value) * Math.max(0, Math.abs(value) - 0.62) ** 1.4
     const pace = dt * settings.speed * (scrub.on ? 0.8 : 6)
@@ -1364,6 +1421,11 @@ function tick(dt) {
   const hit = free() ? lookedAt(ray) : null
   const fits = Boolean(hit) && tool !== 'spray' && !armful() && !refusal(hit.id)
 
+  // The button is still down, so he carries on as soon as there's something to do. Nobody has to click again for every table.
+  if (pressed && free() && !scrub.on && (resumes -= dt) <= 0 && resumable(hit, fits, ray)) {
+    scrub.on = scrub.useful = true
+    scrub.since = 0
+  }
   const weary = session.weariness()
   let wipe = null
   let speed = 0
@@ -1484,6 +1546,7 @@ function tick(dt) {
     if (event.type === 'paid') {
       unsaved = 9
       wages = event.amount
+      meal = event.gives ?? null
       settling = true
       home.paid()
       continue
@@ -1505,6 +1568,7 @@ function tick(dt) {
     if (event.type === 'solved') {
       unsaved = 9
       wages = event.amount
+      meal = event.gives ?? null
       settling = true
       home.solved(event.problem)
       continue
@@ -1533,9 +1597,14 @@ function tick(dt) {
     if (event.type === 'tired') {
       lastTired = time
       sound.yawn()
-      if (session.pocket().mint) screen.hint('Clean is pooped. Press <kbd>F</kbd> to eat the mint in your pocket', 9)
+      const { hungry } = session.soap()
+      if (session.fits(tool)) screen.hint(`Clean is ${hungry > 0.5 ? 'pooped and hungry' : 'pooped'}. Press <kbd>F</kbd> to eat something from your pocket`, 9)
       else if (session.powers().includes(SECOND_WIND.name) && !screen.busy && Math.random() < 0.6) say(SECOND_WIND, 'puffs', false)
-      else if (!home.tired()) screen.hint('Clean is pooped. Stop for a breather and he perks right up', 9)
+      else if (!home.tired()) screen.hint(hungry > 0.5 ? 'Clean is pooped, and too hungry to rest it off. Find him something to <b>eat</b>' : 'Clean is pooped. Stop for a breather, or find him a snack', 9)
+      continue
+    }
+    if (event.type === 'trouble') {
+      bothers(event.of)
       continue
     }
     if (event.type === 'splash') {
@@ -1561,6 +1630,7 @@ function tick(dt) {
       clean.cheer()
       sound.finished()
       stopScrubbing()
+      resumes = ADMIRES
       const left = unfinished()
       for (const party of left.length ? [chore] : home.party?.(event.surface).map((id) => home.chores[id]) ?? Object.values(home.chores)) {
         const at = party.middle()
@@ -1577,7 +1647,13 @@ function tick(dt) {
   else for (const id of crossedOff) home.crossedOff?.(id)
 
   if (free() && (unsaved += dt) > 5) save()
-  session.pass(dt, { paused: !free() || screen.talking, busy: home.staged?.() })
+  const load = haul.holding ? 0.8 : armful()?.weight ?? 0
+  session.pass(dt, { paused: !free() || screen.talking, busy: home.staged?.(), load })
+  if (home.wet?.() && session.rinse() > 0.03) {
+    sound.splash()
+    particles.bubbles(nearby.copy(clean.body).setY(clean.body.y + 0.6), 20, 1.1)
+    screen.hint('Splash! All that hair is off your soap', 4)
+  }
   const things = session.things()
   checkHits(things)
   const job = free() ? handJob(ray) : null
@@ -1613,12 +1689,16 @@ function tick(dt) {
   }
 
   // The soap follows the real thing smoothly, except mid-snack, when it grows bite by bite.
-  const energy = session.energy()
-  const recovering = energy > energyBefore
-  energyBefore = energy
+  const soap = session.soap()
+  const recovering = soap.left > soapBefore
+  soapBefore = soap.left
   const eating = home.eating || treats.eating
-  if (!eating) energyShown += (energy - energyShown) * (1 - Math.exp(-9 * dt))
-  screen.energy(energyShown, eating ? 'eating' : recovering && energy < 1 ? 'resting' : weary > 0 ? 'tired' : 'fine')
+  const worst = soap.loaded > 0.02 ? 'loaded' : WORRIES.filter(([of, from]) => soap[of] > from).sort((a, b) => soap[b[0]] - soap[a[0]])[0]?.[0]
+  screen.soap(dt, soap, {
+    mood: eating ? 'eating' : recovering && soap.left < soap.most - 0.01 ? 'resting' : worst ?? (weary > 0 ? 'tired' : 'fine'),
+    needs: eating ? '' : weary > 0 || soap.loaded > 0.02 ? NEEDS[worst] ?? (recovering ? '' : 'breather?') : '',
+    holds: eating,
+  })
   if (weary > 0.2 && wipe && Math.random() < dt * 2.5) particles.bubbles(camera.localToWorld(new THREE.Vector3((Math.random() - 0.5) * 0.7, 0.24, -0.6)), 1, 0.3) // sweat, but soapy
 
   // Whoever is still dirty gets chatty if you just stand there.
@@ -1656,9 +1736,12 @@ function tick(dt) {
       if (home.falls?.(fell, keys.has('Space'))) return
       sound.thud(0.22)
       if (!calm) home.jolt()
+      if (fell > HIGH && !clean.light.on) hurts(Math.min(0.6, 0.15 + (fell - HIGH) * 0.1))
     },
+    onHop: () => sound.boing(),
     // On his belly, into something.
     onBump() {
+      hurts(0.16)
       sound.thud(0.5)
       sound.boing()
       particles.stars(camera.localToWorld(new THREE.Vector3(0, -0.1, -0.7)), 12, 0.6)
@@ -1690,7 +1773,7 @@ function tick(dt) {
       : home.pile && session.bare() && tool === 'rag' && !clean.visiting ? over(home.pile)
         : (stuffed && !armful() && !emptying && helper && !helper.gone) ? over(helper)
           : binNews > 0 && home.bin && !home.bin.gone ? over(home.bin)
-            : (weary > 0 && home.snackSpot()) || home.guide()
+            : ((weary > 0 || (soap.hungry > 0.5 && !session.fits(tool))) && home.snackSpot()) || home.guide()
   pointer3d.update(dt, pointing && (home.wayTo?.(pointing) ?? pointing), calm, camera.position)
   particles.update(dt, camera)
   cash.update(dt, camera, calm)

@@ -5,10 +5,12 @@ import { createSession } from '../src/session.js'
 import { CAR, WARES, howFar, milestones } from '../src/wares.js'
 import { FAMILY_CASH, FAMILY_HOUSE, GOODS, HER_WAY, HIS_WAY, LEMOM_HABITS, SODA_HABITS, goodsBox } from '../src/familyhouse.js'
 import { JOBS, PROBLEMS } from '../src/jobs.js'
+import { TREATS } from '../src/pocket.js'
 import { letsIn, nextStop } from '../src/homes.js'
 import { checkHouse } from './explore.js'
 
 const [WASHER, DUSTER] = ['power washer', 'long duster']
+const HOUSES = Object.values(JOBS).filter(({ house }) => house)
 const PAID = { jobs: { germaphobe: 'done' } }
 const shop = (pockets = {}, more = {}) => createSession({ surfaces: [], things: [], tools: [], wares: WARES, pockets: { ...PAID, ...pockets }, ...more })
 const needed = () => shop({}, { problems: PROBLEMS }) // somebody has problems left for him
@@ -58,6 +60,22 @@ test('he can buy as many mints as he likes, and they go in his pocket', () => {
   session.buy('mint')
   assert.equal(session.pocket().mint, before + 2)
   assert.equal(session.offer('mint').state, 'yours to buy')
+})
+
+test('a plaster takes a bruise off his soap, and Sir Plus never runs out of them', () => {
+  const session = shop({ money: 100 })
+  session.bruise(0.3)
+  assert.ok(session.soap().bruised > 0.2)
+  assert.equal(session.buy('plaster'), 3)
+  assert.equal(session.offer('plaster').state, 'yours to buy')
+  assert.ok(session.use('plaster'))
+  assert.equal(session.soap().bruised, 0)
+})
+
+test('every house pays with a snack of its own', () => {
+  const snacks = HOUSES.map(({ house }) => house.snack)
+  assert.equal(new Set(snacks).size, HOUSES.length)
+  assert.ok(snacks.every((snack) => TREATS[snack].food > 0))
 })
 
 test('everything but sweets and rags comes PLUS a free mint', () => {

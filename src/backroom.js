@@ -12,6 +12,7 @@ import { COLORS } from './look.js'
 import { createRoom } from './room.js'
 import { breakfast, createRug } from './rug.js'
 import { SNACK_TIME, createSnacks } from './snacks.js'
+import { TREAT_WHO } from './munchlines.js'
 
 export function createBackRoom(game) {
   const { camera, clean, particles, screen, sound, say, session, world } = game
@@ -82,10 +83,13 @@ export function createBackRoom(game) {
       sound.pop()
       say(who, 'eaten')
       screen.dismissHint()
-    } else {
-      snacks.refuse(snack.id)
-      sound.boing()
-      say(who, 'full')
+    } else if (session().pack(snack.id)) {
+      // He doesn't need it now, so it comes along.
+      const item = snacks.pack(snack.id)
+      game.treats.give(snack.kind, item.home.clone().setY(item.home.y + 0.14))
+      screen.say(who, TREAT_WHO[snack.kind].given[0])
+      screen.hint('In your pocket for later. <kbd>F</kbd> eats what fits, <kbd>hold F</kbd> lets you choose', 8)
+      game.save()
     }
   }
 

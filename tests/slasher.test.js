@@ -126,8 +126,8 @@ test('she washes everything his own washer does, only wider and quicker, and it 
   for (const id of ['slabs', 'shed']) clean(bloody, id, 'washer', id === 'shed' ? WALL : PATIO)
   assert.deepEqual([bloody.cleanliness('slabs'), bloody.cleanliness('shed')], [1, 1])
   clean(normal, 'slabs', 'washer', PATIO)
-  assert.ok(normal.energy() < 1)
-  assert.equal(bloody.energy(), 1)
+  assert.ok(normal.soap().left < 1)
+  assert.equal(bloody.soap().left, bloody.soap().most)
 })
 
 test('people can see which one he holds, and he can always put her away', () => {

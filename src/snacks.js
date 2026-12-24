@@ -45,7 +45,7 @@ export function bananaSkin() {
   return geometry
 }
 
-function banano(flip) {
+export function banano(flip) {
   const yellow = toon(0xffd93b, { rim: 0.5, side: THREE.DoubleSide })
   const brown = toon(0x7a4a1e)
   const skin = mesh(bananaSkin(), yellow)
@@ -103,7 +103,7 @@ function banano(flip) {
   }
 }
 
-function candice() {
+export function candice() {
   const label = painting(256, 128, (g) => {
     g.fillStyle = '#22a39f'
     g.fillRect(0, 0, 256, 128)
@@ -253,7 +253,12 @@ export function createSnacks({ onBite, onFling, onEaten }) {
       return best?.item ?? null
     },
     get busy() { return items.some((item) => item.t >= 0 && item.t < SNACK_TIME) },
-    refuse: (id) => (items.find((item) => item.id === id).squash.speed = -4),
+    // It goes in his pocket, so it's gone from here. Says which one that was.
+    pack(id) {
+      const item = items.find((each) => each.id === id)
+      item.eaten = true
+      return item
+    },
     eat(id) {
       const item = items.find((each) => each.id === id)
       item.t = 0

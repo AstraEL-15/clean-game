@@ -132,7 +132,7 @@ test('only his best friend can clean a floor with his belly, whatever is on it',
     assert.ok(friend.cleanliness(id) > 0.4 && friend.cleanliness(id) < 0.95, `${id}: a wide strip, not the whole floor`)
     assert.equal(friend.dirtAt(id, 1.5, 0.5), 0)
   }
-  assert.deepEqual([friend.fullness('rag'), friend.fullness('vacuum'), friend.energy()], [0, 0, 1], 'for free')
+  assert.deepEqual([friend.fullness('rag'), friend.fullness('vacuum'), friend.soap().left], [0, 0, 1], 'for free')
 })
 
 test('a belly does not get jam off, or reach a shelf, or work overtime', () => {
@@ -239,7 +239,7 @@ test('there are four problems in there, one per room, for $35 each, and only one
   assert.deepEqual(problems.map(({ room }) => room).sort(), ['bathroom', 'bedroom', 'kitchen', 'parlor'])
   for (const { pays, again } of problems) assert.deepEqual([pays, again], [35, 15])
   assert.equal(problems.filter(({ emergency }) => emergency).length, 1)
-  assert.deepEqual(house, { bonus: 50, treasure: 'pearl' })
+  assert.deepEqual([house.bonus, house.treasure], [50, 'pearl'])
   const { room, things, surfaces } = inside.open(0)
   assert.equal(room.water, true)
   assert.deepEqual(things, [])

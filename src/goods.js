@@ -78,6 +78,19 @@ const MADE = {
       return made
     })), high: 0.09, radius: 0.17, tall: 0.24, onPoke: (world) => world.sound.crinkle() }
   },
+  // A tin of plasters, and one that couldn't wait.
+  plaster() {
+    const [tin, red, skin, pad] = [toon(0xffffff, { rim: 0.8 }), toon(0xff4d6d, { rim: 0.5 }), toon(0xffc49b, { rim: 0.4 }), toon(0xfff1e0)]
+    const strip = (at, turn) => group(mesh(new THREE.CapsuleGeometry(0.026, 0.09, 6, 14).scale(1, 1, 0.22), skin, at, turn), mesh(box(0.036, 0.036, 0.006, 0.004), pad, [at[0], at[1], at[2] + 0.005], turn))
+    return {
+      body: group(
+        mesh(box(0.22, 0.15, 0.08, 0.018), tin, [0, 0.076, 0]), mesh(box(0.226, 0.03, 0.086, 0.01), red, [0, 0.142, 0]),
+        mesh(box(0.075, 0.022, 0.006, 0.004), red, [0, 0.07, 0.04]), mesh(box(0.022, 0.075, 0.006, 0.004), red, [0, 0.07, 0.04]),
+        strip([-0.05, 0.2, 0], [0, 0, 0.3]), strip([0.015, 0.205, -0.01], [0, 0, -0.1]), strip([0.07, 0.195, 0.004], [0, 0, -0.42]),
+      ),
+      high: 0.1, radius: 0.17, tall: 0.27, onPoke: (world) => world.sound.crinkle(),
+    }
+  },
   'whoopee cushion'() {
     const rubber = toon(0xff6f9f, { rim: 0.8 })
     const look = eyes(0.05, 0xff6f9f, [[-0.06, 0.13, 0.05, -0.5], [0.06, 0.13, 0.05, -0.5]])

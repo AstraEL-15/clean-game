@@ -77,8 +77,9 @@ export const GOODS_WHO = {
 export const ABOUT = {
   'power washer': { pitch: 'Pierre Pressure! He takes a driveway PERSONALLY!', moves: 'He is <b>yours to keep</b>, and rides along on your back. Press <kbd>5</kbd> to hold him, wherever you are' },
   'long duster': { pitch: 'The long duster! It is a stick PLUS a cloud!', moves: 'It is <b>yours to keep</b>. Press <kbd>4</kbd> to hold it, wherever you are' },
-  mint: { pitch: 'Mints! For when you are pooped! I eat them for the CRINKLE!', moves: 'It is in your pocket. Press <kbd>F</kbd> when you get tired' },
+  mint: { pitch: 'Mints! For when you are pooped! I eat them for the CRINKLE!', moves: 'It is in your pocket. Press <kbd>F</kbd> when you get tired, or hold it to choose' },
   'fresh rag': { pitch: 'A clean rag, sealed for freshness! It has never seen ANYTHING!', moves: 'It is in your pocket. Press <kbd>F</kbd> when yours is filthy' },
+  plaster: { pitch: 'Plasters! For when life hits BACK! Plus one spare, for your FEELINGS!', moves: 'It is in your pocket. Press <kbd>F</kbd> when your soap has a bruise' },
   'whoopee cushion': { pitch: 'Classic comedy! I have nine hundred. It was a long winter.', moves: 'Toots is on her way to the <b>sofa</b> at home. Say nothing to your mother' },
   'garden gnome': { pitch: 'A garden gnome! He is under WARRANTY! He is also under SUSPICION!', moves: 'Gnelson is on his way to your <b>front garden</b>. He says he will walk' },
   'lawn flamingo': { pitch: 'One flamingo! One leg! The other is EXTRA! ...It is a joke! Both legs included!', moves: 'Flo Mingo is on her way to your <b>front lawn</b>. She already looks bored' },

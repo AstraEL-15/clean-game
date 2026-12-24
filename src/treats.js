@@ -1,10 +1,12 @@
 // The little things people give Clean: what they look like, and what happens when he uses one.
 import * as THREE from 'three'
 import { GooglyEye, box, clamp, group, mesh, painting, smooth, toon } from './look.js'
-import { DON_POPPERONI, SEALED_RAG, WRAP_STAR } from './herchats.js'
+import { TREAT_WHO as WHO } from './munchlines.js'
+import { MUNCHIES } from './munchies.js'
 import { popcornShape } from './corncob.js'
 
-const LAST = { mint: 1.15, popcorn: 1.15, 'fresh rag': 0.95 } // seconds it takes to use one
+const LAST = 1.15 // seconds it takes to use one
+const HELD = 0.2 // seconds he holds the key before he gets to choose
 const OPENS = 0.42 // when the wrapper comes off
 const CRUNCH = [0.62, 0.8, 0.98]
 
@@ -96,9 +98,8 @@ function bag() {
   return { root: group(sack, ...heap, ...eyes, hat, ...tie), paper: [hat], eyes }
 }
 
-const MADE = { mint, popcorn: bag, 'fresh rag': sealed }
-const WHO = { mint: WRAP_STAR, popcorn: DON_POPPERONI, 'fresh rag': SEALED_RAG }
-const edible = (kind) => kind !== 'fresh rag' // whether it goes in his mouth
+const MADE = { mint, popcorn: bag, 'fresh rag': sealed, ...MUNCHIES }
+const edible = (kind) => !['fresh rag', 'plaster'].includes(kind) // whether it goes in his mouth
 
 // crew: what comes along from place to place. holding: which tool is in his hand. take: puts one there.
 export function createTreats(game, { crew, holding, take }) {
@@ -111,16 +112,30 @@ export function createTreats(game, { crew, holding, take }) {
   let using = null // { kind, t } while he is at it
   let eaten = 0
   let coming = [] // what's still floating over to him
+  let since = 0 // seconds the key has been down, or 0
+  let introduces = null // who came along with his pay and hasn't said hello yet
   let sharing = null // { t, to } while a mint is on its way to somebody else
   const spot = new THREE.Vector3()
   const from = new THREE.Vector3()
 
-  const snack = (inside) => (inside.popcorn ? 'popcorn' : inside.mint ? 'mint' : null)
-  // The one that would help most right now.
-  function best(session) {
-    const inside = session.pocket()
-    if (inside['fresh rag'] && (session.bare() || (holding() === 'rag' && session.fullness('rag') > 0.65))) return 'fresh rag'
-    return session.weariness() > 0 ? snack(inside) : null // mints are good for other things too
+  // What to say when he digs around in there for nothing.
+  function nothing(session) {
+    if (Object.keys(session.pocket()).length) return screen.hint('Nothing wrong with Clean. <kbd>Hold F</kbd> to look at what is in your pocket', 5)
+    if (session.errand()) return screen.hint('That parcel is not for you. Somebody has it hanging over their door already', 6)
+    screen.hint('Nothing in your pocket yet. People feed you when a job is done, and they give you things if they like what you say', 7)
+  }
+  // Reaches into his pocket for one of them. Says whether he took it.
+  function reach(kind) {
+    const session = game.session()
+    if (using || sharing || !session.use(kind)) return false
+    using = { kind, t: 0 }
+    eaten = 0
+    screen.dismissHint()
+    sound.pop()
+    own[kind].paper.forEach((part) => (part.visible = true))
+    clean.reachFor(() => spot, LAST)
+    if (kind === 'fresh rag') take()
+    return true
   }
 
   return {
@@ -150,28 +165,47 @@ export function createTreats(game, { crew, holding, take }) {
       return 0.75
     },
     line: (kind) => ({ speaker: WHO[kind], text: WHO[kind].given[0] }),
-    // Reaches into his pocket for whatever helps.
-    use() {
-      const session = game.session()
-      const inside = session.pocket()
-      if (using || sharing) return
-      if (!Object.keys(inside).length && session.errand()) return screen.hint('That parcel is not for you. Somebody has it hanging over their door already', 6)
-      if (!Object.keys(inside).length) return screen.hint('Nothing in your pocket yet. People give you things if they like what you say', 6)
-      const kind = best(session) ?? (snack(inside) && session.energy() <= 0.9 ? snack(inside) : inside['fresh rag'] && session.fullness('rag') > 0.2 ? 'fresh rag' : null)
-      if (!kind || !session.use(kind)) return screen.hint(snack(inside) ? 'You are wide awake. Save that snack for when Clean gets tired' : 'Your rag is still clean. Save the sealed one for later', 5)
-      using = { kind, t: 0 }
-      eaten = 0
-      screen.dismissHint()
-      sound.pop()
-      own[kind].paper.forEach((part) => (part.visible = true))
-      clean.reachFor(() => spot, LAST[kind])
-      if (kind === 'fresh rag') take()
+    // The same, but it waits until everybody else is done talking, and only says hello the first time.
+    meet: (kind) => game.toldBefore(`met ${kind}`) || (introduces = kind),
+    // The key goes down: a short press takes whatever fits, and holding it lets him choose. up: and it's let go again.
+    press: () => (since = 0.0001),
+    up() {
+      const held = since
+      since = 0
+      if (screen.wheel.open) return this.choose()
+      if (!held || using || sharing) return
+      const kind = game.session().fits(holding())
+      if (!kind || !reach(kind)) nothing(game.session())
+    },
+    // Takes the one he's pointing at, or puts them all back.
+    choose() {
+      const { chosen } = screen.wheel
+      this.putBack()
+      if (!chosen) return sound.crinkle()
+      if (!reach(chosen.kind)) sound.boing()
+    },
+    putBack() {
+      since = 0
+      if (screen.wheel.open) screen.choosing(null)
     },
     update(dt, { calm, lookAt }) {
       const session = game.session()
       const inside = session.pocket()
       for (const kind of coming) if (!--inside[kind]) delete inside[kind]
-      screen.pocket(session.errand() ? { ...inside, parcel: 1 } : inside, best(session))
+      screen.pocket(session.errand() ? { ...inside, parcel: 1 } : inside, session.fits(holding()))
+      if (since && !screen.wheel.open && (since += dt) > HELD) {
+        const choices = session.choices(holding())
+        if (choices.length) {
+          screen.choosing(choices)
+          sound.crinkle()
+        }
+      }
+      if (introduces && !screen.busy && !coming.length) {
+        game.firstTime(`met ${introduces}`)
+        screen.say(WHO[introduces], WHO[introduces].given[0], false)
+        screen.hint(`<b>${WHO[introduces].name}</b> is in your pocket. <kbd>F</kbd> takes what fits, <kbd>hold F</kbd> lets you choose`, 9)
+        introduces = null
+      }
       if (sharing) {
         const { kind, to } = sharing
         const { root } = own[kind]
@@ -201,7 +235,7 @@ export function createTreats(game, { crew, holding, take }) {
       root.position.copy(clean.freeHandAt).add(from.set(0, 0.085, 0.085).applyQuaternion(camera.quaternion))
       root.quaternion.copy(camera.quaternion)
       if (!calm) root.rotateZ(Math.sin(t * 9) * 0.14)
-      root.scale.setScalar(clamp(t / 0.12) * 1.35 * (edible(kind) ? 1 - 0.3 * CRUNCH.filter((moment) => t > moment).length : 1 - 0.75 * smooth(OPENS + 0.15, LAST[kind], t)))
+      root.scale.setScalar(clamp(t / 0.12) * 1.35 * (edible(kind) ? 1 - 0.3 * CRUNCH.filter((moment) => t > moment).length : 1 - 0.75 * smooth(OPENS + 0.15, LAST, t)))
       root.visible = true
       eyes.forEach((eye) => eye.update(dt, lookAt))
       if (passed(0.12)) sound.crinkle()
@@ -209,7 +243,7 @@ export function createTreats(game, { crew, holding, take }) {
         paper.forEach((part) => (part.visible = false))
         sound.pop()
         particles.stars(spot, 7, 0.12)
-        if (!screen.busy) screen.say(WHO[kind], (WHO[kind].eaten ?? WHO[kind].opened)[Math.floor(Math.random() * 3)], false)
+        if (!screen.busy) screen.say(WHO[kind], WHO[kind].eaten[Math.floor(Math.random() * 3)], false)
       }
       if (edible(kind)) CRUNCH.forEach((moment, i) => {
         if (!passed(moment)) return
@@ -217,16 +251,18 @@ export function createTreats(game, { crew, holding, take }) {
         game.fillUp(i)
         eaten = i + 1
       })
-      if (t < LAST[kind] && eaten < 3) return
+      if (t < LAST && eaten < 3) return
       root.visible = false
       using = null
       particles.stars(spot, 10, 0.3)
       if (kind === 'fresh rag') sound.finished()
+      if (kind === 'plaster') sound.schlup()
     },
     // For when he goes somewhere else in the middle of it.
     reset() {
-      using = sharing = null
+      using = sharing = introduces = null
       coming = []
+      this.putBack()
       for (const { root } of Object.values(own)) root.visible = false
     },
     showAll() {

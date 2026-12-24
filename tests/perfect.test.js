@@ -121,11 +121,12 @@ test('with the golden soap, Clean lasts half as long again', () => {
   const lasts = (treasures) => {
     const game = createSession({ surfaces: [{ id: 'floor', width: 6, height: 6, fine: 40, dirt: () => 90 }], houses, pockets: { treasures } })
     let seconds = 0
-    for (; game.energy() > 0 && seconds < 200; seconds += 0.1) game.stroke({ surface: 'floor', tool: 'rag', from: [1 + (seconds % 4), 1], to: [1.2 + (seconds % 4), 3], dt: 0.1 })
+    for (; game.weariness() < 1 && seconds < 200; seconds += 0.1) game.stroke({ surface: 'floor', tool: 'rag', from: [1 + (seconds % 4), 1], to: [1.2 + (seconds % 4), 3], dt: 0.1 })
     return seconds
   }
-  assert.ok(Math.abs(lasts([]) - 45) < 0.5)
-  assert.ok(Math.abs(lasts(['golden soap']) - 67.5) < 0.5)
+  // 85 percent of a piece that lasts 75 seconds. The rest always stays.
+  assert.ok(Math.abs(lasts([]) - 63.75) < 0.5)
+  assert.ok(Math.abs(lasts(['golden soap']) - 95.6) < 0.5)
 })
 
 test('she only calls with new trouble after the party, and on another day', () => {

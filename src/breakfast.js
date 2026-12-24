@@ -13,7 +13,7 @@ const DONE = 1.3
 const [WIDE, HIGH] = [0.185, 0.066]
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
 // For the rules. From the bottom up.
-export const BREAKFAST = [1, 2, 3].map((i) => ({ id: `pancake ${i}`, kind: 'pancake', energy: 0.35, breakfast: true }))
+export const BREAKFAST = [1, 2, 3].map((i) => ({ id: `pancake ${i}`, kind: 'pancake', food: 0.4, pep: 0.35, breakfast: true }))
 
 // onBite(count): 0, 1 and 2.
 export function createBreakfast({ onBite }) {

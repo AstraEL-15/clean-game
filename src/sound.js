@@ -388,6 +388,13 @@ export function createSound() {
       tone({ from: 420, to: 90, length: 0.2, loud: 0.24, vowel: [[500, 1.6], [1300, 0.9]], type: 'sawtooth' })
       hiss({ hz: 900, length: 0.12, loud: 0.12, q: 3 })
     },
+    // A stomach that wants a word.
+    rumble() {
+      for (const [after, from, to, length] of [[0, 62, 96, 0.3], [0.24, 92, 58, 0.34], [0.56, 66, 118, 0.2], [0.72, 110, 50, 0.46]]) {
+        tone({ from, to, after, length, loud: 0.17, attack: 0.05, type: 'sawtooth', vowel: [[210, 1.5], [430, 0.9]] })
+        hiss({ hz: 190, length, loud: 0.08, after, q: 1.6 })
+      }
+    },
     eek() {
       const hz = 1500 + Math.random() * 500
       tone({ from: hz, to: hz * 1.35, length: 0.2, loud: 0.07, type: 'square', vowel: [[2400, 1.4], [3400, 0.8]] })
@@ -726,7 +733,7 @@ export function createSound() {
     // A whole lawn, going pop. One flower at a time.
     bloom: (high = 0) => tone({ from: 520 * 2 ** (high / 12), to: 780 * 2 ** (high / 12), length: 0.09, loud: 0.07, type: 'triangle' }),
     // Fire, one crack at a time. size: 0 to 1.
-    crackle(size) {
+    crackle(size = 1) {
       hiss({ hz: 1400 + Math.random() * 2600, length: 0.025 + Math.random() * 0.03, loud: 0.07 + 0.1 * size, q: 1.6 })
       if (Math.random() < 0.3) hiss({ hz: 240, length: 0.4, loud: 0.05 + 0.12 * size, q: 0.6 })
     },

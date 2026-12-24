@@ -1,0 +1,21 @@
+// How everything in his pocket is drawn on the screen.
+const INK = 'stroke="#2b1745" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"'
+const eyes = (x, y, gap = 7, r = 1.9) => `<circle cx="${x - gap / 2}" cy="${y}" r="${r}" fill="#2b1745"/><circle cx="${x + gap / 2}" cy="${y}" r="${r}" fill="#2b1745"/>`
+
+const DRAWN = {
+  mint: ['A wrapped mint', `<g fill="#fff" ${INK}><path d="M12 20 1 12l3 8-3 8zM28 20l11-8-3 8 3 8z" fill="#ff9dc2"/><circle cx="20" cy="20" r="11"/></g><path d="M20 9a11 11 0 0 1 9 4.700L20 20zM31 20a11 11 0 0 1-5.500 9.500L20 20zM20 31a11 11 0 0 1-9-4.700L20 20zM9 20a11 11 0 0 1 5.500-9.500L20 20z" fill="#7fe3c4"/>`],
+  popcorn: ['A bag of popcorn', `<g ${INK}><path d="M9 15l3 22h16l3-22z" fill="#fff"/><path d="M15 16l1.500 20h7L25 16z" fill="#ff4f5e"/><g fill="#fff6dc"><circle cx="11" cy="13" r="5"/><circle cx="29" cy="13" r="5"/><circle cx="16" cy="8" r="5.500"/><circle cx="24.500" cy="8" r="5.500"/><circle cx="20" cy="13" r="5.500"/></g></g>${eyes(20, 25)}`],
+  banano: ['A Banano', `<g ${INK}><path d="M25 8c9 6 9 20 0 27l-7-5z" fill="#ff5f93"/><path d="M13 4c-2 2-1 4 0 5-5 9-4 20 7 27 3 1 6-1 4-4-6-6-7-14-6-23 0-2 0-4-1-5z" fill="#ffd93b"/></g>${eyes(15.500, 17, 5, 1.7)}`],
+  can: ['A can of Zoom', `<g ${INK}><path d="M24 7l4-5 6 1" fill="none" stroke="#ff5f93"/><rect x="9" y="7" width="22" height="30" rx="4" fill="#22a39f"/><path d="M9 27l4-4 4 4 3-4 4 4 3-4 4 4v6a4 4 0 0 1-4 4H13a4 4 0 0 1-4-4z" fill="#ffd21f"/></g><g fill="#fff" ${INK}><circle cx="15.500" cy="16" r="4"/><circle cx="24.500" cy="16" r="4"/></g>${eyes(20, 16, 9, 1.4)}`],
+  'safe cracker': ['A Safe Cracker', `<g ${INK}><rect x="5" y="6" width="30" height="30" rx="5" fill="#eebf76"/><path d="M5 14h30v8H5z" fill="#2b1745"/></g><circle cx="14.500" cy="18" r="2.600" fill="#fff"/><circle cx="25.500" cy="18" r="2.600" fill="#fff"/><g fill="#b9803c"><circle cx="11" cy="28" r="1.500"/><circle cx="29" cy="28" r="1.500"/><circle cx="11" cy="10" r="1.200"/><circle cx="29" cy="10" r="1.200"/></g><circle cx="20" cy="28.500" r="4" fill="#d4e3ef" ${INK}/>`],
+  'kelp crisps': ['Kelp crisps', `<g ${INK}><path d="M10 36C5 28 14 24 9 15 7 10 10 5 13 4c1 6 5 8 5 15s-2 11 0 17z" fill="#2f9e5b"/><path d="M20 37c-5-9 5-14 1-23-2-5 1-10 5-11 0 7 6 9 5 17s-4 10-1 17z" fill="#4fc47a"/></g>${eyes(25.500, 18, 6, 1.7)}<path d="M23 23q2.500 2 5 0" fill="none" ${INK}/>`],
+  'holey donut': ['A Holey Donut', `<ellipse cx="20" cy="5" rx="9" ry="3" fill="none" stroke="#ffc21a" stroke-width="3"/><g ${INK}><circle cx="20" cy="24" r="14" fill="#ff9dc2"/><circle cx="20" cy="24" r="5" fill="#fff"/></g><g stroke-width="2.400" stroke-linecap="round"><path d="M10 28l2 2" stroke="#ffd21f"/><path d="M28 31l2-2" stroke="#22a39f"/><path d="M19 34h3" stroke="#fff"/></g>${eyes(20, 16, 12)}`],
+  'finger food': ['Finger food', `<g ${INK}><path d="M6 36V17a4 4 0 0 1 8 0v19zM16 36V9a4.500 4.500 0 0 1 9 0v27zM27 36V15a4 4 0 0 1 8 0v21z" fill="#eebf76"/><path d="M8 18a2 2 0 0 1 4 0v2H8zM18.200 10a2.300 2.300 0 0 1 4.600 0v3h-4.600zM29 16a2 2 0 0 1 4 0v2h-4z" fill="#fff"/><path d="M4 30h33v7H4z" fill="#8c5bd6"/></g>${eyes(20.500, 21, 5, 1.6)}`],
+  plaster: ['A plaster', `<g transform="rotate(-32 20 20)"><rect x="2" y="12" width="36" height="16" rx="8" fill="#ffc49b" ${INK}/><rect x="13" y="12" width="14" height="16" fill="#fff" ${INK}/>${eyes(20, 19)}<g fill="#c9835a"><circle cx="7" cy="17" r="1.100"/><circle cx="7" cy="23" r="1.100"/><circle cx="33" cy="17" r="1.100"/><circle cx="33" cy="23" r="1.100"/></g></g>`],
+  'fresh rag': ['A sealed clean rag', `<rect x="4" y="4" width="32" height="33" rx="5" fill="#dff6ff" ${INK}/><rect x="4" y="4" width="32" height="8" rx="4" fill="#ff5f93" ${INK}/><path d="M10 18q10-4 20 0v13q-10 4-20 0z" fill="#ffd21f"/>${eyes(20, 24)}`],
+  parcel: ['A parcel for somebody', `<g ${INK}><rect x="4" y="12" width="32" height="24" rx="3" fill="#d9a066"/><path d="M17 12h6v24h-6zM4 21h32v5H4z" fill="#ff5f93"/><path d="M20 12C8 10 9 1 15 3c3 1 5 5 5 9 0-4 2-8 5-9 6-2 7 7-5 9z" fill="#ff5f93"/></g>`],
+}
+
+export const KINDS = Object.keys(DRAWN)
+export const titleOf = (kind) => DRAWN[kind][0]
+export const iconOf = (kind) => `<svg viewBox="0 0 40 40" aria-hidden="true">${DRAWN[kind][1]}</svg>`

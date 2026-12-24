@@ -26,6 +26,7 @@ export const DISPLAY = {
   'long duster': { at: [3.2, 0.12, -0.12], turn: -1.5, tag: [-0.3, 0.1, 0.14] },
   mint: { at: [-2.75, 0.95, -1.38], turn: 0, size: 1.1, tag: [0.16, 0.2, 0.05] },
   'fresh rag': { at: [-2.2, 0.95, -1.36], turn: 0.1, size: 1, tag: [0.14, 0.22, 0.04] },
+  plaster: { at: [-1.7, 0.95, -1.36], turn: 0.12, size: 1, tag: [0.15, 0.24, 0.04] },
   'bubble lamp': { at: [-3.3, 1, -0.12], turn: 1.35, tag: [0.24, 0.26, 0.16] },
   toaster: { at: [-3.3, 1, 0.72], turn: 1.4, tag: [0.2, 0.32, 0.1] },
   'whoopee cushion': { at: [-3.28, 1, 1.5], turn: 1.35, tag: [0.12, 0.3, 0.06] },

@@ -145,10 +145,10 @@ test('friendship never goes below nothing or above the most there is', () => {
   assert.equal(points(game), game.friend('aunt').most)
 })
 
-test('a wrapped mint is energy for wherever he is', () => {
-  const game = aunt({ ...met, energy: 0.1, pocket: { mint: 1 } })
+test('a wrapped mint wakes him up wherever he is', () => {
+  const game = aunt({ ...met, bar: { left: 0.1 }, pocket: { mint: 1 } })
   assert.equal(game.use('mint'), true)
-  assert.ok(game.energy() > 0.4)
+  assert.ok(game.soap().left > 0.4)
   assert.deepEqual(game.pocket(), {})
   assert.equal(game.use('mint'), false)
   const awake = aunt({ ...met, pocket: { mint: 1 } })
@@ -332,13 +332,13 @@ test('nobody shares anything while they are boiling', () => {
   assert.equal(game.friend('aunt').best, 'ready')
 })
 
-// How much energy ten seconds of rubbing takes.
+// How much soap ten seconds of rubbing takes.
 const tiring = (pockets) => {
   const game = aunt({ jobs: { aunt: 'accepted' }, ...pockets })
   for (let i = 0; i < 600; i++) game.stroke({ surface: 'table', tool: 'rag', from: [i % 2 ? 0.1 : 0.3, 0.05 + (i % 7) * 0.05], to: [i % 2 ? 0.3 : 0.1, 0.05 + (i % 7) * 0.05], dt: 1 / 60 })
-  return 1 - game.energy()
+  return 1 - game.soap().left
 }
-test('with a best friend, his energy lasts half as long again', () => {
+test('with a best friend, his soap lasts half as long again', () => {
   const usual = tiring({})
   const better = tiring({ friends: { aunt: { points: 10, best: true } } })
   assert.ok(usual > 0.01, `it took ${usual}`)

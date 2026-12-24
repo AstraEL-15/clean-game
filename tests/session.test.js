@@ -492,7 +492,7 @@ test('a throw at something in front of the basket goes where you aimed, not off 
 
 // A huge dusty floor, so there is always fresh dirt to scrub.
 const hallGame = (snacks) => {
-  const game = createSession({ surfaces: [{ id: 'hall', width: 12, height: 3, dirt: () => 1 }], snacks })
+  const game = createSession({ surfaces: [{ id: 'hall', width: 12, height: 8, fine: 80, dirt: () => 1 }], snacks })
   let walked = 0
   return Object.assign(game, {
     // Scrubs along at a steady walk with a rag that never gets dirty. Returns square meters cleaned per second.
@@ -504,26 +504,19 @@ const hallGame = (snacks) => {
         game.stroke({ surface: 'hall', tool: 'rag', from: spot, to: spot, dt: 1 / 60 })
         game.pass(1 / 60)
       }
-      return ((game.cleanliness('hall') - before) * 36) / seconds
+      return ((game.cleanliness('hall') - before) * 96) / seconds
     },
     tireOut() {
-      while (game.energy() > 0) game.scrubFor(1)
+      while (game.weariness() < 1) game.scrubFor(1)
       return game
     },
   })
 }
 
-test('Clean starts full of energy, and cleaning uses it up', () => {
-  const game = hallGame()
-  assert.equal(game.energy(), 1)
-  game.scrubFor(10)
-  assert.ok(game.energy() < 0.95 && game.energy() > 0.6, `${game.energy()} left after ten seconds`)
-})
-
-test('Clean works at full pace until he is nearly out of energy, then slows down but never stops', () => {
+test('Clean works at full pace until his soap is nearly gone, then slows down but never stops', () => {
   const game = hallGame()
   const fresh = game.scrubFor(3)
-  while (game.energy() > 0.35) game.scrubFor(1)
+  while (game.soap().left > 0.42) game.scrubFor(1)
   const later = game.scrubFor(3)
   assert.ok(Math.abs(later / fresh - 1) < 0.02, `${later} instead of ${fresh}`)
   game.tireOut()
@@ -531,38 +524,42 @@ test('Clean works at full pace until he is nearly out of energy, then slows down
   assert.ok(tired < fresh * 0.75 && tired > fresh * 0.4, `${tired} instead of ${fresh}`)
 })
 
-test('a short rest brings all the energy back, but a pause between two strokes does not', () => {
+test('a rest brings the soap back, but a pause between two strokes does not', () => {
   const game = hallGame().tireOut()
+  const { left } = game.soap()
   wait(game, 0.5)
-  assert.equal(game.energy(), 0)
+  assert.equal(game.soap().left, left)
   wait(game, 14)
-  assert.equal(game.energy(), 1)
+  assert.ok(game.soap().left > left + 0.25 && game.soap().left < 0.6, `${game.soap().left} after a short one`)
+  wait(game, 30)
+  assert.equal(game.soap().left, game.soap().most)
 })
 
 test('only cleaning is tiring: rubbing a clean spot or dry slime costs nothing', () => {
   const game = newGame({ ...table, sticky: (x) => x > 1 })
   scrub(game, 0.5, 0.5, 1)
-  const before = game.energy()
+  const before = game.soap()
   scrub(game, 0.5, 0.5, 20)
   scrub(game, 1.6, 0.5, 20)
-  assert.equal(game.energy(), before)
+  assert.deepEqual(game.soap(), before)
 })
 
-const banano = { id: 'banano 1', energy: 0.6 }
-const can = { id: 'can', energy: 1 }
+const banano = { id: 'banano 1', food: 0.6, pep: 0.3 }
+const can = { id: 'can', food: 0, pep: 1 }
 
-test('a snack gives energy back at once, and each one can only be eaten once', () => {
+test('a snack brings soap back at once, and each one can only be eaten once', () => {
   const game = hallGame([banano, can]).tireOut()
+  const { left } = game.soap()
   assert.ok(game.eat('banano 1'))
-  assert.equal(game.energy(), 0.6)
+  assert.ok(Math.abs(game.soap().left - left - 0.3) < 0.001)
   assert.equal(game.eat('banano 1'), false)
   assert.deepEqual(game.snacks(), ['can'])
   assert.ok(game.eat('can'))
-  assert.equal(game.energy(), 1)
+  assert.equal(game.soap().left, game.soap().most)
   assert.deepEqual(game.snacks(), [])
 })
 
-test('Clean will not waste a snack when he is full of energy, or nearly', () => {
+test('Clean will not waste a snack when nothing is wrong with him, or next to nothing', () => {
   const game = hallGame([banano])
   assert.equal(game.eat('banano 1'), false)
   game.scrubFor(3)
@@ -573,7 +570,7 @@ test('Clean will not waste a snack when he is full of energy, or nearly', () => 
 test('the game says so once when Clean gets tired, and again only after he has recovered', () => {
   const game = hallGame([banano, can])
   const news = () => game.takeEvents().filter((event) => event.type === 'tired').length
-  while (game.energy() > 0.3) game.scrubFor(1)
+  while (game.soap().left > 0.4) game.scrubFor(1)
   assert.equal(news(), 0)
   game.tireOut()
   assert.equal(news(), 1)
@@ -594,21 +591,21 @@ test('polishing a clean spot is no rest either: Clean has to stop rubbing to rec
     }
   }
   rub(6) // down to the last speck
-  const before = game.energy()
+  const before = game.soap().left
   assert.ok(before < 1)
   rub(5)
-  assert.equal(game.energy(), before)
+  assert.equal(game.soap().left, before)
   wait(game, 3)
-  assert.ok(game.energy() > before)
+  assert.ok(game.soap().left > before)
 })
 
 test('tired and with a full rag is no slower than just the full rag, so it never turns into a crawl', () => {
   const rested = newGame(bench)
   dirtyTheRag(rested, 1)
   wait(rested, 15)
-  const tired = newGame(bench)
+  const tired = createSession({ surfaces: [bench], pockets: { bar: { left: 0 } } })
   dirtyTheRag(tired, 1)
-  assert.equal(tired.energy(), 0)
+  assert.equal(tired.weariness(), 1)
   assert.equal(oneSwipe(tired, 5.5), oneSwipe(rested, 5.5))
 })
 
@@ -747,8 +744,8 @@ test('the lines in the carpet are still there next time', () => {
   assert.equal(again.lineAt('rug', 1.5, 0.5), null)
 })
 
-test('laundry, bed, snacks, energy, dirty tools and practice are all remembered', () => {
-  const setup = { surfaces: [bench], room: den, things: [sock, pants, pillow], snacks: [{ id: 'one', energy: 0.5 }, { id: 'two', energy: 0.5 }] }
+test('laundry, bed, snacks, soap, dirty tools and practice are all remembered', () => {
+  const setup = { surfaces: [bench], room: den, things: [sock, pants, pillow], snacks: [{ id: 'one', food: 0.5, pep: 0.5 }, { id: 'two', food: 0.5, pep: 0.5 }] }
   const game = openSession({ ...setup, practice: 8 })
   toss(game, 'sock', [-2, 0.5, -2])
   toss(game, 'pants', [0.4, 0, -1])
@@ -761,7 +758,7 @@ test('laundry, bed, snacks, energy, dirty tools and practice are all remembered'
   for (const axis of ['x', 'y', 'z']) assert.ok(Math.abs(thing(again, 'pants')[axis] - thing(game, 'pants')[axis]) < 0.03, axis)
   assert.deepEqual(again.covers(), game.covers())
   assert.deepEqual(again.snacks(), ['two'])
-  assert.ok(Math.abs(again.energy() - game.energy()) < 0.01)
+  assert.ok(Math.abs(again.soap().left - game.soap().left) < 0.01)
   assert.ok(Math.abs(again.fullness('rag') - game.fullness('rag')) < 0.01)
   assert.equal(again.practice(), game.practice())
   assert.ok(game.practice() >= 8)
@@ -810,7 +807,7 @@ test('a damaged save never stops the game: whatever makes no sense is simply for
     const what = JSON.stringify(saved)?.slice(0, 160)
     const game = openSession({ ...setup, saved })
     wait(game, 0.5, 30)
-    for (const share of [game.energy(), game.fullness('rag'), game.cleanliness('table'), game.cleanliness('rug'), game.cleanliness('bed'), game.cleanliness('laundry')]) assert.ok(share >= 0 && share <= 1, what)
+    for (const share of [...Object.values(game.soap()), game.fullness('rag'), game.cleanliness('table'), game.cleanliness('rug'), game.cleanliness('bed'), game.cleanliness('laundry')]) assert.ok(share >= 0 && share <= 1, what)
     assert.ok(game.rank() >= 0 && game.rank() <= 4, what)
     for (const { x, y, z } of game.things()) assert.ok(Math.abs(x) <= 3 && Math.abs(z) <= 3 && y >= 0 && y <= 3, `${x} ${y} ${z} from ${what}`)
     if (game.cleanliness('table') < 1) {
@@ -827,7 +824,7 @@ test('a damaged part does not take the rest of the save with it', () => {
   cleanUntil(game, 1)
   const saved = game.save()
   saved.surfaces.rug = 'jam'
-  saved.energy = 'jam'
+  saved.bar = 'jam'
   const again = openSession({ ...setup, saved })
   assert.equal(again.cleanliness('table'), 1)
   assert.equal(again.cleanliness('rug'), 0)
@@ -950,7 +947,7 @@ test('what Clean carries comes along to the next place: money, lent tools, jobs,
   assert.equal(next.money(), 5)
   assert.deepEqual(next.tools(), ['rag', 'spray', 'vacuum'])
   assert.equal(next.practice(), 9)
-  assert.equal(next.energy(), game.energy())
+  assert.deepEqual(next.soap(), game.soap())
   assert.equal(next.fullness('rag'), game.fullness('rag'))
   assert.equal(next.cleanliness('table'), 0)
   assert.deepEqual(next.jobs(), game.jobs())
@@ -995,7 +992,7 @@ test('damaged pockets or a damaged job never stop the game, and the job can stil
     job: { id: 'aunt', pays: 45, lends: ['spray', 'vacuum'], tasks: ['laundry'] },
   }
   const junk = [null, undefined, true, -5, 1e99, NaN, '', 'soup', [], {}, [null], ['x'], { aunt: 'soup' }, { a: 1 }]
-  const parts = ['practice', 'energy', 'carried', 'money', 'kept', 'jobs', 'found']
+  const parts = ['practice', 'bar', 'energy', 'carried', 'money', 'kept', 'jobs', 'found']
   const spoiled = [...junk, ...parts.flatMap((part) => junk.map((bad) => ({ ...openSession(setup).save(), [part]: bad })))]
   for (const bad of spoiled) {
     for (const from of [{ saved: bad }, { pockets: bad }]) {

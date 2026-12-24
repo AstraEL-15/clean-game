@@ -9,7 +9,7 @@ const wait = (game, seconds) => { for (let i = 0; i < seconds * 60; i++) game.pa
 const bounds = { minX: -2, maxX: 2, minZ: -2, maxZ: 2, height: 3 }
 const basket = { x: 1.5, z: 1.5, radius: 0.3, rim: 0.5 }
 const bed = { minX: -2, maxX: -1, minZ: -1, maxZ: 1, top: 0.5 }
-const snacks = [{ id: 'banano', kind: 'banano', energy: 0.6 }]
+const snacks = [{ id: 'banano', kind: 'banano', food: 0.6, pep: 0.35 }]
 const patch = (id, problem) => ({ id, width: 0.4, height: 0.4, dirt: () => 1, ...(problem && { problem }) })
 const problems = [
   { id: 'aunt attic', house: 'aunt', pays: 25, tasks: ['cobweb', 'trunk'] },
@@ -66,7 +66,7 @@ test('after a night in bed Clean is wide awake, and breakfast is back', () => {
   assert.deepEqual(tired.snacks(), [])
   tired.takeEvents()
   assert.equal(tired.sleep(), true)
-  assert.equal(tired.energy(), 1)
+  assert.equal(tired.soap().left, 1)
   assert.deepEqual(tired.snacks(), ['banano'])
   assert.deepEqual(tired.takeEvents(), [{ type: 'new day', day: 2 }])
 })
@@ -208,7 +208,7 @@ test('a big floor can keep track of its dirt in less detail, and cleans just the
 })
 
 // Clean's own bed at home, which his mom makes, and what she puts on the table.
-const pancakes = [{ id: 'pancake 1', kind: 'pancake', energy: 0.3, breakfast: true }, { id: 'pancake 2', kind: 'pancake', energy: 0.3, breakfast: true }]
+const pancakes = [{ id: 'pancake 1', kind: 'pancake', food: 0.3, pep: 0.3, breakfast: true }, { id: 'pancake 2', kind: 'pancake', food: 0.3, pep: 0.3, breakfast: true }]
 const athome = (pockets, more) => createSession({ surfaces: [patch('desk')], things: [], room: { bounds, solids: [], basket, bed: { ...bed, made: true } }, snacks: pancakes, problems, pockets, ...more })
 
 test('a bed that is always made is ready to sleep in', () => {
@@ -219,7 +219,7 @@ test('a bed that is always made is ready to sleep in', () => {
 
 test('there is always room for breakfast', () => {
   const game = athome()
-  assert.equal(game.energy(), 1)
+  assert.equal(game.soap().left, 1)
   assert.equal(game.eat('pancake 1'), true)
   assert.deepEqual(game.snacks(), ['pancake 2'])
   assert.equal(game.fed(), true)
@@ -229,7 +229,7 @@ test('after breakfast Clean lasts longer, all day, wherever he goes', () => {
   const uses = (pockets) => {
     const visit = aunt(pockets)
     visit.stroke({ surface: 'table', tool: 'rag', from: [0, 0.1], to: [0.4, 0.1], dt: 1 })
-    return 1 - visit.energy()
+    return 1 - visit.soap().left
   }
   const hungry = athome({ jobs: { aunt: 'accepted' } })
   const fed = athome({ jobs: { aunt: 'accepted' } })

@@ -154,8 +154,8 @@ test('it sweeps wider than a normal one, never fills up, and is no work at all',
   assert.ok(blessed.cleanliness('webs') > normal.cleanliness('webs') * 1.3)
   assert.ok(normal.fullness('duster') > 0)
   assert.equal(blessed.fullness('duster'), 0)
-  assert.ok(normal.energy() < 1)
-  assert.equal(blessed.energy(), 1)
+  assert.ok(normal.soap().left < 1)
+  assert.equal(blessed.soap().left, 1)
 })
 
 test('with both, he can swap them, and the normal one still works the way it always did', () => {

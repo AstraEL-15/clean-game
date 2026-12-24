@@ -213,6 +213,7 @@ export function createKitchenFire(game, { scene, roots, here, soil, heat }) {
     middle: () => flame.center,
     // Both his arms are full of Hoseph.
     armful: {
+      weight: 0.4,
       get holding() { return hose.holding },
       hug: hose.hug,
       press: () => hose.trigger(true),
