@@ -126,6 +126,7 @@ export function createScreen({ settings, calm, onStart, onStartOver, onSetting, 
   return {
     ready() {
       find('go').disabled = false
+      if (!find('crew').hidden && find('code').value) return find('join').querySelector('button').focus({ preventScroll: true })
       find('go').focus({ preventScroll: true })
     },
     broken(message) {
@@ -170,10 +171,13 @@ export function createScreen({ settings, calm, onStart, onStartOver, onSetting, 
       words.textContent = line.text.slice(0, line.shown)
     },
     // What the menu says. saves: whether this browser remembers progress. fresh: there's none to lose yet.
-    // watch: the button about the story. poster: the story hasn't been told, so the keys can wait.
-    menuWords({ title, blurb, go, saves, fresh, watch = 'Watch the story', poster = false }) {
-      find('watch').textContent = watch
-      find('keys').hidden = poster
+    // For somebody who just got here, only the keys he needs, and not a word about a story.
+    novice(is) {
+      find('watch').hidden = is
+      find('keys').classList.toggle('few', is)
+    },
+    menuWords({ title, blurb, go, saves, fresh, invited = false }) {
+      find('menu').toggleAttribute('data-invited', invited)
       find('title').textContent = title
       find('blurb').textContent = blurb
       find('go').textContent = go

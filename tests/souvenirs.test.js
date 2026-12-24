@@ -2,7 +2,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createSession } from '../src/session.js'
-import { bringsHome } from '../src/souvenirs.js'
+import { bringsHome, knowsNow } from '../src/souvenirs.js'
 
 const surface = (id, more) => ({ id, width: 1, height: 1, fine: 40, dirt: () => 1, ...more })
 const room = { bounds: { minX: -3, maxX: 3, minZ: -3, maxZ: 3, height: 3 }, solids: [], basket: { x: 2, z: 2, radius: 0.3, rim: 0.5 } }
@@ -51,4 +51,13 @@ test('a problem he could have had at home is solved there, and one that comes la
 test('nothing he had already done at home is done again', () => {
   const home = after({ jobs: { aunt: 'done' }, solved: ['attic'] }, (hers) => [...wash(hers), { type: 'solved', problem: 'attic', house: 'aunt', amount: 25 }])
   assert.deepEqual([home.jobs().aunt, home.problems('aunt').filter(({ solved }) => solved).length], ['done', 1])
+})
+
+test('a guest comes home knowing how things work, but the people at home still have to introduce themselves', () => {
+  const before = [['Deskmond hello', 0], ['met Waggles', 0]]
+  const now = new Map([['Deskmond hello', 3], ['met Waggles', 0], ['met Gee P.S.', 0], ['temple welcome', 0], ['Lemom welcome', 0], ['learned rub', 0], ['bothered by hungry', 0], ['sneezed', 0], ['first night', 0], ['flopped', 0]])
+  const home = knowsNow(before, now)
+  assert.deepEqual(home, [['Deskmond hello', 0], ['met Waggles', 0], ['learned rub', 0], ['bothered by hungry', 0], ['sneezed', 0], ['first night', 0], ['flopped', 0]])
+  assert.deepEqual(knowsNow(home, now), home, 'and asking twice changes nothing')
+  assert.deepEqual(knowsNow(undefined, new Map([['met Gee P.S.', 0]])), [])
 })

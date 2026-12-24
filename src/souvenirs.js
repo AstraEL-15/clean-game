@@ -16,3 +16,12 @@ export function bringsHome(own, event, { place, record }) {
   return town(own, { ...pockets, jobs: { ...jobs, [event.job]: 'done' } }, { [place]: { ...was, version: 1, mess: record.mess, done: record.done, room } })
 }
 const town = (own, pockets, places) => ({ ...own, records: { ...own.records, ...places, pockets } })
+
+// Of everything he got told in a friend's town, he keeps how things work. Who he met there still has to introduce themselves at home.
+// before: what he had been told at home, the way a save has it. now: a Map with everything since.
+const KNOW_HOW = /^(learned .+|bothered by .+|sneezed|sneezed on something|feathers tickle|first night|flopped|sang by himself)$/
+export function knowsNow(before, now) {
+  const mine = Array.isArray(before) ? before.filter(Array.isArray) : []
+  const had = new Set(mine.map(([what]) => what))
+  return [...mine, ...[...now].filter(([what]) => !had.has(what) && KNOW_HOW.test(what))]
+}

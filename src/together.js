@@ -2,7 +2,7 @@
 import { Vector3 } from 'three'
 import { createCrew } from './crew.js'
 import { pickSoap } from './aura.js'
-import { ANSWERED, BACK, BED, ELSEWHERE, FIVES, HOME_TOO, JOINED, LEFT, OVER, TROUBLE, WOBBLES, goesTo, whereIs } from './crewlines.js'
+import { ANSWERED, BACK, BED, DREAMS, ELSEWHERE, FIVES, HOME_TOO, JOINED, LEFT, OVER, TROUBLE, WOBBLES, goesTo, whereIs } from './crewlines.js'
 import { SOAPS, anyLook, called, nameOf, readLook } from './crewlook.js'
 import { DOES, TOOLS, createFriends } from './friends.js'
 import { memory } from './memory.js'
@@ -77,7 +77,7 @@ export function createTogether({ game, scene, records, wordsFor, begin, packs, h
   function opens(as, host) {
     hosting = as
     names.clear()
-    const make = (inviter) => createCrew({ id, host: inviter, card: { look, practice: game.session().practice() }, send: (to, raw, fast) => door?.send(to, raw, fast), pack: packs, recordOf: (place) => (records[place]?.room ? records[place] : null) })
+    const make = (inviter) => createCrew({ id, host: inviter, card: { look, get practice() { return game.session().practice() }, get kept() { return game.session().theirs().kept } }, send: (to, raw, fast) => door?.send(to, raw, fast), pack: packs, recordOf: (place) => (records[place]?.room ? records[place] : null) })
     if (hosting) crew = make(id)
     door = openDoor({
       code, id, hosting,
@@ -257,6 +257,7 @@ export function createTogether({ game, scene, records, wordsFor, begin, packs, h
       fives(who)
     }
     if (['shove', 'drag', 'rub'].includes(what) && Array.isArray(more) && more[0] === id) game.flop.feels(what, more.slice(1))
+    if (what === 'dreams') screen.hint(about(DREAMS, who), 8)
     if (what === 'folk' && more?.at === game.at() && more.all && typeof more.all === 'object') folk = more.all
     if (what === 'point' && Array.isArray(more) && more.length === 3 && more.every(Number.isFinite)) {
       friends.point(who, more)
@@ -308,6 +309,10 @@ export function createTogether({ game, scene, records, wordsFor, begin, packs, h
       screen.hint(HOME_TOO, 6)
     },
     get look() { return look },
+    // Whether he got here by a friend's link.
+    invited: Boolean(invited),
+    // Whether he waved just now.
+    get waving() { return time - (waved.get(id) ?? -9) < 0.3 },
     nameFor,
     // Who's lying around in here: { who, name, at }.
     limp: () => (crew && !crew.over() ? crew.here().filter(({ pose: is }) => is && is[6] & DOES.limp).map(({ id: who, pose: is }) => ({ who, name: nameFor(who), at: aside.clone().set(is[0], is[1], is[2]) })) : []),

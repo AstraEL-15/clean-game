@@ -13,11 +13,13 @@ const houses = { aunt: { bonus: 50, treasure: 'pearl' }, uncle: { bonus: 60, tre
 const PLACES = {
   aunt: { surfaces: [surface('table'), surface('shelf'), surface('rug', { problem: 'attic', mess: 'crumbs' })], things: [{ id: 'sock', goes: 'basket', at: [0, 0, 0] }], room, job: { id: 'aunt', pays: 45, lends: [], tasks: ['table', 'shelf'] } },
   uncle: { surfaces: [surface('desk')], things: [], room, job: { id: 'uncle', pays: 30, lends: [], tasks: ['desk'] } },
+  shed: { surfaces: [surface('floor', { mess: 'crumbs' })], things: [], room, tools: [] },
+  attic: { surfaces: [surface('beam', { mess: 'crumbs' })], things: [], room, tools: [] },
   town: { surfaces: [], things: [], room: { ...room, street: true } },
 }
 
 // Somebody at a computer, doing what the real game does with a crew.
-function sits(network, id, { host = id, at = 'aunt', pockets = {} } = {}) {
+function sits(network, id, { host = id, at = 'aunt', pockets = {}, card = {} } = {}) {
   const me = { id, at, records: {}, news: [], session: null, crew: null, trip: null }
   const open = (place, { record, town } = {}) => {
     me.at = place
@@ -25,7 +27,7 @@ function sits(network, id, { host = id, at = 'aunt', pockets = {} } = {}) {
     me.session = createSession({ ...PLACES[place], problems, houses, saved: record?.room, pockets: { ...theirs, ...town } })
   }
   open(at)
-  me.crew = createCrew({ id, host, card: { name: id, practice: 99 }, send: (to, raw) => network.send(id, to, raw), pack: () => ({ mess: 0, room: me.session.save({ sharp: true }) }), recordOf: (place) => me.records[place] ?? null })
+  me.crew = createCrew({ id, host, card: { name: id, practice: 99, ...card }, send: (to, raw) => network.send(id, to, raw), pack: () => ({ mess: 0, room: me.session.save({ sharp: true }) }), recordOf: (place) => me.records[place] ?? null })
   network.plug(id, (from, raw) => me.crew.hears(from, raw))
   if (me.crew.hosting) me.crew.enter(me.session, at)
   me.goes = (to) => {
@@ -244,4 +246,16 @@ test('the night is over once everybody is in bed, wherever that is', () => {
   sam.crew.leave()
   wait(1)
   assert.equal(ellie.session.day(), 3, 'and nobody waits for somebody who went home')
+})
+
+test('somebody with nothing but a rag can use what a friend brought, in every place they go', () => {
+  const { all: [ellie, sam], wait } = crew({ ellie: { at: 'shed', pockets: { kept: ['vacuum'] }, card: { kept: ['vacuum'] } }, sam: { at: 'shed', pockets: { practice: 0 } } }, 'ellie', 'sam')
+  assert.deepEqual(sam.session.tools(), ['rag', 'vacuum'])
+  ellie.goes('attic')
+  wait(1)
+  sam.goes('attic')
+  wait(1)
+  assert.deepEqual([ellie.at, sam.at], ['attic', 'attic'])
+  assert.deepEqual([ellie.session.tools(), sam.session.tools()], [['rag', 'vacuum'], ['rag', 'vacuum']])
+  assert.deepEqual(sam.session.theirs().kept, [])
 })

@@ -54,9 +54,12 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
   const own = { ...plain(saved), ...plain(pockets) }
   // Everybody who's working here. The first one is whoever has always been here, and the others can come and go.
   const loot = Object.values(houses).map(({ treasure }) => treasure)
-  const hire = (was, more) => createWorker(plain(was), { around: tools, folks, loot, ...more })
+  // Friends share what they brought, but not the only knight in town.
+  const crew = new Map()
+  const shared = () => (crew.size > 1 ? [...crew.values()].flatMap((one) => [...one.kept]).filter((tool) => tool !== 'washer') : [])
+  const hire = (was, more) => createWorker(plain(was), { around: tools, shared, folks, loot, ...more })
   const first = hire(own, { practice })
-  const crew = new Map([[FIRST, first]])
+  crew.set(FIRST, first)
 
   // What whoever is at this computer did, for everybody else's. While he's alone, nobody keeps count.
   let deeds = null
@@ -982,6 +985,12 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
 
       // The tools Clean can use here.
       tools: () => Object.keys(TOOLS).filter(me.has),
+      // The tool he'd need for a place and hasn't got, or null.
+      lacks(id) {
+        const mess = grids.get(id)?.mess
+        const needs = Object.keys(TOOLS).filter((tool) => TOOLS[tool].suits === mess)
+        return needs.length && !needs.some(me.has) ? needs[0] : null
+      },
       // The ones there's only one of. uncover: he found it. Says whether that's news.
       specials: () => [...me.specials],
       uncover: me.uncover,

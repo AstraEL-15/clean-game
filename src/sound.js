@@ -646,6 +646,11 @@ export function createSound() {
       for (let i = 0; i < 9; i++) tone({ from: note([0, 4, 7, 12][i % 4] + 24, 262), after: 0.5 + i * 0.13, length: 0.2, loud: 0.028, type: 'triangle' })
     },
     // Two hundred years old, forty centimeters tall.
+    // Twice, to be sure.
+    sniff() {
+      ;[0, 0.34].forEach((after, i) => hiss({ hz: 1500 + i * 500, length: 0.24 + i * 0.16, loud: 0.09 + i * 0.03, q: 1.6, after }))
+      tone({ from: 700, to: 1180, after: 0.72, length: 0.3, loud: 0.05, attack: 0.05, type: 'triangle' })
+    },
     sigh() {
       hiss({ hz: 900, length: 1.1, loud: 0.05, q: 0.6 })
       tone({ from: 430, to: 210, length: 1.1, loud: 0.07, attack: 0.18, type: 'sawtooth', vowel: [[520, 1.4], [1100, 0.5]] })

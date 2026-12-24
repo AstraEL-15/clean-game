@@ -43,11 +43,8 @@ export async function sitDown(browser, url, name, { save = {}, wide = 640, tall 
     // Something the game knows, or can do. about: whatever it needs, as plain data.
     do: (what, about) => page.evaluate(what, about),
     until: (what, about, timeout = 30000) => page.waitForFunction(what, about, { timeout, polling: 100 }),
-    async skipStory() {
-      if (!(await page.evaluate(() => Boolean(testing.show)))) return
-      await page.click('#watch')
-      await page.waitForFunction(() => !testing.show && !document.getElementById('menu').hidden, null, { timeout: 30000 })
-    },
+    // Or it would start in the middle of whatever he's here to check.
+    skipStory: () => page.evaluate(() => void testing.session().hearStory()),
     async invite() {
       await page.click('#friends')
       await page.click('#invite')

@@ -207,7 +207,8 @@ export function createGermaphobePlace(game) {
   // The next thing with germs on it. Her bubble comes last.
   const untidy = () => ['table', 'rug', 'bubble'].find((id) => session().cleanliness(id) < 1)
   // She only lets him start once he has her tools.
-  const ready = () => JOB.lends.every((tool) => session().pockets().kept.includes(tool))
+  // Whoever comes along with a friend uses that friend's.
+  const ready = () => JOB.lends.every((tool) => session().pockets().kept.includes(tool) || (game.visiting() && session().tools().includes(tool)))
   let repeats = 0 // how often he has solved something twice
   let cooled = false // whether his good work just calmed her down
   let greeted = false

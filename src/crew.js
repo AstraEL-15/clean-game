@@ -15,9 +15,11 @@ const PATIENCE = 4 // seconds until somebody else's copy has to do
 // What counts for everybody, wherever they are. Anything else only matters to whoever is in the same place.
 const TOWNWIDE = new Set(['settled', 'accept', 'party', 'note', 'bless', 'find', 'out', 'met', 'soaped', 'cameBy', 'rings', 'missed', 'answer', 'dawn', 'slept', 'wake', 'over', 'beaten'])
 
-// id: what this computer is called. host: the inviter's, which can be the same one. card: what the others may know about him: { name, look, practice }.
+// id: what this computer is called. host: the inviter's, which can be the same one. card: what the others may know about him: { name, look, practice, kept }.
 // send(to, raw, fast): puts something on the wire.
 // pack(): the place he's in, for somebody who comes in. recordOf(place): what the inviter remembers of a place nobody is in.
+// What somebody has with them that matters to the others: how good they are, and the tools they share.
+const brings = ({ practice, kept }) => ({ practice, kept })
 export function createCrew({ id, host, card, send, pack, recordOf = () => null }) {
   const hosting = id === host
   const lines = new Map() // by name: the computers this one talks to
@@ -64,7 +66,7 @@ export function createCrew({ id, host, card, send, pack, recordOf = () => null }
   function meet(who, about, where) {
     friends.set(who, { id: who, card: about, place: where, pose: null, bed: false, wobbly: false })
     counts.set(who, 0)
-    session?.join(who, { practice: about.practice })
+    session?.join(who, brings(about))
     lead()
   }
   function lose(who, why) {
@@ -167,7 +169,7 @@ export function createCrew({ id, host, card, send, pack, recordOf = () => null }
     friend.place = to
     friend.pose = null
     session?.leave(who) // whatever he was holding stays there
-    session?.join(who, { practice: friend.card.practice })
+    session?.join(who, brings(friend.card))
     lead()
     tell({ type: 'moved', who, to })
   }
@@ -281,7 +283,7 @@ export function createCrew({ id, host, card, send, pack, recordOf = () => null }
       place = where
       going = null
       session.share()
-      for (const { id: who, card: about } of friends.values()) session.join(who, { practice: about.practice })
+      for (const { id: who, card: about } of friends.values()) session.join(who, brings(about))
       lead()
       // What they did in the meantime, unless that was packed already.
       if (arrival?.seen) for (const [who, count] of Object.entries(arrival.seen)) if (who !== id) counts.set(who, count)

@@ -45,6 +45,20 @@ export const STORY = [
     { beat: 'vow', before: 1.5, after: 2.2, lines: [[CLEAN, "I'll show you how clean I can be."]] },
   ] },
 ]
+// What goes through his head on the way in, for somebody who just started playing.
+export const DAYDREAM = ['Sniff... LEMON?', 'That smell. It all started with that smell.']
+// What somebody new gets told, one at a time. home: in his own room. away: he came to help a friend.
+const WALK = '<kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> walks, and the mouse looks around'
+export const LESSONS = {
+  home: { walk: WALK, rub: 'Walk up to the desk, <kbd>hold click</kbd> and rub. He\'s ticklish' },
+  away: {
+    walk: WALK,
+    rub: 'Point at anything dirty, <kbd>hold click</kbd> and rub. It counts for both of you',
+    hand: '<kbd>E</kbd> grabs, opens and talks. Everything in here talks. Sorry about that',
+    wave: '<kbd>V</kbd> waves at <b>NAME</b>. If they wave back, stand REALLY close',
+  },
+}
+export const INVITED = { title: 'You\'re invited!', blurb: 'A friend of yours has a terrible mess. Pick your soap, your foam and your smell, and slide right in.', go: 'Clean alone' }
 export const THE_END = ['Behind the laundromat', 'The filthiest room in town.']
 
 const CARD = 2.3 // seconds a card stays up

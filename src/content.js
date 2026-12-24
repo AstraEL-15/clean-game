@@ -177,6 +177,7 @@ export const DESKMOND = {
   pitch: 210,
   hello: ["New kid? You're holding the rag upside down. It's a RAG. How did you do that?"],
   welcome: ["You're back! You smell like PINE. Should I be jealous?", 'Home sweet laundromat! Did you bring me a crumb? ...Just one?', "He returns! Tell me everything. Start with the other desks."],
+  daydream: ['HELLO? You sniffed the rag and stared at the wall for two minutes. ...Was it the lemon again?'],
   newbie: ['Is that a scrub or a pat? Go over it again. I have all day. I have no legs. Wait. I have legs.'],
   whileCleaning: [
     { at: 0.015, text: 'HEE HEE! Warn a desk first!' },

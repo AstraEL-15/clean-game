@@ -39,3 +39,7 @@ Measured right before that, the old town took 5.25 ms with 559,824 triangles.
 ## With falling and flopping (ticket 54)
 
 The town took 4.8 ms, measured four times, and the version before all of this took 4.9 right after that. Lying limp costs 0.1 ms per frame. The first flop, with loading the physics, had no frame longer than 23 ms.
+
+## With the first minutes (ticket 55)
+
+The town took 4.6 ms and the room 3.3 to 4.3. The version before all of this, measured right after that: 4.7 and 4.4. A new game also starts without building the film first.

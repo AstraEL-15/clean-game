@@ -10,10 +10,7 @@ export const tap = (code) => { key('keydown', code); key('keyup', code) }
 export const release = async () => { await new Promise((r) => setTimeout(r, 260)); mouse('mouseup', 0, 0) }
 export const start = () => {
   T.renderer.setAnimationLoop(null)
-  if (T.show) { // a new game opens with the story
-    document.getElementById('watch').click()
-    T.play(4)
-  }
+  T.session().hearStory() // or it starts in the middle of things
   document.getElementById('go').click()
 }
 

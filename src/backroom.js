@@ -167,6 +167,8 @@ export function createBackRoom(game) {
     },
     bin, binRoom: scene, curb: room.chute, pile: room.pile,
     hello: () => say(DESKMOND, 'hello'),
+    // He was somewhere else with his thoughts.
+    wakes: () => say(DESKMOND, 'daydream'),
     arrived() {
       say(DESKMOND, 'welcome')
     },

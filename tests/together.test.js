@@ -435,3 +435,25 @@ test('what he eats off a rug is gone, and what he brings is a thing like any oth
   ellie.dismiss('smidge')
   assert.ok(ellie.things().find(({ id }) => id === 'sock').state !== 'held', 'he drops it on his way out')
 })
+
+// --- Somebody who has never played -------------------------------------------
+
+test('friends share their everyday tools for as long as they work side by side, and nothing sticks to anybody\'s pockets', () => {
+  const ellie = createSession(setup({ tools: [], pockets: { practice: 99, kept: ['vacuum', 'washer'] } }))
+  const sam = createSession(setup({ tools: [], pockets: { practice: 0 } }))
+  assert.deepEqual(sam.tools(), ['rag'])
+  ellie.join('sam', sam.theirs())
+  sam.join('ellie', ellie.theirs())
+  assert.deepEqual(sam.tools(), ['rag', 'vacuum'], 'there is only one of the knight')
+  assert.deepEqual(ellie.tools(), ['rag', 'vacuum', 'washer'])
+  ellie.share()
+  sam.share()
+  rub(sam, { surface: 'rug', tool: 'vacuum' })
+  assert.ok(sam.cleanliness('rug') > 0)
+  for (const deed of sam.takeDeeds()) ellie.happened('sam', JSON.parse(JSON.stringify(deed)))
+  same(ellie, sam, 'rug')
+  assert.deepEqual(sam.theirs().kept, [])
+  sam.leave('ellie')
+  assert.deepEqual(sam.tools(), ['rag'])
+  assert.deepEqual([sam.lacks('rug'), sam.lacks('table')], ['vacuum', null], 'and it says what is missing')
+})

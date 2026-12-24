@@ -10,6 +10,7 @@ export const ELSEWHERE = { paid: ['Ka-ching! <b>$AMOUNT</b>, and you weren\'t ev
 // Two of them wave at each other at the same moment, close by.
 export const FIVES = ['HIGH FIVE! <b>SQUEAK.</b>', 'High five with <b>NAME</b>! It sounded like a wet duck', 'High five! Now you\'re stuck. ...No, wait. There you go', 'High five! You both smell like <b>NAME</b> now']
 export const HOME_TOO = 'That counts in your own town, too. You\'re welcome, you'
+export const DREAMS = ['<b>NAME</b> smelled a lemon and is having a FLASHBACK. Keep rubbing', '<b>NAME</b> is staring into the distance. There\'s a whole film going on in there']
 export const ANSWERED = '<b>NAME</b> picked up the phone'
 export const BED = ['<b>NAME</b> is in bed. As soon as everybody is, it\'s morning', '<b>NAME</b> is up again']
 export const WAITING = ['Good night', 'Waiting until everybody is in bed. Press E to get up again']

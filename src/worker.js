@@ -42,8 +42,9 @@ const among = (list, allowed) => (Array.isArray(list) ? list : []).filter(allowe
 
 // own: what save() gave last time, or a whole save with this in it.
 // practice: how many chores they have ever finished, if that doesn't say. around: the tools anybody can use here.
+// shared(): the everyday tools of whoever he works with.
 // folks: who might become a friend. loot: the best things hidden in people's houses.
-export function createWorker(own, { practice = 0, around = [], folks = {}, loot = [] } = {}) {
+export function createWorker(own, { practice = 0, around = [], shared = () => [], folks = {}, loot = [] } = {}) {
   const bar = createBar(own.bar ?? { left: own.energy }) // older saves only knew how much energy he had
   // Square meters of dirt in each tool.
   const carried = Object.fromEntries(Object.entries(TOOLS).map(([tool, { holds }]) => [tool, recall(own.carried?.[tool], 0, holds && holds * ROOMY)]))
@@ -58,7 +59,7 @@ export function createWorker(own, { practice = 0, around = [], folks = {}, loot 
   const friendship = createFriendship(folks, own.friends)
   let events = []
 
-  const hasPlain = (tool) => tool === 'rag' || around.includes(tool) || kept.has(tool)
+  const hasPlain = (tool) => tool === 'rag' || around.includes(tool) || kept.has(tool) || shared().includes(tool)
   // The one there's only one of, if that's the one he's holding: its name, and what it does.
   const using = (tool) => { const name = specialFor(tool); return name && (out.has(name) || !hasPlain(tool)) ? name : null }
   const inUse = (tool) => SPECIALS[using(tool)] ?? null
