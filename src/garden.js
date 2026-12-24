@@ -1,5 +1,6 @@
 // Outside Ms. Germaphobe's: a house in bubble wrap with a shower cap on, and a garden that has been thoroughly discouraged.
 import * as THREE from 'three'
+import { outdoors } from './daylight.js'
 import { COLORS, box, group, lumpy, mesh, painting, toon } from './look.js'
 import { createDumpster } from './curb.js'
 import { createFlowers } from './flowers.js'
@@ -25,7 +26,7 @@ const [LIVING, HALL, COOK, WASH, STAIRS, CAR] = [LIVING_ROOM.bounds, HALLWAY, KI
 export function facade() {
   const wrap = toon(0xffffff, { map: repeat(bubbleWrap(), 1 / 1.5, 1 / 1.5), grain: 0.05, rim: 0.1 })
   const frame = toon(0xffffff, { rim: 0.5 })
-  const pane = new THREE.MeshBasicMaterial({
+  const pane = outdoors(new THREE.MeshBasicMaterial({
     map: painting(128, 128, (g) => {
       g.fillStyle = '#8fdcf5'
       g.fillRect(0, 0, 128, 128)
@@ -40,7 +41,7 @@ export function facade() {
       g.lineTo(60, 104)
       g.fill()
     }),
-  })
+  }), 0xffd08a, { lamp: true })
   const house = group()
   // side: which way it faces. at: where that is. from, to: along it. gap: a piece left out at the bottom, where another room is.
   const face = (side, at, from, to, high, { gap, windows = [] } = {}) => {
@@ -202,7 +203,7 @@ export function createGarden(root) {
   const wayOut = mesh(new THREE.PlaneGeometry(1.05, 0.42), toon(0xffffff, { rim: 0, map: sign(640, 256, '#fffdf6', '#e0345f', [['WAY OUT', 92], ['THANK GOODNESS', 58]]) }), [maxX - 0.075, 0.72, gate.z], [0, -Math.PI / 2, 0], flat)
   add(...post(gate.z - 0.7), ...post(gate.z + 0.7), mesh(box(0.08, 0.86, 1.2, 0.035, 0.005), toon(0xff8fb5, { rim: 0.5 }), [maxX, 0.62, gate.z]), wayOut)
 
-  const clouds = new Heap(50, new THREE.SphereGeometry(1, 14, 10), new THREE.MeshBasicMaterial({ color: 0xffffff }), { cast: false, receive: false })
+  const clouds = new Heap(50, new THREE.SphereGeometry(1, 14, 10), outdoors(new THREE.MeshBasicMaterial({ color: 0xffffff }), 0x4a4f96), { cast: false, receive: false })
   for (let i = 0; i < 50; i++) {
     const c = Math.floor(i / 5)
     const angle = c * 0.63
@@ -243,7 +244,7 @@ export function createGarden(root) {
     const [w, d] = [pool.wide, pool.deep]
     const wall = toon(0x37b6ff, { rim: 0.5 })
     const tube = toon(COLORS.pink, { rim: 0.7 })
-    const water = new THREE.MeshBasicMaterial({
+    const water = outdoors(new THREE.MeshBasicMaterial({
       map: painting(256, 256, (g) => {
         g.fillStyle = '#5fd4f7'
         g.fillRect(0, 0, 256, 256)
@@ -256,7 +257,7 @@ export function createGarden(root) {
           g.stroke()
         }
       }),
-    })
+    }), 0x6a78d0)
     water.map.wrapS = water.map.wrapT = THREE.RepeatWrapping
     water.map.repeat.set(2.2, 1.6)
     const look = eyes(0.13, 0x37b6ff, [[-0.28, 0.56, d / 2 + 0.05], [0.28, 0.56, d / 2 + 0.05]])

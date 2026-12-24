@@ -108,11 +108,13 @@ export function createFlounderDay(fish, { world, use }) {
       swimmer.go(HIS_SPOTS[id].from)
     },
     // visitor: where Clean is. held: he's talking. stay: the one thing he should be doing. avoid: what he can't do now.
+    // asleep: he doesn't notice a thing.
     // Says 'meets' when Clean finds him doing something.
-    update(dt, { visitor, held, stay, avoid = [], calm }) {
+    update(dt, { visitor, held: talks, stay, avoid = [], calm, asleep = false }) {
+      const held = talks && !asleep
       time += dt
       const away = Math.hypot(fish.center.x - visitor.x, fish.center.y - visitor.y, fish.center.z - visitor.z)
-      const near = away < NOTICES && AQUARIUM.roomAt(visitor.x, visitor.z, visitor.y) === this.room()
+      const near = !asleep && away < NOTICES && AQUARIUM.roomAt(visitor.x, visitor.z, visitor.y) === this.room()
       turned = ease(turned, held && near ? 1 : 0, 5, dt)
       let news = null
       if (from) {
@@ -151,6 +153,7 @@ export function createFlounderDay(fish, { world, use }) {
       fish.look = near ? world.lookAt : null
       if (!from && !going) {
         habits[doing](near)
+        if (asleep) fish.shut = 1
         use[doing]?.update?.(dt, time, { calm, near })
         if (near && !met) {
           met = true

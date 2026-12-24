@@ -1,11 +1,13 @@
 // It's always a little bit evening at Mr. Slasher's: the sky, a moon in a nightcap, a nervous basket, and a spot where the ground giggles.
 import * as THREE from 'three'
+import { HOURS, UNIFORMS, createDaylight } from './daylight.js'
 import { BASKET } from './slasherlines.js'
 import { SECRET, YARD } from './slasheryard.js'
 import { Spring, box, clamp, ease, group, lumpy, mesh, smooth, toon } from './look.js'
 import { createMerry } from './merry.js'
 import { eyes, mouth } from './folks.js'
 import { melt, moving, still } from './melt.js'
+import { createMoon } from './sky.js'
 import { sunshine } from './walls.js'
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
@@ -13,51 +15,47 @@ const paint = (color, rim = 0.45, grain = 0.35) => toon(color, { rim, grain })
 const ball = (r, x = 1, y = 1, z = 1) => new THREE.SphereGeometry(r, 24, 16).scale(x, y, z)
 const FLAT = { cast: false, receive: false }
 
-export function createDusk(add) {
+// air: the color of the fog there. At night it finally gets as dark as he always wanted it.
+export function createDusk(add, air) {
   const sky = new THREE.Mesh(new THREE.SphereGeometry(98, 24, 16), new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, fog: false,
+    side: THREE.BackSide, depthWrite: false, fog: false, uniforms: UNIFORMS,
     vertexShader: 'varying vec3 vAt; void main() { vAt = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
     fragmentShader: `varying vec3 vAt;
+      ${HOURS}
       void main() {
         vec3 at = normalize(vAt);
         float west = .5 + .5 * dot(normalize(at.xz + .0001), normalize(vec2(-.75, .5)));
         vec3 low = mix(vec3(.93, .47, .55), vec3(1., .72, .42), west), middle = mix(vec3(.5, .3, .6), vec3(.88, .45, .58), west), top = vec3(.2, .16, .42);
+        low = mix(low, vec3(.36, .24, .56), uDark); middle = mix(middle, vec3(.17, .13, .42), uDark); top = mix(top, vec3(.05, .05, .2), uDark);
         vec3 c = mix(mix(low, middle, smoothstep(-.02, .2, at.y)), top, smoothstep(.12, .72, at.y));
         vec2 grid = vec2(atan(at.z, at.x) * 22., at.y * 26.);
         vec2 cell = floor(grid), off = fract(grid) - .5;
         float luck = fract(sin(dot(cell, vec2(12.9, 78.2))) * 43758.5);
         c += step(.86, luck) * smoothstep(.13, .02, length(off - (luck - .93) * 3.)) * smoothstep(.3, .6, at.y) * .8;
+        c += starry(vec2(atan(at.z, at.x) * floor(cos(asin(at.y)) * 30. + 4.), asin(at.y) * 30.), .24) * uDark * smoothstep(.04, .3, at.y);
         gl_FragColor = vec4(c, 1.);
         #include <colorspace_fragment>
       }`,
   }))
   sky.renderOrder = -1
   sky.frustumCulled = false
-  // She's asleep already. She has an early start.
-  const pale = new THREE.MeshBasicMaterial({ color: 0xffefb8 })
-  const spot = new THREE.MeshBasicMaterial({ color: 0xf2d792 })
-  const line = new THREE.MeshBasicMaterial({ color: 0x9a6a50 })
-  const cap = new THREE.MeshBasicMaterial({ color: 0x8c6bd6 })
-  const moon = group(
-    mesh(new THREE.CircleGeometry(8, 48), pale, [0, 0, 0], [0, 0, 0], FLAT), ...[[-4, 2.6, 1.3], [3.7, -4, 1.6], [-2.4, -5.2, 0.9], [5, 2, 0.8]].map(([x, y, r]) => mesh(new THREE.CircleGeometry(r, 24), spot, [x, y, 0.05], [0, 0, 0], FLAT)),
-    ...[-1, 1].map((side) => mesh(new THREE.TorusGeometry(1, 0.17, 6, 20, Math.PI), line, [side * 2.5, 0.4, 0.1], [0, 0, Math.PI], FLAT)), mesh(new THREE.TorusGeometry(0.9, 0.16, 6, 20, Math.PI), line, [0, -2.1, 0.1], [0, 0, Math.PI], FLAT),
-    mesh(new THREE.ShapeGeometry((() => {
-      const shape = new THREE.Shape()
-      shape.moveTo(-6.9, 4.6)
-      shape.quadraticCurveTo(0, 8, 6.6, 5.2)
-      shape.quadraticCurveTo(6.5, 13, 11.5, 9.5)
-      shape.quadraticCurveTo(5, 17, -1, 13)
-      shape.quadraticCurveTo(-6, 10, -6.9, 4.6)
-      return shape
-    })()), cap, [0, 0, 0.2], [0, 0, 0], FLAT), mesh(new THREE.CircleGeometry(1.35, 24), pale, [11.6, 9.2, 0.3], [0, 0, 0], FLAT),
-  )
+  const moon = createMoon()
   moon.position.set(22, 27, -78)
   moon.lookAt(0, 2, 0)
   const sun = sunshine(V(0.68, -0.52, -0.5).normalize(), { middle: V(0, 1.5, 0), wide: 12, tall: 10 })
   sun.color.setHex(0xffbd8a)
   sun.intensity = 3.1
-  add(sky, moon, new THREE.HemisphereLight(0xd8c8ff, 0x8f9a86, 2.25), sun, sun.target)
-  return { moon, update: (t, calm) => (moon.rotation.z = calm ? 0 : Math.sin(t * 0.35) * 0.05) }
+  const fill = new THREE.HemisphereLight(0xd8c8ff, 0x8f9a86, 2.25)
+  add(sky, moon, fill, sun, sun.target)
+  const hour = createDaylight({ sun, fill, air: [air], night: { sun: 0xa9b4ff, above: 0xa49cff, below: 0x6a5f9c, air: 0x3b2f72, shines: 0.5, fills: 0.78 } })
+  return {
+    moon,
+    update(t, calm) {
+      hour()
+      if (!calm) UNIFORMS.uTwinkle.value = t
+      moon.rotation.z = calm ? 0 : Math.sin(t * 0.35) * 0.05
+    },
+  }
 }
 
 // She holds everything together. She's a basket.

@@ -33,6 +33,7 @@ export function createSlasherHome({ world, particles, sound, onSwing }) {
   const resident = createResident({
     who: MR_SLASHER, body, size: 1, house: TREE_HOUSE, habits: HIS_HABITS, paths: HIS_PATHS, middle: 1.1, radius: 0.62, stride: 0.62,
     holds: { rock: { [RIGHT]: needles() }, tea: { [RIGHT]: cup() }, story: { [LEFT]: book() }, comb: { [RIGHT]: comb() }, ting: { [RIGHT]: beater() } },
+    snores: () => sound.snore({ pitch: 0.72 }),
     poses: {
       rock(one, s, dt, { t, noise }) {
         const click = world.calm ? 0 : Math.sin(s * 11) * 0.02

@@ -45,9 +45,12 @@ const FORGETS = 25 // seconds
 export function createDeck(moods, first) {
   let mood = first
   let at = 0
+  let night = false
   const left = {} // where every song was, and when
   return {
-    get tune() { return moods[mood] },
+    get tune() { return (night && moods[`late ${mood}`]) || moods[mood] },
+    // At night some tunes put their pajamas on. They go on right where they were, only slower.
+    late(on) { night = on },
     step: () => at++,
     // now: in seconds. Says whether something else starts.
     put(next, now) {
@@ -67,6 +70,21 @@ export function createDeck(moods, first) {
 export const createMoods = ({ tone, hiss }) => ({
   ...createPulpSong({ tone, hiss }),
   hush: { beat: 0.25, play() {} },
+
+  // A quiet music box, in the same key as the squeaks.
+  home: { beat: 0.27, play(i, after) {
+    const chord = chordAt(i)
+    if (i % 8 === 0) tone({ from: note(chord[0], 130.8), after, length: 1.5, loud: 0.1, type: 'triangle' })
+    if (i % 8 === 5) tone({ from: note(chord[2], 130.8), after, length: 0.9, loud: 0.067, type: 'triangle' })
+    if ([0, 2, 3, 6, 7][i % 5] % 2 === 0 || i % 4 === 2) tone({ from: note(chord[i % 3] + 12), after, length: 0.55, loud: 0.037 })
+  } },
+  // Somebody forgot to wind it up.
+  'late home': { beat: 0.42, play(i, after) {
+    const chord = chordAt(i)
+    if (i % 8 === 0) tone({ from: note(chord[0], 129.6), to: note(chord[0], 130.8), after, length: 2.6, loud: 0.066, type: 'triangle', attack: 0.06 })
+    if (i % 8 === 5) tone({ from: note(chord[2], 130.8), after, length: 1.4, loud: 0.045, type: 'triangle', attack: 0.04 })
+    if (i % 8 === 2 || i % 16 === 6 || i % 16 === 11) tone({ from: note(chord[i % 3] + 12), after, length: 1.1, loud: 0.026 })
+  } },
 
   // Two kitchen things, one candle.
   romance: { beat: 0.27, play(i, after) {
@@ -117,6 +135,17 @@ export const createMoods = ({ tone, hiss }) => ({
     if (i % 128 < 64) return // half the time he's thinking about something else
     const n = WALK[i % 64]
     if (n !== _) tone({ from: note(n, 1030), to: note(n, 1046.5), after, length: 0.26, loud: 0.026, attack: 0.03 })
+  } },
+
+  // The same walk, in slippers. Crickets on drums, and the tuba is snoring.
+  'late town': { beat: 0.36, play(i, after) {
+    const chord = CHORDS[[0, 0, 2, 3, 0, 1, 2, 3][Math.floor(i / 8) % 8]]
+    if (i % 8 === 0) tone({ from: note(chord[0], 64.6), to: note(chord[0], 65.4), after, length: 2.3, loud: 0.066, type: 'triangle', attack: 0.16 })
+    if (i % 8 === 4) for (const [k, c] of chord.entries()) tone({ from: note(c, 261.6), after: after + k * 0.07, length: 1.1, loud: 0.017, type: 'triangle', attack: 0.02 })
+    if (i % 8 === 2 || i % 32 === 21) for (let c = 0; c < 3; c++) hiss({ hz: 4600, length: 0.03, loud: 0.011, after: after + c * 0.05, q: 9 })
+    if (i % 128 < 64) return
+    const n = i % 2 ? _ : WALK[i % 64] // he drops every other note
+    if (n !== _) tone({ from: note(n + 12, 261.6), after, length: 1.2, loud: 0.028, attack: 0.008 })
   } },
 
   // Somebody left a radio on, at the bottom of a pool.

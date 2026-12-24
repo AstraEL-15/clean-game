@@ -14,7 +14,7 @@ import { createKeepsakes } from './keepsakes.js'
 import { createMirror } from './mirror.js'
 import { createParents } from './familyday.js'
 import { box, group, mesh, toon } from './look.js'
-import { leadsTo, letterFor, thrownBy, wantedBy, worksFor } from './homes.js'
+import { leadsTo, letterFor, thrownBy, worksFor } from './homes.js'
 import { LETTERS } from './letters.js'
 import { SNACK_TIME } from './snacks.js'
 
@@ -57,7 +57,7 @@ export function createFamilyPlace(game) {
   const inside = createInterior(game, {
     scene, house: FAMILY_HOUSE, roots, rooms, looks, lit,
     style: { frame: DEEP, top: LEMON, knob: SODA, gloves: false, gap: 0.02 },
-    sky: [0xfff4e0, 0xffc98f, 2.15],
+    sky: [0xfff4e0, 0xffc98f, 2.15], heavens: true,
     sun: { toward: SUN, wide: 8, tall: 6, at: (room, { x, y, z }) => (room === 'outside' ? [Math.round(x), 1, Math.round(z)] : [1.6, y > 2 ? 1 + UPSTAIRS : 1, -1.6]) },
   })
   const { doors, here } = inside
@@ -97,6 +97,7 @@ export function createFamilyPlace(game) {
     const id = caller()
     return Boolean(id) && jobs()[id] === 'done' && session().perfect(id) && (!session().celebrated(id) || session().treasure(id) === 'open')
   }
+  const dozes = () => welcomed && session().asleep('family')
   const gate = V(OUTSIDE.gate.x, 1.6, OUTSIDE.maxZ - 0.1)
   const bed = rooms.bedroom.bed
   const bedTop = bed.center.clone().setY(bed.top)
@@ -105,7 +106,6 @@ export function createFamilyPlace(game) {
   let cameFrom = null
   let upAndAbout = 0 // seconds the arrow keeps pointing at the gate
   let morning = 0 // seconds breakfast stays the most important thing in the world
-  let sure = 0 // seconds he has to say it again
   let chatted = [0, 0] // seconds each of them still stands still for him
   let dry = false
   let golden = false
@@ -167,14 +167,6 @@ export function createFamilyPlace(game) {
     screen.hint('There is a DOOR behind the drawing!', 6)
   }
   function goToBed() {
-    const early = !session().doneToday() && !invited() && Boolean(caller()) && wantedBy(session(), caller())
-    if (early && sure <= 0) {
-      sure = 12
-      say(VROOMHILDA, 'sleepy')
-      screen.hint('There is still work today. Press <kbd>E</kbd> again to sleep anyway', 8)
-      return
-    }
-    sure = 0
     bed.bounce()
     sound.fwump()
     say(VROOMHILDA, 'bedtime')
@@ -265,6 +257,7 @@ export function createFamilyPlace(game) {
       mirror.warm()
     },
     hideAgain: () => keepsakes.show(session().bought()),
+    sleepers: [LEMOM, SODA_POP], dozes,
     ready: () => true,
     hello() {}, nag() {}, notYet() {}, landed({ in: where }) {
       if (where !== 'basket') return
@@ -285,7 +278,7 @@ export function createFamilyPlace(game) {
       show() {
         welcomed = game.toldBefore('Lemom welcome')
         greeted = false
-        morning = upAndAbout = sure = 0
+        morning = upAndAbout = 0
         spruceUp()
         keepsakes.show(session().bought())
         // Once the tin is empty, everybody knows about the door.
@@ -293,7 +286,8 @@ export function createFamilyPlace(game) {
         known ? hatch.open(true) : hatch.shut()
         Object.assign(drawing, known ? AWAY : DRAWING)
         breakfast.restock(session().snacks())
-        folks.show(!welcomed)
+        folks.show(!welcomed, dozes())
+        if (dozes()) greeted = true // nobody shouts across the house at this hour
       },
     }),
     // from: where he was before this.
@@ -309,6 +303,7 @@ export function createFamilyPlace(game) {
       folks.settle(['flip', 'peek'])
       greeted = true
     },
+    dawn: () => breakfast.restock(session().snacks()),
     woke() {
       say(VROOMHILDA, 'morning')
       morning = 90
@@ -349,7 +344,7 @@ export function createFamilyPlace(game) {
       const nook = inside.nookAt(ray, far)
       if (nook) return nook
       if (close) return { words: `talk to ${folks.both[close.i].who.name}`, run: () => chat(close.i) }
-      if (!session().held() && here() === 'bedroom' && inside.inReach(ray, bed, 2.4)) return { words: sure > 0 ? 'sleep anyway' : 'go to bed', run: goToBed }
+      if (!session().held() && here() === 'bedroom' && inside.inReach(ray, bed, 2.4)) return { words: 'go to bed', run: goToBed }
       return null
     },
 
@@ -359,7 +354,6 @@ export function createFamilyPlace(game) {
       mail.waiting = welcomed && Boolean(post())
       upAndAbout = Math.max(0, upAndAbout - dt)
       morning = Math.max(0, morning - dt)
-      sure = Math.max(0, sure - dt)
       chatted = chatted.map((left) => Math.max(0, left - dt))
       const talks = screen.talking && [LEMOM, SODA_POP].includes(mouth.speaker)
       if (room === 'living' && !screen.busy && !greeted) welcomed ? cameFrom !== null && greet() : welcome()
@@ -367,7 +361,8 @@ export function createFamilyPlace(game) {
       folks.update(dt, time, {
         drawn, mouth,
         held: folks.both.map((_, i) => chatted[i] > 0 || talks || (screen.talking && !welcomed)),
-        stay: !welcomed ? folks.both.map(({ welcome: spot }) => spot) : morning && room !== 'outside' ? ['flip', 'peek'] : [],
+        stay: !welcomed ? folks.both.map(({ welcome: spot }) => spot) : morning && room !== 'outside' ? ['flip', 'peek'] : dozes() ? ['sleep', 'sleep'] : [],
+        dozes: dozes(),
       })
       keepsakes.update(dt, time, world, { drawn, mouth, calm, room, reading: folks.him.life.there && folks.him.life.doing === 'paper' })
       rooms.kitchen.savings.level = 1 - Math.exp(-session().money() / 320)

@@ -1,5 +1,6 @@
 // Mr. Slasher's yard: a patio with a heart in it, a shed that cries, a coffin that makes coffee, and everybody who lives in between.
 import * as THREE from 'three'
+import { outdoors } from './daylight.js'
 import { AUNTIE_OX, BERT, DOUG, GRAHAM, HAYDEN, HEAD_STONE, JUSTIN, PATTY, SHEDRICK, TAFFY, TRUNKY } from './slasherlines.js'
 import { BED, GRAVES, LID, OUTSIDE, PATIO, POND, SCARECROW, SHED, SHOVEL, STUMP, TREE, WALL } from './slasheryard.js'
 import { BARK, DARK, LOG, PINK, createSlasherTree, skull, tube } from './slashertree.js'
@@ -442,14 +443,14 @@ export function createSlasherGarden(home, add, words) {
   tree.position.set(TREE.x, 0, TREE.z)
   add(melt(still(tree)))
   // The woods behind him: only shapes, and one of them waves.
-  const woods = new Heap(36, lumpy(new THREE.ConeGeometry(1.7, 6.4, 9, 4).translate(0, 3, 0), 0.16, 2), new THREE.MeshBasicMaterial({ color: 0xffffff }), { cast: false, receive: false })
+  const woods = new Heap(36, lumpy(new THREE.ConeGeometry(1.7, 6.4, 9, 4).translate(0, 3, 0), 0.16, 2), outdoors(new THREE.MeshBasicMaterial({ color: 0xffffff }), 0x5560b8), { cast: false, receive: false })
   for (let i = 0; i < 36; i++) {
     const [a, far] = [Math.PI * (0.98 + (i / 35) * 1.04), 14 + (i % 3) * 3.2]
     woods.put(i, Math.cos(a) * far, -0.2, Math.sin(a) * far - 1, 0.8 + (i % 4) * 0.22, [0, i, Math.sin(i * 3) * 0.05])
     woods.tint(i, [0x6b5a9c, 0x7d66a6, 0x8f74b0][i % 3])
   }
   // And hills all around the town, going to bed.
-  const hills = new Heap(16, new THREE.SphereGeometry(1, 26, 12), new THREE.MeshBasicMaterial({ color: 0xffffff }), { cast: false, receive: false })
+  const hills = new Heap(16, new THREE.SphereGeometry(1, 26, 12), outdoors(new THREE.MeshBasicMaterial({ color: 0xffffff }), 0x5a63b4), { cast: false, receive: false })
   for (let i = 0; i < 16; i++) {
     const a = (i / 16) * Math.PI * 2 + 0.2
     hills.setMatrixAt(i, new THREE.Matrix4().compose(V(Math.cos(a) * 50, -1.5, Math.sin(a) * 50), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.PI / 2 - a, 0)), V(13 + (i % 3) * 3, 6 + ((i * 7) % 4) * 1.2, 5)))

@@ -1,5 +1,6 @@
 // The ground Muckingham stands on: a bathtub nobody ever cleaned, with hills, one long street, a pond and a tap.
 import * as THREE from 'three'
+import { UNIFORMS, outdoors } from './daylight.js'
 import { GRID, PLAZA, POND, ROAD, STREET, TREES, TUB, WATER, ground, inset } from './townmap.js'
 import { box as rounded, group, lumpy, mesh, mix, painting, smooth, toon } from './look.js'
 import { melt, still } from './melt.js'
@@ -305,16 +306,18 @@ export function createPond() {
   const uniforms = { uTime: { value: 0 }, uDrop: { value: 9 } }
   const water = new THREE.MeshBasicMaterial({ color: 0x55c6ee, transparent: true, opacity: 0.86 })
   water.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms)
+    Object.assign(shader.uniforms, uniforms, UNIFORMS)
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vSpot;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSpot = position.xz;')
-    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vSpot;\nuniform float uTime;\nuniform float uDrop;')
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vSpot;\nuniform float uTime;\nuniform float uDrop;\nuniform float uDark;\nuniform float uGold;')
       .replace('#include <color_fragment>', `#include <color_fragment>
         float far = length(vSpot);
         float wave = sin(vSpot.x * 2.1 + uTime * .9 + sin(vSpot.y * 1.7 + uTime * .6) * 1.3) * sin(vSpot.y * 2.6 - uTime * .7 + sin(vSpot.x * 1.3) * 1.1);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.), .5 * smoothstep(.72, .8, wave));
         float ring = abs(far - uDrop * 2.3);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.), smoothstep(.14, .06, ring) * smoothstep(2.6, .4, uDrop));
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.), .85 * smoothstep(.36, .22, abs(far - ${(POND.radius - 0.25).toFixed(2)} - .12 * sin(atan(vSpot.y, vSpot.x) * 9. + uTime))));`)
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.), .85 * smoothstep(.36, .22, abs(far - ${(POND.radius - 0.25).toFixed(2)} - .12 * sin(atan(vSpot.y, vSpot.x) * 9. + uTime))));
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.1, .72, .66), uGold * .7);
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.16, .2, .5) + vec3(1., .94, .7) * .8 * smoothstep(.62, .8, wave) * smoothstep(2.4, .3, abs(vSpot.x - .5)), uDark);`)
   }
   const surface = mesh(new THREE.CircleGeometry(POND.radius + 0.1, 48).rotateX(-Math.PI / 2), water, [POND.x, WATER, POND.z], NONE, { cast: false, receive: false })
   // A beach. It's grout.
@@ -329,24 +332,9 @@ export function createPond() {
   return { root, uniforms }
 }
 
-// The sky, and whatever floats in it.
-export function createHeavens() {
-  const late = { value: 0 } // 0 by day, 1 when the day is done
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(190, 24, 16), new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { uLate: late },
-    vertexShader: 'varying vec3 vAt; void main() { vAt = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-    fragmentShader: `varying vec3 vAt;
-      uniform float uLate;
-      void main() {
-        float h = normalize(vAt).y;
-        vec3 low = mix(vec3(.98, .9, .78), vec3(1., .66, .42), uLate), middle = mix(vec3(.45, .82, .96), vec3(.96, .52, .6), uLate), top = mix(vec3(.13, .55, .9), vec3(.3, .22, .56), uLate);
-        gl_FragColor = vec4(mix(mix(low, middle, smoothstep(-.05, .2, h)), top, smoothstep(.18, .8, h)), 1.);
-        #include <colorspace_fragment>
-      }`,
-  }))
-  sky.renderOrder = -1
-  sky.frustumCulled = false
-  const clouds = new Heap(70, new THREE.SphereGeometry(1, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false }), { cast: false, receive: false })
+// Whatever floats in the sky.
+export function createClouds() {
+  const clouds = new Heap(70, new THREE.SphereGeometry(1, 12, 8), outdoors(new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false }), 0x474c98), { cast: false, receive: false })
   const puff = (t) => {
     for (let i = 0; i < 70; i++) {
       const c = Math.floor(i / 5)
@@ -356,7 +344,7 @@ export function createHeavens() {
     }
   }
   puff(0)
-  return { root: group(sky, clouds), sky, puff, late }
+  return { root: clouds, puff }
 }
 
 // Every sign in town on one big sheet, so they can all be drawn at once.

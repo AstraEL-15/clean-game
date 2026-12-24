@@ -23,6 +23,8 @@ import { createShopPlace } from './shop.js'
 import { createSlasherPlace } from './slasher.js'
 import { createTemplePlace } from './temple.js'
 import { CAR, howFar } from './wares.js'
+import { ASLEEP, SHH } from './nightlines.js'
+import { NOON, setDaylight } from './daylight.js'
 import { homeOf, houseOf, letsIn, placesOf, wakesUpAt, worksFor } from './homes.js'
 import { createAftermath } from './aftermath.js'
 import { createBlessing } from './blessing.js'
@@ -132,9 +134,32 @@ const world = {
   near: (spot, within = 2.8) => Math.hypot(clean.body.x - spot.x, clean.body.z - spot.z) < within,
 }
 
+// --- Who is in bed ---
+
+let snorts = 0 // how many things anybody said in their sleep
+let roused = 0
+const dozing = (who) => Boolean(home?.dozes?.() && home.sleepers.includes(who))
+// Nobody minds. They're up for a while now, and if he leaves them alone they go right back to bed.
+function rouse(who) {
+  session.wake(houseOf(at))
+  ;(home.pokeables.find((each) => each.who === who)?.react ?? home.shake)?.(world)
+  screen.say(who, pick(ASLEEP[who.name].woken, roused++))
+}
+// Whoever has something to say about his work can't have been that asleep.
+function stirs({ speaker, words }) {
+  if (words && dozing(speaker) && !ASLEEP[speaker.name].mumbles.includes(words)) session.wake(houseOf(at))
+}
+// He comes in, and all he hears is snoring.
+function tiptoe() {
+  const [who] = home.sleepers
+  say(who, 'mumbles', false)
+  screen.hint(pick(SHH, roused + snorts).replace('{who}', home.sleepers.length > 1 ? 'Everybody' : who.name), 12)
+}
+
 // Everyone works through their own lines in order, and nobody forgets which ones they told you.
 const told = new Map()
 function nextLine(who, kind) {
+  if (dozing(who)) return pick(ASLEEP[who.name].mumbles, snorts++)
   // Some days there's something better to talk about than usual.
   const special = home?.mood?.(who, kind)
   const key = `${who.name} ${special ? 'today' : kind}`
@@ -482,6 +507,7 @@ function endStory() {
 }
 function project(dt) {
   const { film } = show
+  setDaylight(NOON) // every film is shot by daylight
   if (show.on === 'poster') film.update(dt, { still: true })
   if (show.on === 'playing') {
     film.update(dt)
@@ -627,7 +653,10 @@ function travel(dt) {
   trip = null
   sound.door()
   screen.dismissHint()
-  if (!aftermath.greets(at, from)) home.arrived?.(from)
+  if (aftermath.greets(at, from)) return
+  if (home.dozes?.()) return tiptoe()
+  if (!home.dozes) session.wake(houseOf(at)) // out there, nobody sleeps through him coming in
+  home.arrived?.(from)
 }
 // Picks the next problem on the list.
 function nextProblem() {
@@ -682,6 +711,18 @@ function sleep(dt) {
   if (left > 0) return
   trip = null
   home.woke?.()
+}
+// The sun is up again, and he never went to bed.
+function sunrise(day) {
+  unsaved = 9
+  sound.dawn()
+  screen.award(`Day ${day}`, 'You stayed up! Hello,')
+  home.dawn?.()
+}
+// The first time it gets really dark, somebody should tell him what a bed is for. And that he doesn't need one.
+function firstNight() {
+  if (session.clock().phase !== 'night' || !free() || screen.talking || screen.busy || !game.firstTime('first night')) return
+  screen.hint('It\'s NIGHT! Everybody is snoring, but every door stays open and every job still counts. Tired of the dark? <b>Vroomhilda</b>, your bed at home, takes you straight to morning', 16)
 }
 const free = () => playing && !trip // whether Clean can do anything right now
 const doorway = new THREE.Vector3()
@@ -910,7 +951,10 @@ function handJob(ray) {
   const someone = pokeTarget(ray)?.thing
   if (someone && someone === home.pile && session.bare() && !clean.visiting) return { words: 'grab a clean rag', run: takeRag }
   if (someone && someone === home.bin && session.binFullness() === 1 && home.ready()) return { words: `pick up ${home.bin.who.name}`, run: pickUpBin }
-  return home.hand(ray, sight(ray)) ?? doorJob(ray)
+  const offer = home.hand(ray, sight(ray))
+  const sleeper = offer && home.dozes?.() && home.sleepers.find(({ name }) => offer.words === `talk to ${name}`)
+  if (sleeper) return { words: `wake ${sleeper.name}`, run: () => rouse(sleeper) }
+  return offer ?? doorJob(ray)
 }
 function pickUpBin() {
   stopScrubbing()
@@ -1408,6 +1452,9 @@ pickUpWhereWeLeftOff()
 welcome()
 
 function tick(dt) {
+  const hour = session.clock()
+  setDaylight(hour)
+  sound.late(hour.phase === 'night')
   time += dt
   const walk = {
     x: free() ? down('KeyD', 'ArrowRight') - down('KeyA', 'ArrowLeft') : 0,
@@ -1583,6 +1630,10 @@ function tick(dt) {
       continue
     }
     if (event.type === 'new day') continue // his eyes are still closed
+    if (event.type === 'dawn') {
+      sunrise(event.day)
+      continue
+    }
     if (event.type === 'perfect') {
       unsaved = 9 // she'll want to say something about it herself
       continue
@@ -1721,6 +1772,7 @@ function tick(dt) {
   }
 
   const mouth = screen.update(dt)
+  stirs(mouth)
   clean.update(dt, {
     walk, ride, wipe: hosing ? null : wipe, scrubbing: speed > 0.2, calm,
     hosing, buddy: mouth.speaker?.name === waterer().name && session.tools().includes('washer') ? mouth.open : null,
@@ -1799,6 +1851,8 @@ function tick(dt) {
   screen.list(note && { ...note, blessed: session.blessed().includes(houseOf(at)) })
   const purse = session.money() || Object.keys(session.jobs()).length ? session.money() - owed - wages : null
   screen.money(purse)
+  screen.hour(session.clock())
+  firstNight()
   screen.road(purse !== null && letsIn('shop', session.jobs()) ? { far: howFar(purse), left: Math.max(0, CAR - purse) } : null)
   screen.aim(Boolean(hit) || Boolean(free() && pokeTarget(ray)), hit ? session.cleanliness(hit.id) : 0, locked ? undefined : [cursor.x, cursor.y])
   sound.update()

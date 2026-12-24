@@ -174,7 +174,7 @@ export function cutout([x, y, z], turn, view, [w, h] = [1, 0.9], paint = CARD) {
     ...[-1, 1].map((side) => mesh(box(w + 0.08, 0.05, 0.24, 0.012), edge, [0, side * (h / 2 + 0.01), -0.09])),
     ...[-1, 1].map((side) => mesh(box(0.05, h + 0.08, 0.24, 0.012), edge, [side * (w / 2 + 0.01), 0, -0.09])),
     mesh(box(0.035, h, 0.035, 0.01), card, [0, 0, -0.08]), mesh(box(w, 0.035, 0.035, 0.01), card, [0, 0.05, -0.08]),
-    mesh(new THREE.PlaneGeometry(4.2, 4.2), new THREE.MeshBasicMaterial({ map: view }), [0, 0.1, -1.5], none, { cast: false, receive: false }),
+    mesh(new THREE.PlaneGeometry(4.2, 4.2), view.isMaterial ? view : new THREE.MeshBasicMaterial({ map: view }), [0, 0.1, -1.5], none, { cast: false, receive: false }),
   )
   moving(made.children.at(-1)).name = 'view' // only a picture, for when the real outside isn't there
   for (const side of [-1, 1]) {

@@ -1,5 +1,6 @@
 // Outside Clean's family house: a very big baking soda box with a lemon squeezer on top, and a yard full of witnesses.
 import * as THREE from 'three'
+import { outdoors } from './daylight.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { CARD, DEEP, LEMON, SODA, TURQUOISE, crayon, kids, lettering, slice, squeezer, tape, taped } from './cardboard.js'
 import { createDumpster } from './curb.js'
@@ -61,7 +62,7 @@ export function facade() {
   const add = (...things) => (house.add(...things), things[0])
   const card = toon(CARD, { rim: 0.4 })
   const edge = toon(DEEP, { rim: 0.2 })
-  const pane = new THREE.MeshBasicMaterial({
+  const pane = outdoors(new THREE.MeshBasicMaterial({
     map: painting(160, 128, (g) => {
       g.fillStyle = '#8fdcf5'
       g.fillRect(0, 0, 160, 128)
@@ -75,7 +76,7 @@ export function facade() {
       crayon(g, [[80, 0], [80, 128]], '#b57f47', 8)
       crayon(g, [[0, 62], [160, 62]], '#b57f47', 8)
     }),
-  })
+  }), 0xffd08a, { lamp: true })
   // side: which way it faces. from: where it starts along x or z, as seen from its left. windows: [along, floor, width, height].
   const face = (side, spot, from, wide, high, art, { windows = [], ...more } = {}) => {
     const alongX = side === 'south' || side === 'north'
@@ -379,7 +380,7 @@ export function createFamilyYard(root) {
 
   // Clouds, hills, the laundromat to the west, and across the street a fish bowl and a teapot.
   {
-    const clouds = new Heap(50, new THREE.SphereGeometry(1, 14, 10), new THREE.MeshBasicMaterial({ color: 0xffffff }), { cast: false, receive: false })
+    const clouds = new Heap(50, new THREE.SphereGeometry(1, 14, 10), outdoors(new THREE.MeshBasicMaterial({ color: 0xffffff }), 0x4a4f96), { cast: false, receive: false })
     for (let i = 0; i < 50; i++) {
       const c = Math.floor(i / 5)
       const angle = c * 0.63 + 0.3

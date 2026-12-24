@@ -12,7 +12,7 @@ const paints = new Map()
 // One pot of paint for every color, so whole houses can be fused into one.
 export const paint = (color, more) => {
   const key = `${color} ${JSON.stringify(more)}`
-  if (!paints.has(key)) paints.set(key, toon(color, { rim: 0.4, ...more }))
+  if (!paints.has(key)) paints.set(key, toon(color, { rim: 0.4, glows: color === LIT, ...more })) // nobody in Muckingham sleeps without a night-light
   return paints.get(key)
 }
 const [WHITE, INK, CREAM, LIT, GLASS, GOLD] = [0xffffff, 0x3a2360, 0xfff3d6, 0xfff2a0, 0x8fdcf5, 0xffc21a]

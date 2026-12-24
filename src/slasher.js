@@ -39,7 +39,7 @@ export function createSlasherPlace(game) {
   const household = createHousehold(scene)
   const add = (...things) => (scene.add(...things), things[0])
   const words3d = createWords()
-  const dusk = createDusk(add)
+  const dusk = createDusk(add, scene.fog.color)
   const garden = createSlasherGarden(household, add, words3d)
   const basket = createBasketCase(household)
   const iggy = createIggy(words3d)
@@ -71,6 +71,7 @@ export function createSlasherPlace(game) {
 
   const accepted = () => Boolean(session().jobs()[JOB.id])
   const done = () => session().jobs()[JOB.id] === 'done'
+  const dozes = () => session().asleep(JOB.id)
   // Whether there's something to do up in the tree.
   const inside = () => done() && wantedBy(session(), JOB.id)
   const equipped = () => game.equipped(JOB.id)
@@ -325,7 +326,7 @@ export function createSlasherPlace(game) {
   }
 
   return {
-    scene, places, pokeables: household.pokeables, words, ready: accepted,
+    scene, places, pokeables: household.pokeables, words, sleepers: [MR_SLASHER], dozes, ready: accepted,
     targets: household.pokeables,
     plan: YARD,
     colliders: [],
@@ -371,7 +372,7 @@ export function createSlasherPlace(game) {
           for (const id of Object.keys(places)) soil(id)
           wool.scatter(session().things())
           ;[show, chatted, leaving, seeking, waited, quietly, laughs, washed, ripe, wiping] = [null, 0, false, 0, 0, 7, 0, 0, null, null]
-          man.life.settle(done() ? ['knit', 'sing', 'ducks', 'hug', 'coffee'][session().day() % 5] : 'sing')
+          man.life.settle(dozes() ? 'knit' : done() ? ['knit', 'sing', 'ducks', 'hug', 'coffee'][session().day() % 5] : 'sing')
           man.jump()
           garden.arms.visible = spotless('laundry')
           ladder.show(done())
@@ -498,7 +499,7 @@ export function createSlasherPlace(game) {
       mutters(dt)
       show?.step?.(dt)
       const near = Math.hypot(clean.body.x - man.body.position.x, clean.body.z - man.body.position.z) < 7
-      const news = man.update(dt, time, { loud: near, world, mouth, visitor: clean.body, held: chatted > 0 || spotted.staring || (screen.talking && mouth.speaker === MR_SLASHER), stay: null, pinned: show })
+      const news = man.update(dt, time, { loud: near, world, mouth, visitor: clean.body, held: chatted > 0 || spotted.staring || (screen.talking && mouth.speaker === MR_SLASHER), stay: dozes() ? 'knit' : null, dozes: dozes(), pinned: show })
       for (const { type, habit } of news) if (type === 'meets' && !screen.busy && game.free()) say(MR_SLASHER, man.life.arrived && MR_SLASHER[habit] ? habit : 'hello', false)
       pulpUpdate(dt)
       ladder.update(dt, time, still)

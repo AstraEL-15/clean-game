@@ -35,6 +35,7 @@ export function createSepticDay({ world, particles, sound, toe }) {
   return createResident({
     who: AUNTIE_SEPTIC, body: createSeptic(), size: 1.3, house: TEMPLE, habits: SEPTIC_HABITS, paths: createPaths(TEMPLE, SEPTIC_SIZE), middle: 0.62, radius: 0.46,
     holds: { rake: { [RIGHT]: rake() }, cook: { [RIGHT]: ladle() }, tea: { [RIGHT]: cup() }, polish: { [RIGHT]: cloth() }, trim: { [RIGHT]: snip }, wish: { [RIGHT]: coin() }, incense: { [RIGHT]: mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.3, 6), paint(WOOD), [0, 0.1, 0.05], [0.5, 0, 0]) } },
+    snores: () => sound.snore({ loud: 0.7, pitch: 1.35 }),
     poses: {
       tea(body, s, dt, { noise }) {
         const sip = Math.max(0, Math.sin(s * 0.8)) ** 4

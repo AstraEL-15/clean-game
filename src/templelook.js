@@ -1,5 +1,6 @@
 // What the temple is made of: honey-colored planks, white plaster, red pillars, and foam that holds you up.
 import * as THREE from 'three'
+import { outdoors } from './daylight.js'
 import { LOUD } from './sterile.js'
 import { Spring, box, clamp, ease, group, lumpy, mesh, painting, toon } from './look.js'
 import { eyes, mouth } from './folks.js'
@@ -66,7 +67,7 @@ export const plaster = (base = '#fff4e0', cloud = 'rgba(255, 224, 176, .5)') => 
 // Paper windows, with the light on behind them.
 export function screens(wide, tall, across = 3, up = 4) {
   const wood = paint(0x8a4b26, 0.4)
-  const made = group(mesh(new THREE.PlaneGeometry(wide, tall), new THREE.MeshBasicMaterial({ color: 0xffedc2 }), [0, 0, 0.03], [0, 0, 0], plain))
+  const made = group(mesh(new THREE.PlaneGeometry(wide, tall), outdoors(new THREE.MeshBasicMaterial({ color: 0xffedc2 }), 0x5a66c8), [0, 0, 0.03], [0, 0, 0], plain))
   for (let i = 0; i <= across; i++) made.add(mesh(box(i % across ? 0.035 : 0.08, tall + 0.08, 0.05, 0.012), wood, [(i / across - 0.5) * wide, 0, 0.045]))
   for (let i = 0; i <= up; i++) made.add(mesh(box(wide + 0.08, i % up ? 0.035 : 0.08, 0.052, 0.012), wood, [0, (i / up - 0.5) * tall, 0.046]))
   return melt(made)

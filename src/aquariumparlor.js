@@ -1,5 +1,6 @@
 // Mr. Floorunder's parlor: a chair that is screwed down, a castle for somebody very small, and one channel.
 import * as THREE from 'three'
+import { outdoors } from './daylight.js'
 import { ARMCHAIR, BIRD, CASTLE, ENID, FRAME, HATCH, LAMP, WINDOW } from './aquariumhouse.js'
 import { ARM_CHAIR, FINN, GLORIA, MANTA, SIR_TOWER } from './aquariumlines.js'
 import { SEA, V, flat, gravel, seaweed, tube, waterRoom, waves } from './aquariumlook.js'
@@ -158,7 +159,7 @@ export function createAquariumParlor(root, { flakes }) {
     const antenna = group(...[-1, 1].map((side) => group(mesh(tube(0.012, 0.016, 0.62, 10), cream, [side * 0.17, 0.27, 0], [0, 0, side * -0.55]), mesh(new THREE.SphereGeometry(0.036, 14, 10), red, [side * 0.335, 0.54, 0]))), mesh(new THREE.SphereGeometry(0.11, 20, 10, 0, 6.3, 0, 1.57).scale(1, 0.7, 0.7), orange))
     antenna.position.set(x - 0.5, y + h / 2 + 0.2, back - 0.09)
     add(
-      mesh(new THREE.PlaneGeometry(w + 0.9, h + 0.6), new THREE.MeshBasicMaterial({ map: yardView() }), [x, y, back + 0.55], [0, Math.PI, 0], flat),
+      mesh(new THREE.PlaneGeometry(w + 0.9, h + 0.6), outdoors(new THREE.MeshBasicMaterial({ map: yardView() }), 0x565cb8), [x, y, back + 0.55], [0, Math.PI, 0], flat),
       ...[y - h / 2 - 0.08, y + h / 2 + 0.08].map((up) => mesh(box(w + 0.4, 0.2, 0.2, 0.07, 0.004), orange, [x, up, back - 0.03])),
       ...[-1, 1].map((side) => mesh(box(0.2, h + 0.2, 0.2, 0.07, 0.004), orange, [x + side * (w / 2 + 0.08), y, back - 0.03])),
       antenna,

@@ -163,10 +163,6 @@ export class Someone extends THREE.Group {
       eye.happy = this.happy
       eye.sleepy = this.sleep
       eye.update(dt, this.look)
-      if (this.sleep > 0.9) {
-        eye.pupil.visible = false
-        eye.lid.rotation.x = 1.5
-      }
     }
     for (const one of this.brows) {
       const { side, y, r } = one.userData

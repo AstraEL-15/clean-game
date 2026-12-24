@@ -4,7 +4,7 @@ import { createLemom, createSodaPop } from './cast.js'
 import { BEDROOM, FAMILY_HOUSE, HER_WAY, KITCHEN, LEMOM_HABITS, SODA_HABITS, WELCOME } from './familyhouse.js'
 import { LEMOM, SODA_POP } from './familylines.js'
 import { createFizz } from './fizz.js'
-import { zed } from './herday.js'
+import { createSnooze } from './snooze.js'
 import { HUG, createHugs } from './homes.js'
 import { createLife } from './life.js'
 import { box, ease, group, lumpy, mesh, mix, painting, smooth, toon } from './look.js'
@@ -59,8 +59,8 @@ function createParent({ who, body, habits, welcome, paths, holds, poses, more })
   body.voice = who
   body.rotation.order = 'YXZ'
   for (const held of Object.values(holds)) body.add(...Object.values(held))
-  const letters = [0, 1, 2].map(zed)
-  const root = group(body, ...letters)
+  const snooze = createSnooze()
+  const root = group(body, snooze.root)
   const center = V()
   const shift = V() // how far they are from where they're supposed to be
   const wanted = V()
@@ -87,7 +87,6 @@ function createParent({ who, body, habits, welcome, paths, holds, poses, more })
     get free() { return !life.lift && down < 0.05 && !life.outdoors },
     // Up on the sofa or the bed, so there's nobody to walk into.
     get seated() { return down > 0.5 },
-    get asleep() { return showing === 'nap' && !life.chatting },
     get showing() { return showing },
     react(world) {
       body.kick(3)
@@ -96,7 +95,7 @@ function createParent({ who, body, habits, welcome, paths, holds, poses, more })
     showAll() {
       root.visible = true
       for (const held of Object.values(holds)) for (const prop of Object.values(held)) prop.visible = true
-      letters.forEach((letter) => (letter.visible = true))
+      snooze.showAll()
       showing = 'everything'
     },
     jump() {
@@ -170,19 +169,21 @@ function createParent({ who, body, habits, welcome, paths, holds, poses, more })
         else prop.position.copy(body.arms[hand].hand.position)
       }
 
-      const asleep = id === 'nap' && !life.chatting && down > 0.9
-      letters.forEach((letter, i) => {
-        const up = (t * 0.32 + i / 3) % 1
-        letter.visible = asleep && loud
-        letter.position.copy(body.position).add(center.set(0.35 + Math.sin(up * 5 + i) * 0.1, 0.5 + up * 0.8, -1.1))
-        letter.quaternion.copy(world.camera.quaternion)
-        letter.scale.setScalar(Math.sin(up * PI) * (0.6 + up * 0.7) + 0.001)
-      })
+      snooze.update(t, { at: center.copy(body.position).add(V(0.25, 0.5, -1.1)), on: Boolean(id && habit.lies) && !life.chatting && down > 0.9 && loud, camera: world.camera })
     },
   }
 }
 
 // use: { flip(), fridge(open) } from the kitchen. here: which room Clean is in.
+// On their back, with both hands on their belly. When they snore together it's almost a song.
+const sleeps = (snore) => (body, s, dt, { chats, noise, t }) => {
+  body.sleep = chats ? 0.4 : 1
+  body.smile = 0.3
+  body.hands.forEach((hand, i) => hand.set((i ? 1 : -1) * 0.13, 0.5, 0.36 + (chats ? 0 : Math.sin(t * 1.9) * 0.03)))
+  body.feet.forEach((foot, i) => foot.set((i ? 1 : -1) * 0.17, 0, 0))
+  if (!chats) noise(2.8, snore)
+}
+
 export function createParents(game, { scene, here, use }) {
   const { clean, particles, screen, sound, say, world } = game
   const paths = createPaths(FAMILY_HOUSE, HER_WAY)
@@ -257,6 +258,7 @@ export function createParents(game, { scene, here, use }) {
         body.look.set(BEDROOM.shelf.x + sweep * 0.3, body.position.y + 0.85, BEDROOM.shelf.z)
         noise(1.4, () => particles.dust(body.arms[RIGHT].hand.getWorldPosition(V()), V(0, 0.4, 0), 2))
       },
+      sleep: sleeps(() => sound.snore({ loud: 0.6, pitch: 1.7 })),
     },
   })
   // His own moustache gets a comb-over whenever somebody's watching.
@@ -308,13 +310,8 @@ export function createParents(game, { scene, here, use }) {
         body.look.set(KITCHEN.fridge.x, 0.9, KITCHEN.fridge.z)
         noise(2.4, () => sound.munch())
       },
-      nap(body, s, dt, { chats, noise, t }) {
-        body.sleep = chats ? 0.4 : 1
-        body.smile = 0.3
-        body.hands.forEach((hand, i) => hand.set((i ? 1 : -1) * 0.13, 0.5, 0.36 + (chats ? 0 : Math.sin(t * 1.9) * 0.03)))
-        body.feet.forEach((foot, i) => foot.set((i ? 1 : -1) * 0.17, 0, 0))
-        if (!chats) noise(2.8, () => sound.snore())
-      },
+      nap: sleeps(() => sound.snore()),
+      sleep: sleeps(() => sound.snore()),
     },
   })
   const both = [her, him]
@@ -379,12 +376,13 @@ export function createParents(game, { scene, here, use }) {
       fizz.showAll()
     },
     // Where they are when he comes in. waiting: they've been looking out of the window for days.
-    show(waiting) {
+    // asleep: it's the middle of the night.
+    show(waiting, asleep) {
       if (hugs.on) hugs.update(99, {})
       fizz.stop()
       if (peeking) use.fridge((peeking = false))
       for (const one of both) {
-        one.life.settle(waiting ? one.welcome : one.habits[Math.floor(Math.random() * one.habits.length)].id)
+        one.life.settle(waiting ? one.welcome : asleep ? 'sleep' : one.habits[Math.floor(Math.random() * (one.habits.length - 1))].id)
         one.jump()
       }
     },
@@ -400,12 +398,13 @@ export function createParents(game, { scene, here, use }) {
       return HUG.lasts
     },
     // held: they're in a conversation with him. stay: [hers, his], the only thing they do for now.
-    update(dt, t, { drawn, mouth, held = [false, false], stay = [] }) {
+    // dozes: they're in bed, or on their way.
+    update(dt, t, { drawn, mouth, held = [false, false], stay = [], dozes = false }) {
       const visible = both.map((one) => one.rooms().some((name) => drawn.includes(name)))
       const [a, b] = both.map(({ body }) => body.position)
       const apart = a.distanceTo(b)
       const event = hugs.update(dt, {
-        apart, free: both.every((one) => one.free) && !held.some(Boolean) && FAMILY_HOUSE.roomAt(a.x, a.z, a.y) === FAMILY_HOUSE.roomAt(b.x, b.z, b.y),
+        apart, free: !dozes && both.every((one) => one.free) && !held.some(Boolean) && FAMILY_HOUSE.roomAt(a.x, a.z, a.y) === FAMILY_HOUSE.roomAt(b.x, b.z, b.y),
         seen: visible.some(Boolean) && (near(her) || near(him)),
       })
       if (event === 'starts') embrace()
@@ -419,7 +418,7 @@ export function createParents(game, { scene, here, use }) {
       both.forEach((one, i) => {
         const { life, who } = one
         const lifted = life.lift
-        const events = life.update(dt, { visitor: clean.body, held: held[i] || hugs.on, stay: looking[i], seated: one.seated })
+        const events = life.update(dt, { visitor: clean.body, held: held[i] || hugs.on, stay: looking[i], seated: one.seated, asleep: dozes })
         if (life.lift > 0.3 && lifted <= 0.3) {
           sound.boing()
           if (!screen.busy) say(who, 'floating', false)

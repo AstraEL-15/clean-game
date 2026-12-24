@@ -106,7 +106,7 @@ export function createGermaphobePlace(game) {
   }
   const inside = createInterior(game, {
     scene, house: HER_HOUSE, roots, rooms, looks, lit, tune,
-    sky: [0xf2ecff, 0xffb7c9, 2.2],
+    sky: [0xf2ecff, 0xffb7c9, 2.2], heavens: true,
     // The floor he's on, or the bit of garden he's in.
     sun: { toward: SUN, wide: 8, tall: 6, at: (room, { x, y, z }) => (room === 'outside' ? [Math.round(x), 1, Math.round(z)] : room === 'garage' ? [1, 1, -5] : [-0.8, y > 2 ? 1 + UPSTAIRS : 1, 3.5]) },
   })
@@ -277,6 +277,7 @@ export function createGermaphobePlace(game) {
   }
 
   // Gets on with her day, unless there's something to stand still for.
+  const dozes = () => session().asleep(JOB.id)
   function live(dt) {
     chatted = Math.max(0, chatted - dt)
     floated = Math.max(0, floated - dt)
@@ -288,10 +289,10 @@ export function createGermaphobePlace(game) {
     const lifted = life.lift
     const events = life.update(dt, {
       visitor: clean.body,
-      held: !ready() || screen.talking || chatted > 0 || wiping || talk.listening || talk.spotted.staring,
+      held: !ready() || (!dozes() && (screen.talking || chatted > 0 || wiping || talk.listening || talk.spotted.staring)),
       // Once her bubble is the last thing with germs on it, she waits where he can find her.
-      stay: untidy() === 'bubble' && session().cleanliness('laundry') === 1 ? 'count' : fire.urgent ? 'mist' : pool.stay ?? bigDay.stay,
-      avoid: taken(),
+      stay: untidy() === 'bubble' && session().cleanliness('laundry') === 1 ? 'count' : fire.urgent ? 'mist' : pool.stay ?? bigDay.stay ?? (dozes() ? 'nap' : undefined),
+      avoid: taken(), asleep: dozes(),
     })
     if (life.lift > 0.3 && lifted <= 0.3) {
       sound.bloop()
@@ -399,7 +400,7 @@ export function createGermaphobePlace(game) {
   }
 
   return {
-    scene, places, pokeables, words, ready,
+    scene, places, pokeables, words, sleepers: [GERMAPHOBE], dozes, shake: () => target.react(), ready,
     bin, binRoom: roots.living, curb, pile: rooms.laundry.pile,
     targets: [...pokeables, target],
     plan: HER_HOUSE,
@@ -490,7 +491,7 @@ export function createGermaphobePlace(game) {
           flood.show()
           bigDay.show()
           const could = HER_HABITS.filter(({ id }) => !taken().includes(id))
-          life.settle(pool.stay ?? bigDay.stay ?? (ready() && untidy() !== 'bubble' ? could[Math.floor(Math.random() * could.length)].id : 'count'))
+          life.settle(pool.stay ?? bigDay.stay ?? (dozes() ? 'nap' : ready() && untidy() !== 'bubble' ? could[Math.floor(Math.random() * could.length)].id : 'count'))
           day.jump()
           for (const [id, place] of Object.entries(places)) {
             if (session().has(id)) soil(id)
@@ -665,7 +666,7 @@ export function createGermaphobePlace(game) {
       tissues.update(dt, { things, hand: clean.freeHandAt, yaw: clean.look.yaw, aimed: job?.grabs, bedTop: 99, pileAt: () => 0, calm })
       const spotless = !untidy() && session().cleanliness('laundry') === 1
       glee = spotless ? Math.max(0, glee - dt) : 9
-      talk.update(dt, { calm, seen: her.root.visible, cold: Boolean(raging()) || pool.busy || bigDay.busy, free: ready() && !bigDay.invited() })
+      talk.update(dt, { calm, seen: her.root.visible, cold: Boolean(raging()) || pool.busy || bigDay.busy, free: ready() && !bigDay.invited() && !dozes() })
       her.delighted = talk.singing || (spotless && !talk.boils && !talk.spotted.on && !bigDay.busy && (glee > 0 || screen.talking || life.chatting))
     },
     parts: { fire: fire.parts, pool: pool.parts, flood: flood.parts, bigDay: bigDay.parts, highFive: highFive.parts, table, rug, her, life, day, bin, tissues, doors, roots, inside },

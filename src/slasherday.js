@@ -51,6 +51,7 @@ export function createSlasherDay({ world, particles, sound }) {
   const resident = createResident({
     who: MR_SLASHER, body, size: 1, house: YARD, habits: SLASHER_HABITS, paths: createPaths(YARD, SLASHER_SIZE), middle: 1.1, radius: 0.62, stride: 0.62,
     holds: { knit: { [RIGHT]: knitting() }, ducks: { [LEFT]: loaf() }, coffee: { [RIGHT]: mug() } },
+    snores: () => sound.snore({ pitch: 0.72 }),
     poses: {
       knit(one, s, dt, { t, noise }) {
         const click = world.calm ? 0 : Math.sin(s * 11) * 0.02

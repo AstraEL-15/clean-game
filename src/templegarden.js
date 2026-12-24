@@ -1,5 +1,6 @@
 // Auntie Septic's zen garden: raked sand, five stones that are very nervous, a shy fish, and a sky.
 import * as THREE from 'three'
+import { outdoors } from './daylight.js'
 import { RAKELLA, ROY, STONY } from './templeroomlines.js'
 import { GARDEN, TALL, TEMPLE } from './templehouse.js'
 import { JADE, RED, V, WOOD, paint, plain, plaster } from './templelook.js'
@@ -34,7 +35,7 @@ function sky() {
       g.fill()
     }
   })
-  return mesh(new THREE.SphereGeometry(15.5, 48, 20, 0, Math.PI * 2, 0, Math.PI / 2 + 0.16), new THREE.MeshBasicMaterial({ map, side: THREE.BackSide, fog: false }), [middle.x + 2, 0, middle.z], [0, 0, 0], plain)
+  return mesh(new THREE.SphereGeometry(15.5, 48, 20, 0, Math.PI * 2, 0, Math.PI / 2 + 0.16), outdoors(new THREE.MeshBasicMaterial({ map, side: THREE.BackSide, fog: false }), 0x4a4fa4, { stars: true }), [middle.x + 2, 0, middle.z], [0, 0, 0], plain)
 }
 
 const lines = () => painting(1024, 700, (g) => {

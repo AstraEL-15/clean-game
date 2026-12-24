@@ -37,6 +37,23 @@ export const GEE_PS = {
   ],
   // There he sits.
   'the bush': ['That bush was not on my map. P.S. That bush is HONKING.', 'You have arrived at: a BUSH. P.S. Throw something soapy at it.'],
+  // What time it is. He's proud of knowing.
+  evening: [
+    'It is getting ORANGE out here. P.S. I am not worried. I am a night light with an arrow.',
+    'The sun is yawning. I saw it. P.S. Now I have to yawn. I do not have a mouth for it.',
+    'Evening! The lampposts are warming up. P.S. They are showerheads. Do not stand under one.',
+  ],
+  night: [
+    'It is DARK. I turned my brightness up. P.S. Stay close. For YOUR sake.',
+    'Good news: no traffic. Bad news: I can hear BUSHES. P.S. Walk a bit faster. Casually.',
+    'Everybody is asleep but us. P.S. Is this a sleepover? Is this my FIRST SLEEPOVER?',
+    'Night mode: ON. P.S. Something just went "zzz". I hope it was a house.',
+  ],
+  dawn: [
+    'We stayed up ALL NIGHT! P.S. We are so grown up. Do not tell your mother.',
+    'Good morning! It is tomorrow! P.S. I recalculated the whole DAY.',
+    'The sun is back. I never doubted it. P.S. I doubted it around three.',
+  ],
   arrives: [
     'You have ARRIVED. P.S. We did it. Say WE.',
     'Destination reached! P.S. Do not go in yet. Look how good I pointed.',

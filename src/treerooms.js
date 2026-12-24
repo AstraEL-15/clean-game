@@ -1,5 +1,6 @@
 // The four cabins up close, the tree they hang in, and the evening around it. From far away, see slashertree.js: same tree.
 import * as THREE from 'three'
+import { outdoors } from './daylight.js'
 import { AMPHONY, ANGELA, EVAN, JARVIS, KEITH, MIKE_S, PRICKOLAS, QUILTY, ROCKY, TEDDY, TOMTOM } from './treelines.js'
 import { AMP, BED, BOARD, CABINS_IN, CACTUS, COUNTER, CRUMBS, DRUMS, GAP, JAM, LACE, LINES, MIKE, OVEN, PLUGS, POSTER, ROCKER, ROOMY, RUG, SHELF, SUDS, TABLE, TILES, TREE_HOUSE, TRIANGLE, TRUNK, VANITY } from './treehouse.js'
 import { BARK, DARK, LOG, PINK, branch, tube } from './slashertree.js'
@@ -183,15 +184,15 @@ export function createSurroundings(add) {
     const [a, far] = [(i / 26) * 6.283 + 0.13, 19 + ((i * 7) % 5) * 4.4]
     const [w, h] = [3 + (i % 3) * 0.8, 2.6 + ((i * 5) % 4) * 0.9]
     const made = group(
-      mesh(box(w, h, 2.8, 0.3, 0.05, 2), new THREE.MeshBasicMaterial({ color: [0x9a78b8, 0xb8789c, 0x7d7cc0, 0xc08a90][i % 4] }), [0, h / 2, 0], [0, 0, 0], FLAT),
-      mesh(lumpy(new THREE.ConeGeometry(w * 0.84, 1.9, 4 + (i % 3) * 5, 2), 0.05, 2), new THREE.MeshBasicMaterial({ color: [0x6b4a94, 0x8a4a78, 0x55539a][i % 3] }), [0, h + 0.85, 0], [0, 0.78, (i % 3 - 1) * 0.05], FLAT),
+      mesh(box(w, h, 2.8, 0.3, 0.05, 2), outdoors(new THREE.MeshBasicMaterial({ color: [0x9a78b8, 0xb8789c, 0x7d7cc0, 0xc08a90][i % 4] }), 0x5a63b4), [0, h / 2, 0], [0, 0, 0], FLAT),
+      mesh(lumpy(new THREE.ConeGeometry(w * 0.84, 1.9, 4 + (i % 3) * 5, 2), 0.05, 2), outdoors(new THREE.MeshBasicMaterial({ color: [0x6b4a94, 0x8a4a78, 0x55539a][i % 3] }), 0x5a63b4), [0, h + 0.85, 0], [0, 0.78, (i % 3 - 1) * 0.05], FLAT),
       ...[-0.7, 0.7].map((x) => mesh(new THREE.CircleGeometry(0.32, 16), lit, [x, h * 0.58, 1.46], [0, 0, 0], FLAT)),
     )
     made.position.set(Math.cos(a) * far, -2.9, Math.sin(a) * far)
     made.rotation.y = -a - Math.PI / 2
     return made
   })
-  const hills = Array.from({ length: 14 }, (_, i) => mesh(ball(1, 14 + (i % 3) * 3, 7 + ((i * 7) % 4) * 1.3, 5), new THREE.MeshBasicMaterial({ color: [0x8a78b8, 0x9a82bc, 0x7d72b0][i % 3] }), [Math.cos((i / 14) * 6.283) * 56, -4.5, Math.sin((i / 14) * 6.283) * 56], [0, Math.PI / 2 - (i / 14) * 6.283, 0], FLAT))
+  const hills = Array.from({ length: 14 }, (_, i) => mesh(ball(1, 14 + (i % 3) * 3, 7 + ((i * 7) % 4) * 1.3, 5), outdoors(new THREE.MeshBasicMaterial({ color: [0x8a78b8, 0x9a82bc, 0x7d72b0][i % 3] }), 0x5a63b4), [Math.cos((i / 14) * 6.283) * 56, -4.5, Math.sin((i / 14) * 6.283) * 56], [0, Math.PI / 2 - (i / 14) * 6.283, 0], FLAT))
   add(melt(still(group(...houses, ...hills))))
 }
 
@@ -599,7 +600,7 @@ export function createRooms(home, add, words) {
       g.textAlign = 'center'
       g.fillText('good night Keith', w / 2, h - 22)
     })
-    add(mesh(new THREE.PlaneGeometry(LACE.width, LACE.height).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ map: sky }), at('bedroom', LACE.x, ROOMY - 0.02, LACE.z), [0, 0, 0], FLAT))
+    add(mesh(new THREE.PlaneGeometry(LACE.width, LACE.height).rotateX(Math.PI / 2), outdoors(new THREE.MeshBasicMaterial({ map: sky }), 0x6a6cc4), at('bedroom', LACE.x, ROOMY - 0.02, LACE.z), [0, 0, 0], FLAT))
 
     // Where he combs all of that. The comb is very small.
     const vanity = still(group(

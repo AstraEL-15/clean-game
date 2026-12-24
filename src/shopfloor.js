@@ -1,5 +1,6 @@
 // The inside of Sir Plus's shop: far too much of everything, a tiny road, and one car behind the glass. Nobody talks in here; that's shop.js.
 import * as THREE from 'three'
+import { createDaylight } from './daylight.js'
 import { COLORS, Spring, box, ease, group, mesh, painting, toon } from './look.js'
 import { CAR, howFar, milestones } from './wares.js'
 import { createDreamCar } from './dreamcar.js'
@@ -307,7 +308,9 @@ export function createShopFloor(scene) {
     return light
   }
   const day = sunlight({ from: new THREE.Vector3(-2.55, 1.85, maxZ), toward: new THREE.Vector3(0.62, -0.62, -0.95).normalize(), length: 3 })
-  scene.add(new THREE.HemisphereLight(0xfff2e2, 0xc78fd0, 1.95), ...day.parts, lamp(0xffe0b0, 6, 9, [0.2, 2.7, 0.7]), lamp(0xffe6b0, 3, 6, [-2.1, 2.5, -1.2]), lamp(0xfff2d0, 4.2, 7, [0.9, 3, -3.1]))
+  const fill = new THREE.HemisphereLight(0xfff2e2, 0xc78fd0, 1.95)
+  const hour = createDaylight({ sun: day.parts[0], fill, night: { shines: 0.3, fills: 0.74 }, much: 0.6 })
+  scene.add(fill, ...day.parts, lamp(0xffe0b0, 6, 9, [0.2, 2.7, 0.7]), lamp(0xffe6b0, 3, 6, [-2.1, 2.5, -1.2]), lamp(0xfff2d0, 4.2, 7, [0.9, 3, -3.1]))
   melt(fixed)
   scene.add(fixed)
 
@@ -348,6 +351,7 @@ export function createShopFloor(scene) {
         const a = i * 2.1 + Math.floor(t * 0.45 + i * 0.37) * 1.9
         shine.put(i, 1.5 + Math.cos(a) * 1.5, 1.25 + (i % 3) * 0.36, -4.6 + Math.sin(a) * 0.9, Math.sin(beat * Math.PI) ** 6 * 1.7, [0, 0, 0])
       }
+      hour()
       day.update(t)
     },
   }

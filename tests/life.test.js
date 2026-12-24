@@ -279,3 +279,30 @@ test('put down outside, she finds her own way back in', () => {
   live(life, 60, NOBODY, () => {}, { stay: 'nap' })
   assert.equal(HER_HOUSE.roomAt(life.at.x, life.at.z, life.at.y), 'bedroom')
 })
+
+test('whoever is asleep doesn\'t look up when he comes in, but does once they\'re awake', () => {
+  const her = atHome()
+  her.settle('nap')
+  const visitor = { x: her.at.x + 1.6, y: her.at.y, z: her.at.z + 0.4 }
+  const heard = []
+  for (let i = 0; i < 300; i++) heard.push(...her.update(1 / 30, { visitor, stay: 'nap', asleep: true }))
+  assert.deepEqual(heard.map(({ type }) => type), [])
+  assert.equal(her.chatting, false)
+  for (let i = 0; i < 30; i++) heard.push(...her.update(1 / 30, { visitor, stay: 'nap' }))
+  assert.equal(heard[0]?.type, 'meets')
+})
+
+test('some things are only for the night: nobody ever does them by day', () => {
+  const habits = HER_HABITS.map((habit) => (habit.id === 'nap' ? { ...habit, night: true } : habit))
+  const her = createLife(HER_HOUSE, { habits, random: randomFrom(3), paths })
+  const did = new Set()
+  for (let i = 0; i < 30 * 60 * 20; i++) {
+    her.update(1 / 30, { visitor: { x: 99, y: 0, z: 99 } })
+    did.add(her.doing)
+  }
+  assert.equal(did.has('nap'), false)
+  assert.ok(did.size > 4)
+  for (let i = 0; i < 30 * 60; i++) her.update(1 / 30, { visitor: { x: 99, y: 0, z: 99 }, stay: 'nap' })
+  assert.equal(her.doing, 'nap')
+  assert.ok(her.there)
+})

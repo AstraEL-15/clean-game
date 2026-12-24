@@ -34,7 +34,7 @@ const scrub = (game, surface) => { for (let i = 0; i < 40 && game.cleanliness(su
 } }
 const met = { jobs: { aunt: 'done' }, day: 2 }
 
-test('a day ends when Clean goes to bed, and in no other way', () => {
+test('before his first pay, a day only ends when Clean goes to bed', () => {
   const game = bedroom()
   assert.equal(game.day(), 1)
   scrub(game, 'desk')

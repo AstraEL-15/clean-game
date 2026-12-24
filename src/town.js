@@ -16,12 +16,16 @@ import { createGadget } from './geeps.js'
 import { createStreetfolk } from './townfolk.js'
 import { createRamps, createWaggles } from './waggles.js'
 import { createWagon } from './wagon.js'
-import { createHeavens, createLand, createPond, createWords, greenery, trees } from './townland.js'
+import { createClouds, createLand, createPond, createWords, greenery, trees } from './townland.js'
 import { house, laundromat } from './townhouses.js'
 import { homeOf, letsIn, nextStop, worksFor } from './homes.js'
+import { LATE } from './nightlines.js'
+import { LIGHT_FROM, createDaylight } from './daylight.js'
 import { createSeals } from './blessing.js'
 import { createJobBoard } from './jobboard.js'
-import { ease, group, mix } from './look.js'
+import { createSky } from './sky.js'
+import { createTownNight } from './townnight.js'
+import { ease, group } from './look.js'
 import { melt, still } from './melt.js'
 import { sunshine } from './walls.js'
 import { WARES } from './stolenlines.js'
@@ -33,8 +37,6 @@ const DOORS = 2.4 // how close he has to be to a door
 const SEAT = 0.17 // how far back he sits in the wagon
 const AREA = 27 // how far around him things have a shadow
 const CRASH = 6 // from this many meters per second on, it hurts
-const DAY = { sun: 0xffe2ad, power: 3.9, above: 0xf4fbff, below: 0x9fd98f, fill: 2.05, fog: 0xcfeef2 }
-const DUSK = { sun: 0xffa066, power: 3.2, above: 0xe6c4ff, below: 0xb98a9a, fill: 1.95, fog: 0xf5b48c }
 
 // A box around a front door or a gate, for somebody who stands in front of it.
 function doorBox({ x, z, y, turn }) {
@@ -45,21 +47,25 @@ function doorBox({ x, z, y, turn }) {
 export function createTownPlace(game) {
   const { clean, particles, screen, sound, say, session, world } = game
   const scene = new THREE.Scene()
-  scene.fog = new THREE.Fog(DAY.fog, 60, 215)
+  scene.fog = new THREE.Fog(0xcfeef2, 60, 215)
   const add = (...things) => (scene.add(...things), things[0])
-  const fill = add(new THREE.HemisphereLight(DAY.above, DAY.below, DAY.fill))
-  const toward = V(-0.52, -0.78, -0.36).normalize()
-  const sun = sunshine(toward, { wide: AREA, tall: AREA })
+  const fill = add(new THREE.HemisphereLight(0xf4fbff, 0x9fd98f, 2.05))
+  const from = LIGHT_FROM.clone() // where the light came from when the shadows were last put down
+  const sun = sunshine(from.clone().negate(), { wide: AREA, tall: AREA })
+  sun.color.set(0xffe2ad)
+  sun.intensity = 3.9
   sun.shadow.normalBias = 0.05
   add(sun, sun.target)
+  const hour = createDaylight({ sun, fill, air: [scene.fog.color] })
 
   // --- Everything that never moves ---
   const words3d = createWords()
   const land = createLand(words3d)
   add(land.root)
-  const heavens = createHeavens()
+  const sky = createSky()
+  const clouds = createClouds()
   const pond = createPond()
-  add(heavens.root, pond.root)
+  add(sky.root, clouds.root, pond.root)
   const homes = [...Object.values(PLACES), ...FILLERS].map(({ lot }) => lot)
   const clear = ({ x, z }, room = 0.35) => !onStreet(x, z) && !onRunway(x, z, -0.2) && homes.every(({ minX, maxX, minZ, maxZ }) => x < minX - room || x > maxX + room || z < minZ - room || z > maxZ + room) && Object.values(STANDS).every((each) => Math.hypot(each.x - x, each.z - z) > each.radius + room)
   trees(add)
@@ -122,13 +128,22 @@ export function createTownPlace(game) {
     ...Object.entries(PLACES).map(([id, place]) => ({ id, box: doorBox(place), top: V(place.x, place.y + 2.35, place.z) })),
     ...FILLERS.map((place) => ({ who: NEIGHBORS[place.who] ?? SOMEBODY, mail: place.who, box: doorBox(place), top: V(place.x + Math.sin(place.turn) * 0.95, place.y + 2.3, place.z + Math.cos(place.turn) * 0.95) })),
   ]
+  const night = createTownNight(knocks, { sound, asleep: (id) => session().asleep(id) })
+  add(night.root)
   const seals = createSeals(Object.entries(PLACES).map(([id, { turn }]) => ({ id, top: knocks.find((each) => each.id === id).top, out: turn })))
   scene.add(seals.root)
   const touched = V()
   const doorAt = (ray) => knocks.find(({ box }) => ray.intersectBox(box, touched) && touched.distanceTo(ray.origin) < DOORS)
+  const rung = {} // how often he already did that, by door
+  const late = (mail) => {
+    const lines = LATE[mail] ?? LATE.anybody
+    rung[mail] = (rung[mail] ?? -1) + 1
+    return lines[rung[mail] % lines.length]
+  }
   function knock({ id, who, mail }) {
     if (people.expects(mail)) return people.deliver(mail)
     sound.bell()
+    if (who && session().clock().phase === 'night') return screen.say(who, late(mail))
     if (who) return say(who, 'ring')
     if (show.shuts(id)) return show.ring()
     screen.hint(EMPTY[id], 6)
@@ -172,16 +187,25 @@ export function createTownPlace(game) {
   let left = null
   let cameFrom = null
   let hello = 0 // seconds until he says where they're going
+  let [noticed, stayedUp] = ['', false] // the last time of day he mentioned, and whether they saw the night together
+  // He's proud of knowing what time it is. Once an evening, once a night, and once if they made it to the morning.
+  function tellsTime() {
+    const { phase } = session().clock()
+    const news = phase === 'morning' && stayedUp ? 'dawn' : phase === 'evening' || phase === 'night' ? phase : null
+    stayedUp = phase === 'night'
+    const when = `${news} ${session().day()}`
+    if (!news || when === noticed) return false
+    noticed = when
+    say(GEE_PS, news, false)
+    return true
+  }
   let arrived = false
   let quiet = 0 // seconds he keeps his remarks to himself
   let calls = 0 // seconds until the bin asks for help again
   let grass = 0 // seconds in somebody's grass
   let mumbled = 0
   let checked = 0
-  let evening = 0
   let screamed = false // whether somebody behind a gate already did, this time
-  const lateness = () => Math.min(1, session().doneToday() / 3)
-  const tint = new THREE.Color()
   const door = V()
   const seen = V(999, 0, 999)
   function whereTo() {
@@ -412,7 +436,8 @@ export function createTownPlace(game) {
     goes: {}, basket: 'Litterally',
     wayOut: 'Follow the arrow to the door',
   }
-  const plan = { bounds: { minX: -TUB.x, maxX: TUB.x, minZ: -TUB.z, maxZ: TUB.z, height: 60 }, height: 60, solids, partitions: [], basket: { x: STANDS.bin.x, z: STANDS.bin.z, radius: 0.3, rim: 14 }, ground }
+  // street: Clean can see everybody's front door from here, and Cleaner knows it.
+  const plan = { street: true, bounds: { minX: -TUB.x, maxX: TUB.x, minZ: -TUB.z, maxZ: TUB.z, height: 60 }, height: 60, solids, partitions: [], basket: { x: STANDS.bin.x, z: STANDS.bin.z, radius: 0.3, rim: 14 }, ground }
   const at = ({ x, z, yaw }) => ({ x, y: ground(x, z), z, yaw, pitch: 0 })
 
   return {
@@ -516,12 +541,10 @@ export function createTownPlace(game) {
         grass = checked = 0
         screamed = false
         seen.set(999, 0, 999)
-        evening = lateness()
         board.refresh()
         openUp()
-        paint()
-        // Nobody else on the very first trip: he has enough to look at, and something is beeping.
-        if (met && cameFrom) people.outing({ from: cameFrom, goal, knows: { family: game.visited('family'), shop: game.visited('shop') } })
+        // Nobody else on the very first trip: he has enough to look at, and something is beeping. And nobody at night: they're all in bed.
+        if (met && cameFrom && session().clock().phase !== 'night') people.outing({ from: cameFrom, goal, knows: { family: game.visited('family'), shop: game.visited('shop') } })
         people.put()
         rock.reset()
         cameFrom = null
@@ -636,10 +659,6 @@ export function createTownPlace(game) {
           faces.forEach((eye) => (eye.visible = near))
         }
         board.refresh()
-        if (lateness() !== evening) {
-          evening = lateness()
-          paint()
-        }
       }
       left = goal ? guide.left(x, z) : null
       hop = null
@@ -688,6 +707,9 @@ export function createTownPlace(game) {
             say(GEE_PS, 'lawn', false)
             mumbled = 50
             quiet = 8
+          } else if (!quiet && hello <= 0 && tellsTime()) {
+            gadget.nudge(4)
+            quiet = 9
           } else if (!quiet) remark(x, z)
         }
       }
@@ -762,8 +784,10 @@ export function createTownPlace(game) {
       Object.assign(duckBox, { minX: bob.x - 0.95, maxX: bob.x + 0.95, minZ: bob.z - 0.95, maxZ: bob.z + 0.95 })
       for (const { update } of busy) update(time, calm)
       if (!calm) front.washers.forEach((drum, i) => (drum.rotation.z = -time * (1.6 + i * 0.7)))
-      heavens.sky.position.copy(world.camera.position)
-      if (!calm) heavens.puff(time)
+      hour()
+      sky.update(dt, time, { from: world.camera.position, calm })
+      night.update(dt, clean.body, { calm, time, quiet: screen.talking })
+      if (!calm) clouds.puff(time)
       const hurry = wagon.mode === 'ridden' ? wagon.speed : 0
       const pace = clean.running ? 1.6 : 1 + hurry * 0.35
       const [dx, dz] = hop ? [hop.x - x, hop.z - z] : [0, 0]
@@ -776,23 +800,13 @@ export function createTownPlace(game) {
         mood: feelings.sulking ? 'sulking' : grass > 2 || hurry > 6.5 || wagon.flying ? 'worried' : 'happy',
       })
       // The sun comes along, one big step at a time, so shadows don't crawl.
-      if (Math.hypot(seen.x - x, seen.z - z) > 5) {
+      if (Math.hypot(seen.x - x, seen.z - z) > 5 || from.angleTo(LIGHT_FROM) > 0.012) {
         seen.set(x, y, z)
-        sun.position.copy(seen).addScaledVector(toward, -AREA - 3)
-        sun.target.position.copy(seen).addScaledVector(toward, 2)
+        from.copy(LIGHT_FROM)
+        sun.position.copy(seen).addScaledVector(from, AREA + 3)
+        sun.target.position.copy(seen).addScaledVector(from, -2)
       }
     },
-    parts: { board, rock, bush, show, stall, folk, people, wagon, waggles, puppy, get adopted() { return adopted }, gadget, feelings, land, heavens, front, get goal() { return goal }, get left() { return left }, get hop() { return hop }, get met() { return met }, dig },
-  }
-  // The light of the day, and a bit more of the end of it with everything he gets done.
-  function paint() {
-    const blend = (color, part) => color.set(DAY[part]).lerp(tint.set(DUSK[part]), evening)
-    blend(sun.color, 'sun')
-    sun.intensity = mix(DAY.power, DUSK.power, evening)
-    blend(fill.color, 'above')
-    blend(fill.groundColor, 'below')
-    fill.intensity = mix(DAY.fill, DUSK.fill, evening)
-    blend(scene.fog.color, 'fog')
-    heavens.late.value = evening
+    parts: { board, rock, bush, show, stall, folk, people, wagon, waggles, puppy, get adopted() { return adopted }, gadget, feelings, land, sky, night, clouds, front, get goal() { return goal }, get left() { return left }, get hop() { return hop }, get met() { return met }, dig },
   }
 }

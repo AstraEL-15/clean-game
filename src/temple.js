@@ -65,7 +65,7 @@ export function createTemplePlace(game) {
     scene, house: TEMPLE, roots, rooms, looks,
     style: { frame: 0x9c5a30, top: RED, knob: GOLD, gloves: false },
     lit: { hall: [0xffcf8a, 0, 4.1, 0.6], bath: [0xfff4ea, 7.4, 2.5, 0.9], kitchen: [0xffc98a, -3.2, 2.35, -8.1], tower: [0xffd9a0, 3, 5.2, -8.2] },
-    sky: [0xfff2dc, 0xd9925a, 2.05],
+    sky: [0xfff2dc, 0xd9925a, 2.05], night: { below: 0x8a5f8a, air: 0x33286a },
     sun: { toward: SUN, wide: 9, tall: 8, at: (room) => ({ garden: [-8, 1.5, 1], bath: [7.5, 1.5, 0.9], kitchen: [-3.4, 1.5, -8.3], tower: [3, 2, -8.2] })[room] ?? [0, 1.5, 0] },
     // One lamp for a hall this big: it's Master Watt, mostly.
     tune(lamp, dt, stays) {
@@ -125,6 +125,7 @@ export function createTemplePlace(game) {
   const pokeables = [...inside.pokeables, well, herself, guest]
 
   const done = () => session().jobs()[JOB.id] === 'done'
+  const dozes = () => session().asleep(JOB.id) && game.toldBefore('temple welcome')
   const light = () => clean.light.on
   const armed = () => session().tools().includes('duster')
   const found = () => session().specials().includes(DUSTER)
@@ -298,7 +299,7 @@ export function createTemplePlace(game) {
 
   const doorTop = V(FRONT.x, 2, HALL.maxZ - 0.25)
   return {
-    scene, places: patches, pokeables, words, ready: () => true,
+    scene, places: patches, pokeables, words, sleepers: [AUNTIE_SEPTIC], dozes, ready: () => true,
     targets: pokeables, bin: well, plan: TEMPLE, colliders: [], blocks: (y) => TEMPLE.blocks(y), far: 60,
     start: { x: 0, z: 4.9, yaw: 0, pitch: 0.12 }, arrive: { x: 0, z: 4.9, yaw: 0, pitch: 0.12 },
     door: { box: new THREE.Box3(V(-FRONT.wide / 2, 0, HALL.maxZ - 0.2), V(FRONT.wide / 2, FRONT.tall, HALL.maxZ + 0.1)), top: doorTop },
@@ -374,7 +375,7 @@ export function createTemplePlace(game) {
           ;[leaving, seeking, fuming, chatted, cooled, waving, lost, ringing] = [false, 0, 0, 0, false, 0, 1, null]
           uplifting.show()
           hall.lit(done() && spotless(), true)
-          auntie.life.settle(hics.stay ?? uplifting.stay ?? (game.toldBefore('temple welcome') ? (done() ? ['rake', 'tea', 'soak', 'meditate', 'echo', 'polish', 'trim'] : ['tea', 'polish', 'meditate', 'trim'])[session().day() % (done() ? 7 : 4)] : 'wish'))
+          auntie.life.settle(hics.stay ?? uplifting.stay ?? (dozes() ? 'meditate' : game.toldBefore('temple welcome') ? (done() ? ['rake', 'tea', 'soak', 'meditate', 'echo', 'polish', 'trim'] : ['tea', 'polish', 'meditate', 'trim'])[session().day() % (done() ? 7 : 4)] : 'wish'))
           auntie.jump()
           dishes.show(session().day())
           hics.show()
@@ -551,7 +552,7 @@ export function createTemplePlace(game) {
       const talks = screen.talking && mouth.speaker === AUNTIE_SEPTIC
       const greets = waving > 0
       const news = auntie.update(dt, t, {
-        loud: near(auntie), world, mouth, visitor: clean.body, held: !greets && ((screen.talking && mouth.speaker === AUNTIE_SEPTIC) || chatted > 0 || talk.listening || talk.spotted.staring || (fuming > 0 && talk.boils)), stay: hics.stay ?? uplifting.stay,
+        loud: near(auntie), world, mouth, visitor: clean.body, held: !greets && ((screen.talking && mouth.speaker === AUNTIE_SEPTIC) || chatted > 0 || talk.listening || talk.spotted.staring || (fuming > 0 && talk.boils)), stay: hics.stay ?? uplifting.stay ?? (dozes() ? 'meditate' : undefined), dozes: dozes(),
         avoid: done() ? [] : ['rake', 'soak', 'cook', 'echo'], // she doesn't mention those doors until the hall is done
         fury: figure.heat,
         extra: (auntie.doing === 'meditate' ? 0.34 : auntie.doing === 'soak' ? 0.62 : 0) + hics.hover,
@@ -597,7 +598,7 @@ export function createTemplePlace(game) {
         particles.bubbles(clean.body.clone(), 12, 0.7)
         if (!screen.busy) say(cloud.who, 'stood', false)
       }
-      talk.update(dt, { calm, seen: auntie.root.visible, cold: greets || hics.busy || hics.urgent || uplifting.busy, free: !uplifting.invited() })
+      talk.update(dt, { calm, seen: auntie.root.visible, cold: greets || hics.busy || hics.urgent || uplifting.busy, free: !uplifting.invited() && !dozes() })
       inside.glow(dt, uplifting.dark)
     },
     parts: { inside, rooms, hall, well, hics, uplifting, lesson, talks: talk, soil, chat, auntie, dishes, patches, wishes, talk, hatch, rung, get time() { return time } },

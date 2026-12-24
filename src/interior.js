@@ -1,9 +1,11 @@
 // What every whole house needs, whoever lives there: rooms that are only drawn when you can see into them,
 // three lamps that go where they're needed, sunshine that follows Clean around, and money in funny places.
 import * as THREE from 'three'
+import { DARK, createDaylight } from './daylight.js'
 import { ease } from './look.js'
 import { createDoors } from './doors.js'
 import { createNooks, inReach } from './nooks.js'
+import { createSky } from './sky.js'
 import { sunshine } from './walls.js'
 
 const LAMPS = 3 // as many as three, always, so opening a door never makes the computer stop and think
@@ -12,8 +14,9 @@ const SHINE = 3.4 // how bright they are
 // house: from createHouse(). roots: { room: group }. rooms: { room: what its builder gave back }.
 // looks, style: what the doors look like, see createDoors(). lit: { room: [color, x, y, z] } where a lamp hangs.
 // sky: [color from above, color from below, how bright]. sun: { toward, wide, tall, at(room, body) } where the shadows are.
+// night: what the dark looks like here, see createDaylight(). heavens: whether there's a real sky over the garden.
 // tune(lamp, dt, stays): how bright a lamp is right now, if there's something special going on. Can also move and tint it.
-export function createInterior(game, { scene, house, roots, rooms, looks, style, lit, sky: [above, below, bright], sun: { toward, wide, tall, at: middleOf }, tune }) {
+export function createInterior(game, { scene, house, roots, rooms, looks, style, lit, sky: [above, below, bright], sun: { toward, wide, tall, at: middleOf }, tune, night, heavens = false }) {
   const { camera, clean, world } = game
   scene.add(...Object.values(roots))
   // What's painted behind the windows makes way for the real thing.
@@ -28,7 +31,7 @@ export function createInterior(game, { scene, house, roots, rooms, looks, style,
     for (const lamp of lamps) {
       const stays = wanted.includes(lamp.room)
       const power = tune?.(lamp, dt, stays) ?? SHINE
-      lamp.light.intensity = ease(lamp.light.intensity, stays ? power : 0, stays ? 9 : 16, dt)
+      lamp.light.intensity = ease(lamp.light.intensity, stays ? power * (1 + 0.22 * DARK.value) : 0, stays ? 9 : 16, dt)
       if (stays || lamp.light.intensity > 0.05) continue
       lamp.room = wanted.find((name) => !lamps.some(({ room }) => room === name)) ?? null
       if (!lamp.room) continue
@@ -61,7 +64,9 @@ export function createInterior(game, { scene, house, roots, rooms, looks, style,
   const sky = new THREE.HemisphereLight(above, below, bright)
   const shine = new THREE.Vector3(...middleOf(null, clean.body))
   const sun = sunshine(toward, { middle: shine, wide, tall })
-  const full = sun.intensity
+  const hour = createDaylight({ sun, fill: sky, air: [scene.background, scene.fog?.color].filter(Boolean), night: { shines: 0.3, fills: 0.52, ...night }, much: 0.8 }) // cozy, with the lamps on
+  const firmament = heavens && createSky()
+  if (firmament) scene.add(firmament.root)
   // Shadows only reach so far, so the sun follows him around.
   const next = new THREE.Vector3()
   function follow() {
@@ -112,13 +117,16 @@ export function createInterior(game, { scene, house, roots, rooms, looks, style,
         each.update?.(dt, time, world)
       }
       doors.show(drawn)
+      if (firmament) {
+        firmament.root.visible = drawn.includes('outside')
+        if (firmament.root.visible) firmament.update(dt, time, { from: camera.position, calm: world.calm })
+      }
       return drawn
     },
     // Light and hidden money. Do this after everything has moved. dark: how far the lights are down, 0 to 1.
     glow(dt, dark = 0) {
       const room = here()
-      sky.intensity = bright * (1 - 0.68 * dark)
-      sun.intensity = full * (1 - 0.94 * dark)
+      hour(dark)
       for (const { shade, between } of shades) shade.visible = !between.every((name) => drawn.includes(name))
       for (const picture of views) picture.visible = !drawn.includes('outside')
       light(dt)

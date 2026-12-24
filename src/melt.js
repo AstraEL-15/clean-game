@@ -1,6 +1,7 @@
 // Fuses parts that never move into one, so the computer has far fewer things to draw. Looks exactly the same.
 import * as THREE from 'three'
 import { NOISE } from './look.js'
+import { DARK, outdoors } from './daylight.js'
 
 const place = new THREE.Matrix4()
 const spot = new THREE.Vector3()
@@ -10,24 +11,29 @@ const turn = new THREE.Matrix3()
 function kind({ material: m, castShadow, receiveShadow }) {
   if (Array.isArray(m) || m.transparent || m.vertexColors || !(m.isMeshToonMaterial || m.isMeshBasicMaterial)) return null
   if (m.isMeshToonMaterial && !/^toon \S+ \S+ 0$/.test(m.customProgramCacheKey())) return null // it has a trick of its own
-  return [m.type, m.map?.uuid, m.side, m.emissive?.getHex(), m.emissiveIntensity, castShadow, receiveShadow].join()
+  return [m.type, m.map?.uuid, m.side, m.emissive?.getHex(), m.emissiveIntensity, castShadow, receiveShadow, JSON.stringify(m.userData.outdoors)].join()
 }
 // The same paint as toon(), but it asks the corners.
 function paint(old) {
   const more = { vertexColors: true, side: old.side, map: old.map }
-  if (old.isMeshBasicMaterial) return new THREE.MeshBasicMaterial(more)
+  if (old.isMeshBasicMaterial) {
+    const { night, ...how } = old.userData.outdoors ?? {}
+    return night === undefined ? new THREE.MeshBasicMaterial(more) : outdoors(new THREE.MeshBasicMaterial(more), night, how)
+  }
   const material = new THREE.MeshToonMaterial({ ...more, gradientMap: old.gradientMap, emissive: old.emissive, emissiveIntensity: old.emissiveIntensity })
   material.onBeforeCompile = (shader) => {
+    shader.uniforms.uDark = DARK
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec2 feel;\nvarying vec2 vFeel;\nvarying vec3 vLocal;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLocal = position;\nvFeel = feel;')
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec2 vFeel;\nvarying vec3 vLocal;\n${NOISE}`)
+      .replace('#include <common>', `#include <common>\nvarying vec2 vFeel;\nvarying vec3 vLocal;\nuniform float uDark;\n${NOISE}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         float paint = noise3(vLocal * 8.) * .6 + noise3(vLocal * 34.) * .4;
-        diffuseColor.rgb *= 1. + (paint - .5) * vFeel.x;`)
+        diffuseColor.rgb *= 1. + (paint - .5) * max(0., vFeel.x);`)
       .replace('#include <opaque_fragment>', `
         outgoingLight += diffuseColor.rgb * pow(1. - saturate(dot(normalize(vViewPosition), normal)), 3.) * vFeel.y;
+        outgoingLight += diffuseColor.rgb * vec3(1.05, .8, .5) * uDark * step(vFeel.x, -.5); // night-lights, see toon()
         #include <opaque_fragment>`)
   }
   material.customProgramCacheKey = () => 'fused toon'

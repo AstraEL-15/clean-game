@@ -170,12 +170,14 @@ const WIDE = { wide: 0.6, least: 0.34, keepOut: ['outside'] }
 export const HER_WAY = { from: { x: 0.6, z: -0.6, y: 0 }, ...WIDE }
 export const HIS_WAY = HER_WAY
 // at: where they stop. turn: which way they look. sits: where they end up, if that's on something, and how high. lies: on their back.
+// night: only when it's dark. The middle of the bed is a science experiment, so they each have a side.
 export const LEMOM_HABITS = [
   { id: 'flip', at: [KITCHEN.stove.x, -4.85], turn: NORTH, lasts: [16, 24] },
   { id: 'serve', at: [-0.72, KITCHEN.table.z], turn: WEST, lasts: [10, 14] },
   { id: 'stretch', at: [LIVING.telly.x, -0.62], turn: NORTH, lasts: [16, 22] },
   { id: 'fold', at: [LAUNDRY.pile.x - 0.15, -4.45], turn: NORTH, lasts: [14, 20] },
   { id: 'dust', at: [BEDROOM.shelf.x - 0.1, -5.05], floor: UPSTAIRS, turn: NORTH, lasts: [12, 18] },
+  { id: 'sleep', at: [-1.75, -3.2], floor: UPSTAIRS, turn: NORTH, sits: [PARENTS.bed.x - 0.38, 0.78, -4.3], lies: true, night: true },
 ]
 export const SODA_HABITS = [
   { id: 'paper', at: [LIVING.sofa.x, 1.18], turn: NORTH, sits: [LIVING.sofa.x, 0.4, 1.86], lasts: [22, 32] },
@@ -183,6 +185,7 @@ export const SODA_HABITS = [
   { id: 'tape', at: [2.18, -0.5], turn: EAST, lasts: [12, 18] },
   { id: 'peek', at: [KITCHEN.fridge.x, -4.85], turn: NORTH, lasts: [10, 14] },
   { id: 'nap', at: [-0.82, -3.35], floor: UPSTAIRS, turn: WEST, sits: [PARENTS.bed.x, 0.78, -4.3], lies: true, lasts: [22, 30] },
+  { id: 'sleep', at: [-0.82, -3.35], floor: UPSTAIRS, turn: WEST, sits: [PARENTS.bed.x + 0.38, 0.78, -4.3], lies: true, night: true },
 ]
 // Where they wait for him the first time he comes home.
 export const WELCOME = { lemom: 'stretch', soda: 'tape' }

@@ -1,5 +1,6 @@
 // Mr. Floorunder's front yard: what he painted on his driveway, who lives around it, and the street behind the gate.
 import * as THREE from 'three'
+import { outdoors } from './daylight.js'
 import { Heap, dice } from './stage.js'
 import { BARRY, CLEMENTINE, CONNIE, MATT, OPHELIA, PHIL } from './flounderlines.js'
 import { Spring, box, clamp, group, lumpy, mesh, painting, toon } from './look.js'
@@ -327,7 +328,7 @@ export function createFlounderYard(home, add, words) {
     while (drive(x, z))
     blades.put(i, x, 0, z, roll(0.6, 1.4), [roll(-0.3, 0.3), roll(0, 3), roll(-0.3, 0.3)])
   }
-  const clouds = new Heap(30, new THREE.SphereGeometry(1, 14, 10), new THREE.MeshBasicMaterial({ color: 0xffffff }), { cast: false, receive: false })
+  const clouds = new Heap(30, new THREE.SphereGeometry(1, 14, 10), outdoors(new THREE.MeshBasicMaterial({ color: 0xffffff }), 0x4a4f96), { cast: false, receive: false })
   for (let i = 0; i < 30; i++) {
     const c = Math.floor(i / 5)
     clouds.put(i, -30 + c * 12 + (i % 5) * 1.5, 14 + Math.sin(c * 2.3) * 3 + Math.sin((i % 5) * 0.8) * 0.7, 38 - Math.abs(c - 2.5) * 5, [1.1, 1.7, 2, 1.6, 1][i % 5])

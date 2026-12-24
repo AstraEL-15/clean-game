@@ -1,5 +1,7 @@
 // Mr. Floorunder's place: a job nobody phones about, a driveway full of paint, and somebody flat lying on it.
 import * as THREE from 'three'
+import { createDaylight } from './daylight.js'
+import { createSky } from './sky.js'
 import { ANNE, CONNIE, FLOORUNDER, OCTAVIA, OPHELIA, RICKY } from './flounderlines.js'
 import { DRIVEWAY, GLASS, PARKING } from './driveway.js'
 import { FLOUNDER_HOUSE, OUTSIDE } from './flounderhouse.js'
@@ -121,7 +123,10 @@ export function createFloorunderPlace(game) {
   }
   melt(scene)
   const sun = sunshine(V(-0.42, -0.8, -0.44).normalize(), { middle: V(0, 0.5, 0), wide: 10, tall: 8 })
-  scene.add(new THREE.HemisphereLight(0xe8f8ff, 0xb8e0a0, 2.1), sun, sun.target)
+  const fill = new THREE.HemisphereLight(0xe8f8ff, 0xb8e0a0, 2.1)
+  const heavens = createSky()
+  scene.add(fill, sun, sun.target, heavens.root)
+  const hour = createDaylight({ sun, fill, air: [scene.background] })
   const nooks = createNooks(game, household.nooks)
   const hatchBox = new THREE.Box3(HATCH.clone().subScalar(0.9), HATCH.clone().addScalar(0.9)).expandByVector(V(0, 0, -0.5))
   const hatchTop = V(0, 2.95, FRONT + 0.7)
@@ -627,6 +632,8 @@ export function createFloorunderPlace(game) {
       seeking = Math.max(0, seeking - dt)
       household.talk(mouth.speaker, mouth.open)
       household.update(dt, time, world)
+      hour()
+      heavens.update(dt, time, { from: world.camera.position, calm: still })
       yard.update(dt, time, { calm: still })
       tank.update(dt, time, { calm: still })
       nooks.update(dt)

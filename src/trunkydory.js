@@ -41,7 +41,7 @@ export function createTreehousePlace(game) {
   const add = (...things) => (scene.add(...things), things[0])
   const household = createHousehold(scene)
   const words3d = createWords()
-  const dusk = createDusk(add)
+  const dusk = createDusk(add, scene.fog.color)
   createSurroundings(add)
   const rooms = createRooms(household, add, words3d)
   const net = createNet(household, add)
@@ -104,8 +104,9 @@ export function createTreehousePlace(game) {
   const pickLine = ({ id, pick, picks }) => (again()?.problem === id ? picks[(again().round - 1) % picks.length] : pick)
   const stillOpen = () => session().problems(JOB.id).filter(({ solved }) => !solved)
   const nextOf = (lines) => lines[session().doneToday() % lines.length]
+  const dozes = () => session().asleep(JOB.id) && game.toldBefore('treehouse welcome')
   // He stays where he is on a big day, so nobody has to run after him.
-  const staying = () => encore.stay ?? concert.stay ?? (talk.close ? 'sorry' : undefined)
+  const staying = () => encore.stay ?? concert.stay ?? (dozes() ? 'rock' : talk.close ? 'sorry' : undefined)
   const line = (text, speaker = MR_SLASHER) => ({ speaker, text })
   const middleOf = (id) => (id === 'encore' ? man.center.clone() : patches[id].toWorld([patches[id].size.width / 2, patches[id].size.height / 2], 0.5))
   // From here to there, the way somebody without wings goes.
@@ -227,7 +228,7 @@ export function createTreehousePlace(game) {
   } }
 
   return {
-    scene, places: patches, pokeables, words, ready: () => true,
+    scene, places: patches, pokeables, words, sleepers: [MR_SLASHER], dozes, ready: () => true,
     targets: pokeables, bin: etta, plan: TREE_HOUSE, colliders: [], blocks: (y) => TREE_HOUSE.blocks(y), far: 120,
     start: { x: 0.35, z: 4.15, yaw: 0.3, pitch: 0.34 }, arrive: { x: 0.35, z: 4.15, yaw: 0.3, pitch: 0.34 },
     door: { box: new THREE.Box3(V(HATCH.x - 0.6, -0.1, HATCH.z - 0.6), V(HATCH.x + 0.6, 0.16, HATCH.z + 0.6)), top: doorTop },
@@ -481,7 +482,7 @@ export function createTreehousePlace(game) {
       const greets = waving > 0
       const talks = screen.talking && mouth.speaker === MR_SLASHER
       const news = man.update(dt, t, {
-        loud: near, world, mouth, visitor: clean.body, stay: staying(),
+        loud: near, world, mouth, visitor: clean.body, stay: staying(), dozes: dozes(),
         fury: figure.heat,
         held: !greets && (chatted > 0 || talks || talk.listening || talk.spotted.staring || (fuming > 0 && (talk.boils || talk.close))),
         pinned: encore.pinned ?? concert.pinned ?? (greets ? edge : null),
@@ -498,7 +499,7 @@ export function createTreehousePlace(game) {
       net.update(dt, { body: clean.body, stands: room === 'net' && clean.grounded && !climbs(), calm })
       // What there is to say about a cabin, the first time he's in it.
       if (room !== 'net' && !screen.busy && !encore.busy && !greets && clean.grounded && game.free()) game.once(MR_SLASHER, room)
-      talk.update(dt, { calm, seen: true, cold: greets || encore.busy || encore.urgent || concert.busy || man.flying, free: !concert.invited() })
+      talk.update(dt, { calm, seen: true, cold: greets || encore.busy || encore.urgent || concert.busy || man.flying, free: !concert.invited() && !dozes() })
     },
     parts: { man, rooms, net, jury, etta, climb, encore, concert, talk, household, patches, soil, chat, judge, here },
   }

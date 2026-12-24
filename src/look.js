@@ -1,6 +1,7 @@
 // The game's look: soft two-band cartoon light, painted grain, lumpy hand-made shapes, and googly eyes.
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import { DARK } from './daylight.js'
 
 export const COLORS = {
   ink: 0x2b1745,
@@ -66,25 +67,28 @@ float noise3(vec3 x) {
 
 let patches = 0
 
-export function toon(color, { grain = 0.2, rim = 0.3, patch, ...options } = {}) {
+// glows: a window with somebody's night-light behind it.
+export function toon(color, { grain = 0.2, rim = 0.3, glows = false, patch, ...options } = {}) {
   const material = new THREE.MeshToonMaterial({ color, gradientMap: ramp, ...options })
   const id = patch ? ++patches : 0
   material.onBeforeCompile = (shader) => {
+    if (glows) shader.uniforms.uDark = DARK
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vLocal;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLocal = position;')
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vLocal;\n${NOISE}`)
+      .replace('#include <common>', `#include <common>\nvarying vec3 vLocal;\n${glows ? 'uniform float uDark;' : ''}\n${NOISE}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-        ${grain ? `float paint = noise3(vLocal * 8.) * .6 + noise3(vLocal * 34.) * .4;
+        ${grain && !glows ? `float paint = noise3(vLocal * 8.) * .6 + noise3(vLocal * 34.) * .4;
         diffuseColor.rgb *= 1. + (paint - .5) * ${grain.toFixed(3)};` : ''}`)
       .replace('#include <opaque_fragment>', `
         ${rim ? `float edgeLight = pow(1. - saturate(dot(normalize(vViewPosition), normal)), 3.);
         outgoingLight += diffuseColor.rgb * edgeLight * ${rim.toFixed(3)};` : ''}
+        ${glows ? 'outgoingLight += diffuseColor.rgb * vec3(1.05, .8, .5) * uDark;' : ''}
         #include <opaque_fragment>`)
     patch?.(shader)
   }
-  material.customProgramCacheKey = () => `toon ${grain} ${rim} ${id}`
+  material.customProgramCacheKey = () => `toon ${glows ? -1 : grain} ${rim} ${id}`
   return material
 }
 
@@ -163,6 +167,7 @@ export class GooglyEye extends THREE.Group {
     this.nextBlink = 1 + Math.random() * 3
     this.blink = 0
     this.squint = 0
+    this.awake = false // whether he's got no time for being tired
     this.happy = false
     this.point = new THREE.Vector3()
   }
@@ -192,10 +197,12 @@ export class GooglyEye extends THREE.Group {
       this.blink = 1
     }
     this.blink = Math.max(0, this.blink - dt * 6)
-    const shut = Math.max(Math.sin(this.blink * Math.PI), this.sleepy, this.squint)
+    const shut = Math.max(Math.sin(this.blink * Math.PI), this.sleepy, this.squint, this.awake ? 0 : DARK.value * 0.4) // everybody's lids get heavy at night
     this.lid.rotation.x = mix(-0.95, 0.95, shut)
     this.smile.visible = this.happy
-    this.pupil.visible = !this.happy
+    const closed = !this.happy && Math.max(this.sleepy, this.squint) > 0.9 // all the way, like somebody who means it
+    this.pupil.visible = !this.happy && !closed
+    if (closed) this.lid.rotation.x = 1.5
     if (this.happy) this.lid.rotation.x = -0.95
   }
 }

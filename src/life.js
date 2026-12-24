@@ -19,6 +19,7 @@ const turnTo = (from, to) => Math.atan2(to.x - from.x, to.z - from.z)
 
 // habits: [{ id, at: [x, z], floor, turn, by, lasts: [from, to] }]. turn: which way she looks. lasts: in seconds.
 // by: [[x, z], ...] if it's outside, where the paths don't go: the way there, from somewhere they do. All of them share the same one.
+// night: something nobody does by day, unless they have to.
 // random: gives numbers from 0 to 1. paths: from createPaths().
 export function createLife(house, { habits, random, paths }) {
   const all = habits.map((habit) => ({ lasts: [12, 20], floor: 0, turn: 0, ...habit, x: habit.at[0], z: habit.at[1], y: habit.floor ?? 0 }))
@@ -27,7 +28,7 @@ export function createLife(house, { habits, random, paths }) {
   // Everything once, in a new order every time around. taken: what somebody else is busy with.
   function pick(last, taken) {
     if (!bag.length) {
-      bag = [...all]
+      bag = all.filter(({ night }) => !night)
       for (let i = bag.length - 1; i > 0; i--) {
         const other = Math.floor(random() * (i + 1))
         ;[bag[i], bag[other]] = [bag[other], bag[i]]
@@ -151,8 +152,8 @@ export function createLife(house, { habits, random, paths }) {
     // visitor: where his feet are. held: he's talking to her or wiping her, so she stays right here and carries on. stay: the one thing she does for now.
     // avoid: the habits she can't get to, because somebody else is in the middle of it.
     // Says what happened: 'leaves', 'starts', 'meets' and 'goes on', each with the habit she's in the middle of.
-    // seated: she's up on something, next to where she'd stand, so nobody is in her way.
-    update(dt, { visitor, held = false, stay, avoid = [], seated = false }) {
+    // seated: she's up on something, next to where she'd stand, so nobody is in her way. asleep: she doesn't notice a thing.
+    update(dt, { visitor, held = false, stay, avoid = [], seated = false, asleep = false }) {
       const events = []
       const tell = (type) => events.push({ type, habit: doing.id })
       moving = 0
@@ -172,7 +173,8 @@ export function createLife(house, { habits, random, paths }) {
         return events
       }
 
-      if (close && !chat && !again && roomy()) {
+      if (asleep) chat = again = 0
+      else if (close && !chat && !again && roomy()) {
         chat = CHATS_FOR
         again = AGAIN_AFTER
         tell('meets')

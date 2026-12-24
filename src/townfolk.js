@@ -1,5 +1,6 @@
 // Everybody who stands around in Muckingham all day: the hydrant, the bench, a singing fountain, a tap that never wakes up.
 import * as THREE from 'three'
+import { outdoors } from './daylight.js'
 import { FOUNTAIN, LAMPS, POND, STANDS, TUB, WATER, ground } from './townmap.js'
 import { AD_LIBBY, BENCHAMIN, BOB, BUSTER, CORKY, DRIP, HEIDI, LITTERALLY, SIGNMUND, STAN, SUDSANNE, TREEVOR } from './townlines.js'
 import { COLORS, Spring, box as rounded, group, lumpy, mesh, toon } from './look.js'
@@ -203,14 +204,14 @@ export function createStreetfolk(root, words) {
     const stone = paint(WHITE, { rim: 0.5 })
     const look = eyes(0.17, 0xffb4d6, [[-0.22, 2.62, 0.48], [0.22, 2.62, 0.48]], { sleepy: 0.25 })
     const lips = mouth(0.14, [0, 2.22, 0.55])
-    const pool = new THREE.MeshBasicMaterial({ color: 0x8fe3f7 })
+    const pool = outdoors(new THREE.MeshBasicMaterial({ color: 0x8fe3f7 }), 0x6f86e0)
     const body = group(
       mesh(tube(1.75, 1.6, 0.6, 44), stone, [0, 0.3, 0]), mesh(ring(1.68, 0.14), stone, [0, 0.62, 0], [Math.PI / 2, 0, 0]), mesh(new THREE.CircleGeometry(1.6, 40).rotateX(-Math.PI / 2), pool, [0, 0.56, 0], NONE, { cast: false }),
       mesh(tube(0.34, 0.5, 1.2, 24), stone, [0, 0.9, 0]), mesh(tube(1, 0.5, 0.26, 34), stone, [0, 1.52, 0]), mesh(new THREE.CircleGeometry(0.92, 30).rotateX(-Math.PI / 2), pool, [0, 1.66, 0], NONE, { cast: false }),
       mesh(lumpy(new THREE.SphereGeometry(0.62, 26, 20).scale(1, 1.15, 0.86), 0.02, 4), soap, [0, 2.35, 0]), mesh(ball(0.44, 1.2, 0.8, 1), soap, [0, 3.02, -0.05]), mesh(ball(0.24), soap, [0.12, 3.42, -0.05]), ...[-1, 1].map((side) => mesh(tube(0.1, 0.13, 0.75, 14), soap, [side * 0.68, 2.42, 0.1], [0, 0, side * -0.85])), mesh(ball(0.06, 1, 1, 0.4), paint(0xff5f93), [-0.42, 2.38, 0.42]), mesh(ball(0.06, 1, 1, 0.4), paint(0xff5f93), [0.42, 2.38, 0.42]), ...look, lips,
     )
     body.position.set(x, y, z)
-    const drops = moving(new Heap(48, new THREE.SphereGeometry(0.055, 8, 6), new THREE.MeshBasicMaterial({ color: 0xd6f7ff }), { cast: false, receive: false }))
+    const drops = moving(new Heap(48, new THREE.SphereGeometry(0.055, 8, 6), outdoors(new THREE.MeshBasicMaterial({ color: 0xd6f7ff }), 0x8f9cf0), { cast: false, receive: false }))
     const bubbles = moving(new Heap(16, new THREE.SphereGeometry(1, 14, 10), new THREE.MeshBasicMaterial({ color: WHITE, transparent: true, opacity: 0.55, depthWrite: false }), { cast: false, receive: false }))
     root.add(drops, bubbles)
     let song = 0
@@ -253,7 +254,7 @@ export function createStreetfolk(root, words) {
     night.rotation.z = 0.5
     const handle = (z, color) => group(mesh(tube(0.7, 0.8, 1.8), chrome, [0, 0.9, 0]), mesh(box(3.4, 0.7, 0.7, 0.3), paint(WHITE), [0, 2, 0]), mesh(box(0.7, 0.7, 3.4, 0.3), paint(WHITE), [0, 2, 0]), mesh(ball(0.55, 1, 0.7, 1), paint(color), [0, 2.35, 0])).translateX(px - 11.6).translateY(TUB.rim + 0.4).translateZ(z)
     const body = group(mesh(new THREE.TubeGeometry(bend, 34, 1.35, 22), chrome), mesh(tube(1.6, 1.6, 0.9), chrome, [px, TUB.rim - 9.4, pz]), mesh(tube(1.3, 1.3, 0.1), paint(INK), [px, TUB.rim - 9.86, pz]), mesh(ball(2.1, 0.5, 1, 1), chrome, [wall.x + 0.4, wall.y, wall.z]), night, handle(pz - 4, 0x37b6ff), handle(pz + 5.6, 0xff4f5e), ...look, lips)
-    const drip = moving(mesh(new THREE.SphereGeometry(0.42, 18, 14), new THREE.MeshBasicMaterial({ color: 0x9fe2fa }), NONE, NONE, { cast: false }))
+    const drip = moving(mesh(new THREE.SphereGeometry(0.42, 18, 14), outdoors(new THREE.MeshBasicMaterial({ color: 0x9fe2fa }), 0x8f9cf0), NONE, NONE, { cast: false }))
     root.add(drip)
     const from = TUB.rim - 9.9
     const falls = Math.sqrt((from - WATER) / 6)

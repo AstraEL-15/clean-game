@@ -1,5 +1,6 @@
 // Scene two: the best summer anybody ever had. One bucket, one rag, one sign.
 import * as THREE from 'three'
+import { outdoors } from './daylight.js'
 import { LITTLE_CLEAN, SMUDGE } from './story.js'
 import { ball, createCleanKid, createSmudge, foam } from './cast.js'
 import { Rag } from './clean.js'
@@ -90,7 +91,7 @@ export function countryside(add, { grass = 0x7fd957, far = 0x5cc46a, seed = 3, c
     blades.put(i, x, 0, z, roll(0.6, 1.3), [roll(-0.3, 0.3), roll(0, 3), roll(-0.3, 0.3)])
   }
   add(blades)
-  const clouds = new Heap(40, ball(1), new THREE.MeshBasicMaterial({ color: 0xffffff }), { cast: false, receive: false })
+  const clouds = new Heap(40, ball(1), outdoors(new THREE.MeshBasicMaterial({ color: 0xffffff }), 0x4a4f96), { cast: false, receive: false })
   for (let i = 0; i < 40; i++) {
     const c = Math.floor(i / 5)
     clouds.put(i, -22 + c * 6.4 + (i % 5) * 0.95, 8.4 + Math.sin(c * 2.3) * 2.4 + Math.sin((i % 5) * 0.8) * 0.45, -26, [0.7, 1.05, 1.25, 1, 0.65][i % 5])

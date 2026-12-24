@@ -185,7 +185,6 @@ export const VROOMHILDA = {
   poked: ['Zero to ASLEEP in four seconds, sugar.', 'Hop in. I do a hundred miles an hour. In your DREAMS.', 'Your dad built me from two boxes and a movie poster. I have never lost a RACE.'],
   bedtime: ['Seat belt on, eyes OFF. Let us ride.', 'Back in the driver\'s seat! I kept it warm. I am CARDBOARD. I keep EVERYTHING warm.', 'Long day? I got a full tank of NIGHT.'],
   morning: ['And we are PARKED. Good morning, champ.', 'You steered in your sleep. We went to the BEACH.', 'Smooth ride. You only honked twice.', 'Checkered flag, sugar. Go get breakfast.'],
-  sleepy: ['It is daytime, sugar. This road is CLOSED until you have done some work.', 'You just got UP. I am still cooling DOWN.'],
   wiped: ['Watch the flames! They are hand-colored!'], sprayed: ['PIT STOP! ...Too much pit stop!'], vacuumed: ['That is not how you check the OIL!'], dusted: ['Heh! Vroom! Heh heh! VROOM!'], thrown: ['Bug on the windshield!'],
 }
 export const MIRABELLE = {

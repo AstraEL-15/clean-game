@@ -46,6 +46,7 @@ export function createScreen({ settings, calm, onStart, onStartOver, onSetting, 
   let listed = ''
   let hers // who's on the phone in the page itself: Ms. Germaphobe, who always calls first
   let purse = { shown: 0, real: 0 }
+  const hour = { turn: null, phase: null } // what the little window shows
 
   find('go').addEventListener('click', onStart)
   find('watch').addEventListener('click', onWatch)
@@ -408,6 +409,15 @@ export function createScreen({ settings, calm, onStart, onStartOver, onSetting, 
       }
       purse.real = amount
     },
+    // What the sun is up to, in a little window next to his money. clock: from session.clock().
+    hour({ day, night, phase, dark, gold, rosy }) {
+      const turn = (phase === 'night' ? 180 + night * 180 : day * 180).toFixed(1)
+      if (turn === hour.turn && phase === hour.phase) return
+      Object.assign(hour, { turn, phase })
+      const sky = find('hour')
+      sky.title = `It's ${{ morning: 'morning', noon: 'the middle of the day', evening: 'evening', night: 'night' }[phase]}`
+      for (const [name, value] of Object.entries({ turn: `${turn}deg`, dark: dark.toFixed(3), gold: Math.max(gold, rosy * 0.7).toFixed(3) })) sky.style.setProperty(`--${name}`, value)
+    },
     // The road to the sports car, under his money. far: how much of it he's done, from 0 to 1. left: dollars to go. null: he hasn't started.
     road(way) {
       road.classList.toggle('on', Boolean(way))
@@ -453,7 +463,7 @@ export function createScreen({ settings, calm, onStart, onStartOver, onSetting, 
       verb.style.left = aim.style.left
       verb.style.top = aim.style.top
     },
-    // Returns who is talking and how open their mouth is.
+    // Returns who is talking, how open their mouth is, and what they're saying.
     update(dt) {
       if (paused) return { speaker: null, open: 0 }
       if (!aside && promotionTime > 0 && (promotionTime -= dt) <= 0) promotion.classList.remove('on')
@@ -494,17 +504,17 @@ export function createScreen({ settings, calm, onStart, onStartOver, onSetting, 
           words.textContent = text.slice(0, now)
           if (now % 3 === 0 && /\w/.test(text[now - 1])) onLetter(speaker)
         }
-        return { speaker, open: 0.35 + 0.65 * Math.abs(Math.sin(line.shown * 0.95)) }
+        return { speaker, words: text, open: 0.35 + 0.65 * Math.abs(Math.sin(line.shown * 0.95)) }
       }
       if (line.ask) {
         if (!asking) showReplies(line.ask)
-        return { speaker, open: 0 }
+        return { speaker, words: text, open: 0 }
       }
       if ((line.rest -= dt) < 0) {
         line = null
         if (!queue.length) says.classList.remove('on')
       }
-      return { speaker, open: 0 }
+      return { speaker, words: text, open: 0 }
     },
   }
 }

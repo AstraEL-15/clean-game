@@ -1,5 +1,6 @@
 // What every room in town is built from: tiles, a round window with the town behind it, and sunshine.
 import * as THREE from 'three'
+import { HOURS, UNIFORMS } from './daylight.js'
 import { moving, still } from './melt.js'
 import { box, group, mesh, painting, toon } from './look.js'
 
@@ -35,51 +36,111 @@ export const repeat = (texture, x, y) => {
   return copy
 }
 
-export function townView() {
-  return painting(512, 512, (g) => {
-    const sky = g.createLinearGradient(0, 0, 0, 512)
-    sky.addColorStop(0, '#55c8f5')
-    sky.addColorStop(0.6, '#ffe9a8')
-    g.fillStyle = sky
-    g.fillRect(0, 0, 512, 512)
-    g.fillStyle = '#fff8d6'
+// What you see from every round window in town, by day and by night. One picture of each is enough for all of them.
+const paintTown = (night) => painting(512, 512, (g) => {
+  const sky = g.createLinearGradient(0, 0, 0, 512)
+  sky.addColorStop(0, night ? '#141a52' : '#55c8f5')
+  sky.addColorStop(0.6, night ? '#5a4c9c' : '#ffe9a8')
+  g.fillStyle = sky
+  g.fillRect(0, 0, 512, 512)
+  if (night) {
+    g.fillStyle = '#e8eeff'
+    for (let i = 0; i < 46; i++) {
+      g.beginPath()
+      g.arc((i * 197) % 512, (i * 83) % 270, 1.6 + (i % 4) * 0.9, 0, 7)
+      g.fill()
+    }
+  }
+  g.fillStyle = night ? '#ffefb8' : '#fff8d6'
+  g.beginPath()
+  g.arc(150, 150, night ? 54 : 46, 0, 7)
+  g.fill()
+  if (night) {
+    // Fast asleep, nightcap and all.
+    g.strokeStyle = '#9a6a50'
+    g.lineWidth = 5
+    g.lineCap = 'round'
+    for (const x of [131, 169]) {
+      g.beginPath()
+      g.arc(x, 146, 9, 0.2, 2.94)
+      g.stroke()
+    }
     g.beginPath()
-    g.arc(150, 150, 46, 0, 7)
-    g.fill()
-    g.fillStyle = '#7ed957'
-    g.beginPath()
-    g.ellipse(120, 470, 260, 130, 0, 0, 7)
-    g.ellipse(430, 480, 220, 150, 0, 0, 7)
-    g.fill()
-    // A teapot house, a boot house and a fish-bowl house.
-    g.fillStyle = '#ff5f93'
-    g.beginPath()
-    g.ellipse(130, 330, 66, 52, 0, 0, 7)
-    g.fill()
-    g.lineWidth = 14
-    g.strokeStyle = '#ff5f93'
-    g.beginPath()
-    g.arc(62, 326, 26, 1.2, 5)
-    g.moveTo(188, 335)
-    g.lineTo(226, 296)
+    g.arc(150, 166, 8, 0.2, 2.94)
     g.stroke()
-    g.fillRect(118, 262, 24, 20)
-    g.fillStyle = '#8c5bd6'
+    g.fillStyle = '#8c6bd6'
     g.beginPath()
-    g.roundRect(268, 232, 58, 130, 18)
-    g.roundRect(268, 312, 116, 50, 24)
+    g.moveTo(103, 122)
+    g.quadraticCurveTo(150, 92, 196, 118)
+    g.quadraticCurveTo(196, 66, 232, 92)
+    g.quadraticCurveTo(190, 34, 142, 62)
+    g.quadraticCurveTo(110, 84, 103, 122)
     g.fill()
-    g.fillStyle = 'rgba(190, 240, 255, .9)'
+    g.fillStyle = '#ffefb8'
     g.beginPath()
-    g.arc(442, 318, 46, 0, 7)
+    g.arc(233, 95, 10, 0, 7)
     g.fill()
-    g.fillStyle = '#ff8c33'
-    g.beginPath()
-    g.ellipse(440, 326, 18, 11, 0, 0, 7)
-    g.fill()
-    g.fillStyle = '#fff2a0'
-    for (const [x, y] of [[104, 322], [150, 322], [286, 262], [286, 318], [346, 330]]) g.fillRect(x, y, 18, 22)
-  })
+  }
+  g.fillStyle = night ? '#2c6a62' : '#7ed957'
+  g.beginPath()
+  g.ellipse(120, 470, 260, 130, 0, 0, 7)
+  g.ellipse(430, 480, 220, 150, 0, 0, 7)
+  g.fill()
+  // A teapot house, a boot house and a fish-bowl house.
+  const pot = night ? '#9c4280' : '#ff5f93'
+  g.fillStyle = pot
+  g.beginPath()
+  g.ellipse(130, 330, 66, 52, 0, 0, 7)
+  g.fill()
+  g.lineWidth = 14
+  g.strokeStyle = pot
+  g.beginPath()
+  g.arc(62, 326, 26, 1.2, 5)
+  g.moveTo(188, 335)
+  g.lineTo(226, 296)
+  g.stroke()
+  g.fillRect(118, 262, 24, 20)
+  g.fillStyle = night ? '#573f9e' : '#8c5bd6'
+  g.beginPath()
+  g.roundRect(268, 232, 58, 130, 18)
+  g.roundRect(268, 312, 116, 50, 24)
+  g.fill()
+  g.fillStyle = night ? 'rgba(120, 170, 220, .75)' : 'rgba(190, 240, 255, .9)'
+  g.beginPath()
+  g.arc(442, 318, 46, 0, 7)
+  g.fill()
+  g.fillStyle = night ? '#c4643c' : '#ff8c33'
+  g.beginPath()
+  g.ellipse(440, 326, 18, 11, 0, 0, 7)
+  g.fill()
+  for (const [x, y] of [[104, 322], [150, 322], [286, 262], [286, 318], [346, 330]]) {
+    if (night) {
+      const soft = g.createRadialGradient(x + 9, y + 11, 3, x + 9, y + 11, 34)
+      soft.addColorStop(0, 'rgba(255, 210, 110, .7)')
+      soft.addColorStop(1, 'rgba(255, 190, 90, 0)')
+      g.fillStyle = soft
+      g.fillRect(x - 25, y - 23, 68, 68)
+    }
+    g.fillStyle = night ? '#ffd76a' : '#fff2a0'
+    g.fillRect(x, y, 18, 22)
+  }
+})
+let outside = null
+// The paint for a window like that. It turns with the sky.
+export function townView() {
+  if (outside) return outside
+  const [day, late] = [paintTown(false), paintTown(true)]
+  outside = new THREE.MeshBasicMaterial({ map: day })
+  outside.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, UNIFORMS, { uLate: { value: late } })
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\n${HOURS}\nuniform sampler2D uLate;`)
+      .replace('#include <opaque_fragment>', `outgoingLight = lateIn(outgoingLight, vec3(1.));
+        vec3 later = texture2D(uLate, vMapUv).rgb;
+        outgoingLight = mix(outgoingLight, later * (vMapUv.y > .5 ? .96 + .04 * sin(uTwinkle * 2. + vMapUv.x * 90.) : 1.), uDark);
+        #include <opaque_fragment>`)
+  }
+  outside.customProgramCacheKey = () => 'the town, from inside'
+  return outside
 }
 
 // A wall lying along x, from the floor up, with its near side at z = 0. Doors are gaps, windows are round holes. A door with a sill starts that high up, and can be round.
@@ -173,11 +234,11 @@ export function shell(room, storey, { house, thin = [], windows = {}, gaps = {},
   return still(root)
 }
 
-// A round window frame with something to look at behind it. at: the middle of the hole, on the inside of the wall.
+// A round window frame with something to look at behind it: a picture, or paint like townView(). at: the middle of the hole, on the inside of the wall.
 export function porthole([x, y, z], turn, view, frame = 0xffffff) {
   const made = group(
     mesh(new THREE.TorusGeometry(0.54, 0.075, 14, 48), toon(frame, { rim: 0.5 }), [0, 0, 0.02]),
-    mesh(new THREE.PlaneGeometry(4.2, 4.2), new THREE.MeshBasicMaterial({ map: view }), [0, 0.1, -1.5], [0, 0, 0], { cast: false, receive: false }),
+    mesh(new THREE.PlaneGeometry(4.2, 4.2), view.isMaterial ? view : new THREE.MeshBasicMaterial({ map: view }), [0, 0.1, -1.5], [0, 0, 0], { cast: false, receive: false }),
   )
   moving(made.children[1]).name = 'view' // only a picture, for when the real outside isn't there
   made.position.set(x, y, z)
@@ -214,7 +275,7 @@ export function sunshine(toward, { middle = new THREE.Vector3(), wide = 6, tall 
   return sun
 }
 
-// Sun through a round window, with a beam you can see and dust drifting in it.
+// Sun through a round window, with a beam you can see and dust drifting in it. At night, it's the moon.
 export function sunlight(window) {
   const sun = sunshine(window.toward, { middle: window.from.clone().addScaledVector(window.toward, 2) })
   const { parts, update } = sunbeam(window)
@@ -224,9 +285,14 @@ export function sunbeam({ from, toward, length: beamLength }) {
   const beam = new THREE.Mesh(
     new THREE.CylinderGeometry(0.5, 0.56, beamLength, 40, 1, true),
     new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+      transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: UNIFORMS,
       vertexShader: 'varying vec2 vUv; varying vec3 vN; varying vec3 vV; void main() { vUv = uv; vec4 p = modelViewMatrix * vec4(position, 1.); vN = normalMatrix * normal; vV = -p.xyz; gl_Position = projectionMatrix * p; }',
-      fragmentShader: 'varying vec2 vUv; varying vec3 vN; varying vec3 vV; void main() { float soft = pow(abs(dot(normalize(vN), normalize(vV))), 1.6); gl_FragColor = vec4(1., .86, .55, soft * smoothstep(0., .75, vUv.y) * .13); }',
+      fragmentShader: `varying vec2 vUv; varying vec3 vN; varying vec3 vV; ${HOURS}
+        void main() {
+          float soft = pow(abs(dot(normalize(vN), normalize(vV))), 1.6);
+          vec3 light = mix(mix(vec3(1., .86, .55), vec3(1., .56, .26), uGold), vec3(1., .66, .56), uRosy);
+          gl_FragColor = vec4(mix(light, vec3(.5, .64, 1.), uDark), soft * smoothstep(0., .75, vUv.y) * (.13 + .05 * uGold - .02 * uDark));
+        }`,
     }),
   )
   beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), toward)

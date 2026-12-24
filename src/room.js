@@ -1,5 +1,6 @@
 // The room behind the laundromat, and everyone who lives in it.
 import * as THREE from 'three'
+import { createDaylight } from './daylight.js'
 import { COLORS, GooglyEye, Spring, box, clamp, group, lumpy, mesh, mix, painting, toon } from './look.js'
 import { CHUTNEY, DUCK, FOLDILOCKS, PLAN, POSTER, SOCK, WASHINGTON } from './content.js'
 import { createChute } from './curb.js'
@@ -204,17 +205,18 @@ export function createRoom(scene) {
   // Window: a washing-machine door, with the town outside.
   const chrome = toon(COLORS.chrome, { rim: 0.6 })
   add(mesh(new THREE.TorusGeometry(0.53, 0.075, 14, 44), chrome, [left + 0.03, WINDOW.y, WINDOW.z], [0, Math.PI / 2, 0]))
-  add(mesh(new THREE.PlaneGeometry(4.2, 4.2), new THREE.MeshBasicMaterial({ map: townView() }), [left - 1.5, WINDOW.y + 0.1, WINDOW.z], [0, Math.PI / 2, 0], { cast: false, receive: false }))
+  add(mesh(new THREE.PlaneGeometry(4.2, 4.2), townView(), [left - 1.5, WINDOW.y + 0.1, WINDOW.z], [0, Math.PI / 2, 0], { cast: false, receive: false }))
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2 + 0.4
     add(mesh(new THREE.SphereGeometry(0.026, 12, 8), toon(COLORS.glove), [left + 0.1, WINDOW.y + Math.sin(a) * 0.53, WINDOW.z + Math.cos(a) * 0.53]))
   }
 
   // Light.
-  add(new THREE.HemisphereLight(0xe6f6ff, 0xffa06a, 2.1))
+  const fill = add(new THREE.HemisphereLight(0xe6f6ff, 0xffa06a, 2.1))
   const daylight = sunlight({ from: WINDOW, toward: SUN, length: 3.3 })
   add(...daylight.parts)
-  updates.push((dt, t) => daylight.update(t))
+  const hour = createDaylight({ sun: daylight.parts[0], fill, night: { shines: 0.3, fills: 0.7 }, much: 0.72 })
+  updates.push((dt, t) => (hour(), daylight.update(t)))
   const glow = new THREE.PointLight(0xffb866, 3.4, 8, 1.6)
   glow.position.set(0.5, 2.1, 0.3)
   add(glow)

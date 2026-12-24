@@ -1,6 +1,7 @@
 // Somebody at home on two legs: walks where life.js says, does what they do there, and looks up when you come by.
 import * as THREE from 'three'
 import { createLife } from './life.js'
+import { createSnooze } from './snooze.js'
 import { ease, group, mix } from './look.js'
 
 const UP = new THREE.Vector3(0, 1, 0)
@@ -15,16 +16,29 @@ function fume(body, much, stands, shakes) {
   if (stands) body.hands.forEach((hand, i) => hand.lerp(V(body.shoulders[i].x * 1.12, body.hip + body.shoulders[i].y * 0.5, 0.1), much))
 }
 
+// Chin down, eyes shut, and all the way up again with every breath. much: less than 1 is sleepwalking.
+function nod(body, much, t) {
+  const breath = Math.sin(t * 2.1)
+  body.sleep = Math.max(body.sleep, much)
+  body.brow = 0
+  body.body.rotation.x += (0.13 + breath * 0.035) * much
+  body.body.rotation.z += Math.sin(t * 0.5) * 0.05 * much
+  body.look.y = body.position.y
+  if (much === 1) body.open = Math.max(0, breath) * 0.3
+}
+
 // who: their lines. body: a Someone. stride: meters per step. radius: how wide they are to a finger.
 // holds: { habit: { [hand]: prop } }. poses: { habit(body, seconds into it, dt, { t, world, noise, chats, loud }) }.
+// snores(): what that sounds like. Whatever they were doing, they fall asleep over it.
 // floats: they don't walk, they glide, a little above the floor. pinned(): something bigger is going on: { at, yaw, pose }.
-export function createResident({ who, body, size, house, habits, paths, holds = {}, poses, stride: step = 0.42, radius = 0.45, middle = 0.7, floats = 0, stop }) {
+export function createResident({ who, body, size, house, habits, paths, holds = {}, poses, stride: step = 0.42, radius = 0.45, middle = 0.7, floats = 0, stop, snores }) {
   const life = createLife(house, { habits, random: Math.random, paths })
   body.scale.setScalar(size)
   body.voice = who
   body.rotation.order = 'YXZ'
   for (const held of Object.values(holds)) body.add(...Object.values(held))
-  const root = group(body)
+  const snooze = snores && createSnooze(size)
+  const root = group(body, ...(snores ? [snooze.root] : []))
   const center = V()
   let yaw = life.yaw
   let steps = 0
@@ -55,6 +69,7 @@ export function createResident({ who, body, size, house, habits, paths, holds = 
     showAll() {
       root.visible = true
       for (const held of Object.values(holds)) for (const prop of Object.values(held)) prop.visible = true
+      snooze?.showAll()
       showing = 'everything'
     },
     // Right where they are now, without the way there.
@@ -69,9 +84,10 @@ export function createResident({ who, body, size, house, habits, paths, holds = 
       life.at.z = at.z
       yaw = turn
     },
-    // Says what happened, like life.js does. loud: he's close enough to hear it. held: they're talking with him.
-    update(dt, t, { loud, world, mouth, visitor, held, stay, avoid, pinned = null, extra = 0, fury = 0 }) {
-      const events = pinned ? [] : life.update(dt, { visitor, held, stay, avoid })
+    // Says what happened, like life.js does. loud: he's close enough to hear it. held: they're talking with him. dozes: they're asleep, or on their way there, and nothing he does changes that.
+    update(dt, t, { loud, world, mouth, visitor, held: talks, stay, avoid, pinned = null, extra = 0, fury = 0, dozes = false }) {
+      const held = talks && !dozes
+      const events = pinned ? [] : life.update(dt, { visitor, held, stay, avoid, asleep: dozes })
       const { at, speed, lift } = life
       const id = !pinned && life.arrived && life.there ? life.doing : null
       if (id !== showing) show(id)
@@ -100,11 +116,14 @@ export function createResident({ who, body, size, house, habits, paths, holds = 
         body.hands.forEach((hand, i) => hand.set((i ? 1 : -1) * 0.5, 0.85 + Math.sin(t * 14 + i * Math.PI) * 0.09, 0.05))
         body.lift = 1
         body.open = 0.5
-      } else if (id) poses[id]?.(body, life.spent, dt, { t, world, noise, chats, loud })
+      } else if (id) poses[id]?.(body, life.spent, dt, { t, world, noise: dozes ? () => {} : noise, chats, loud })
+      if (dozes && !pinned) nod(body, id ? 1 : 0.6, t)
+      if (dozes && id && !pinned) noise(3, snores)
       if (chats && !pinned) body.look.copy(world.camera.position)
       if (fury > 0.02) fume(body, fury, chats && !pinned, world.calm ? 0 : Math.sin(t * 40) * 0.02)
       body.speak({ speaker: mouth.speaker ?? null, open: mouth.open })
       body.update(dt, t)
+      snooze?.update(t, { at: center.copy(body.position).setY(body.position.y + size * 1.3), on: dozes && Boolean(id) && !pinned && loud, camera: world.camera })
       for (const [hand, prop] of Object.entries(holds[id] ?? {})) prop.position.copy(body.arms[hand].hand.position)
       return events
     },

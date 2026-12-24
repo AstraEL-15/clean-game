@@ -21,6 +21,7 @@ import { createSmallTalk } from './smalltalk.js'
 import { createWater } from './swim.js'
 import { TROUBLE } from './floundertrouble.js'
 import { group } from './look.js'
+import { createSnooze } from './snooze.js'
 import { leadsTo } from './homes.js'
 import { ripple } from './aquariumlook.js'
 
@@ -59,7 +60,7 @@ export function createAquariumPlace(game) {
   }
   const inside = createInterior(game, {
     scene, house: AQUARIUM, roots, rooms, looks: {}, lit, tune,
-    sky: [0xd6fff6, 0x57b8b4, 2.35],
+    sky: [0xd6fff6, 0x57b8b4, 2.35], night: { sun: 0x8fd0ff, above: 0x8fc4ff, below: 0x3f6fae, air: 0x12406e, shines: 0.4 },
     sun: { toward: V(-0.22, -0.92, -0.32).normalize(), wide: 9, tall: 7, at: (room) => (room === 'kitchen' ? [6, 1, 2.4] : room === 'bedroom' ? [-1.2, 1, -2.6] : room === 'bathroom' ? [3.9, 1, -2.6] : [0, 1, 2.6]) },
   })
   const { here } = inside
@@ -114,6 +115,10 @@ export function createAquariumPlace(game) {
   const middleOf = (id) => (patches[id] ? patches[id].toWorld([patches[id].size.width / 2, patches[id].size.height / 2], 0.25) : fish.center.clone())
   const line = (text, speaker = FLOORUNDER) => ({ speaker, text })
 
+  const dozes = () => session().asleep(JOB.id) && game.toldBefore('first dive')
+  const snooze = createSnooze()
+  scene.add(snooze.root)
+  let breath = 0 // seconds until he snores again
   let repeats = 0
   let cooled = false // whether his good work just calmed him down
   let leaving = false
@@ -225,7 +230,7 @@ export function createAquariumPlace(game) {
   }
 
   return {
-    scene, places: patches, pokeables, words, ready: () => true,
+    scene, places: patches, pokeables, words, sleepers: [FLOORUNDER], dozes, ready: () => true,
     targets: pokeables,
     water: createWater(AQUARIUM),
     bin: enid,
@@ -300,7 +305,7 @@ export function createAquariumPlace(game) {
           ;[leaving, seeking, fuming, chatted, scold] = [false, 0, 0, 0, 0]
           limbo.show()
           guests.show()
-          day.settle(limbo.stay ?? (talk.close ? 'telly' : undefined))
+          day.settle(limbo.stay ?? (dozes() ? 'sand' : talk.close ? 'telly' : undefined))
           puff.show()
         },
       }
@@ -406,7 +411,7 @@ export function createAquariumPlace(game) {
         const news = day.update(dt, {
           visitor: clean.body.clone().setY(clean.body.y + 0.36), calm,
           held: screen.talking || chatted > 0 || talk.listening || talk.spotted.staring || (talk.boils && fuming > 0),
-          stay: puff.stay ?? limbo.stay ?? (talk.close ? 'telly' : undefined), avoid: puff.avoid(),
+          stay: puff.stay ?? limbo.stay ?? (dozes() ? 'sand' : talk.close ? 'telly' : undefined), avoid: puff.avoid(), asleep: dozes(),
         })
         if (news && !screen.busy) say(FLOORUNDER, day.doing === 'leak' ? 'poked' : day.doing, false)
       }
@@ -420,6 +425,13 @@ export function createAquariumPlace(game) {
       fish.root.visible = drawn.includes(day.room()) || puff.drags || (puff.busy && drawn.includes('bathroom')) || (limbo.busy && drawn.includes('parlor'))
       fish.talking = mouth.speaker === FLOORUNDER ? mouth.open : 0
       fish.update(dt, { calm })
+      const snoring = dozes() && day.there && fish.root.visible
+      snooze.update(t, { at: fish.center.clone().setY(fish.center.y + 0.3), on: snoring, camera: world.camera })
+      if (snoring && (breath -= dt) <= 0) {
+        breath = 3
+        if (day.room() === room) sound.snore({ loud: 0.6, pitch: 1.5 })
+        if (!calm) particles.bubbles(fish.center.clone().setY(fish.center.y + 0.15), 3, 0.35)
+      }
       inside.glow(dt, limbo.dark)
       scold -= dt
       if (clean.running && scold < 0 && !screen.busy && !puff.busy && day.room() === room) {
@@ -429,7 +441,7 @@ export function createAquariumPlace(game) {
       if (FLOORUNDER[room] && !screen.busy && !puff.busy && !limbo.busy && game.toldBefore('first dive')) game.once(FLOORUNDER, room)
       enid.talking = mouth.speaker === ENID ? mouth.open : 0
       enid.update(dt, t, { calm, lookAt, hungry: stuffed && helper === enid, onBurp: () => screen.busy || say(ENID, 'burped', false) })
-      talk.update(dt, { calm, seen: fish.root.visible && day.room() === room, cold: puff.busy || puff.urgent || limbo.busy || lesson.busy, free: !limbo.invited() })
+      talk.update(dt, { calm, seen: fish.root.visible && day.room() === room, cold: puff.busy || puff.urgent || limbo.busy || lesson.busy, free: !limbo.invited() && !dozes() })
       if (Math.random() < dt * (calm ? 0.4 : 1.1 + clean.speed * 1.6)) particles.bubbles(clean.body.clone().add(V((Math.random() - 0.5) * 0.7, 0.12, (Math.random() - 0.5) * 0.7)), 1, 0.35)
     },
     parts: { rooms, roots, inside, fish, day, guests, puff, limbo, lesson, talk, enid, patches, body, get time() { return time } },

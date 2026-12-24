@@ -2,6 +2,7 @@
 // It takes player actions and reports what a player would notice.
 import { createBar } from './bar.js'
 import { PRIZE, createBoss, pulpAt } from './boss.js'
+import { createClock } from './clock.js'
 import { createEmergency } from './emergency.js'
 import { createFriendship } from './friendship.js'
 import { createMeetings } from './meetings.js'
@@ -29,6 +30,7 @@ const WHEN_TIRED = 0.55 // how well he works with next to no soap left. He never
 const RINGS_AFTER = 4
 const RINGS_FOR = 14
 const CALLS_AGAIN_AFTER = 14 // days
+const STAYS_UP = 90 // seconds somebody is awake for, once they're up in the middle of the night
 const FULL_ENOUGH = 0.65 // how dirty his rag must be before a clean one is the best thing in his pocket
 const KISSED_BETTER = 0.5 // how much of a bruise a friend takes away
 const STUCK_AT = 0.3 // how much of the rag must be on dry stickiness before it won't budge
@@ -224,7 +226,6 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
   let bare = false // his rag is in the wash. Never written down, so nobody ends up without one.
   let events = []
   const bar = createBar(own.bar ?? { left: own.energy }) // older saves only knew how much energy he had
-  let larder = snacks.filter(({ id }) => !Array.isArray(saved?.snacks) || saved.snacks.includes(id))
 
   // Every finished chore is practice, and enough practice means a promotion.
   function announce(event) {
@@ -265,6 +266,17 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
   const isOpen = ({ id, house }) => jobs[house] === 'done' && !isOver(id)
   const mayDo = (problem) => isOpen(problem) && !stolen(problem.house)
   const today = { problem: problems.find(({ id }) => id === plain(own.today).problem && !isOver(id))?.id ?? null, done: Math.floor(recall(plain(own.today).done, Number(plain(own.today).over === true), 1e6)), fed: plain(own.today).fed === true }
+  const clock = createClock(own.clock, today.done)
+  // Breakfast is back every morning. Everything else only comes back where he slept.
+  const fresh = Number.isInteger(saved?.stocked) && saved.stocked < day
+  let larder = snacks.filter(({ id, breakfast }) => !Array.isArray(saved?.snacks) || saved.snacks.includes(id) || (breakfast && fresh))
+  let sneaks = own.sneaks === true // Cleaner's night is over, but he's still waiting for Clean to look the other way
+  const earned = () => Object.values(jobs).includes('done')
+  const isNight = () => clock.look().phase === 'night'
+  const up = new Map() // who is awake in the middle of the night, and for how many more seconds
+  // Nobody goes to bed before the first job there is done, with a party to go to, in the middle of something, or boiling.
+  const waitsUp = (id) => jobs[id] === 'accepted' || (perfection.perfect(id) && !perfection.celebrated(id)) || Boolean(friendship.look(id)?.upset) || problems.some((problem) => problem.house === id && problem.id === underway())
+  const asleep = (id) => isNight() && !up.has(id) && !waitsUp(id)
   const emergencies = new Map(problems.filter(({ emergency }) => emergency).map(({ id, emergency }) => [id, createEmergency(emergency, plain(own.trouble)[id])]))
   const underway = () => [...emergencies].find(([, each]) => each.look(day).underway)?.[0] ?? null
   // The mess of a problem isn't there before the first job is done, and what an emergency leaves behind isn't there before it's over.
@@ -306,7 +318,7 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
       ringing = null
       return
     }
-    if ((quiet -= dt) > 0) return
+    if ((quiet -= dt) > 0 || isNight()) return
     const next = caller()
     if (!next) return
     called.set(next, day)
@@ -348,6 +360,7 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
     const { pays, tasks } = problem ? terms(problem) : { ...job }
     if (!job || (!problem && jobs[job.id] === 'done') || tasks.some((id) => howDone(id) < 1)) return
     const before = perfection.perfect(job.id)
+    if (!earned()) clock.roll() // the first evening is on its way
     if (problem) {
       solved.add(problem.id)
       perfection.settle(problem.id)
@@ -359,6 +372,7 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
     if (problem?.id === today.problem) today.problem = null
     today.done++
     money += pays
+    up.set(job.id, STAYS_UP)
     const gives = plain(houses[job.id]).snack // nobody works here on an empty stomach
     if (gives) pocket.put(gives)
     if (friendship.worked(job.id)) events.push({ type: 'calmed', who: job.id })
@@ -411,7 +425,7 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
     }
   }
 
-  const inPockets = () => ({ blessings: { on: [...blessed], day: blessedOn }, practice, bar: bar.save(), carried: { ...carried }, money, kept: [...kept], found: [...found], jobs: { ...jobs }, specials: { owned: [...specials], out: [...out] }, story: knowsStory, day, called: Object.fromEntries(called), solved: [...solved], today: { ...today }, trouble: Object.fromEntries([...emergencies].map(([id, each]) => [id, each.save()])), friends: friendship.save(), pocket: pocket.save(), bought: trade.save(), out: meetings.save(), rival: rival.save(), boss: boss.save(), ...perfection.save() })
+  const inPockets = () => ({ blessings: { on: [...blessed], day: blessedOn }, practice, bar: bar.save(), carried: { ...carried }, money, clock: clock.save(), kept: [...kept], found: [...found], jobs: { ...jobs }, specials: { owned: [...specials], out: [...out] }, story: knowsStory, day, ...(sneaks && { sneaks }), called: Object.fromEntries(called), solved: [...solved], today: { ...today }, trouble: Object.fromEntries([...emergencies].map(([id, each]) => [id, each.save()])), friends: friendship.save(), pocket: pocket.save(), bought: trade.save(), out: meetings.save(), rival: rival.save(), boss: boss.save(), ...perfection.save() })
   // Whether something from his pocket would do him any good, and which of them would do the most.
   const needs = (thing) => (thing === 'fresh rag' ? !trash.carried() && (bare || carried.rag > 0) : bar.helps(TREATS[thing]))
   function fits(tool) {
@@ -427,9 +441,30 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
   }
   const stall = { dirtAt: (id, x, y) => grids.get(id).cells[cellAt(grids.get(id), x, y)], splat: (id, [x, y], reach) => splat(grids.get(id), x, y, reach), tell: announce, win: () => (money += PRIZE), covered, rinse: () => stalls().forEach(rinse) }
 
+  // Cleaner has his nights whether anybody sleeps or not. Never where Clean is right now: he'd see.
+  function creep() {
+    sneaks = room?.street === true
+    if (sneaks) return
+    const midway = problems.find((problem) => problem.id === today.problem && isOpen(problem))?.house
+    const busy = problems.find(({ id }) => id === today.problem)?.house ?? worksFor(session)
+    rival.creeps({ finished: Object.keys(jobs).filter((id) => jobs[id] === 'done'), needy: problems.filter((problem) => isOpen(problem) && underway() !== problem.id).map(({ house }) => house), busy, midway, blessed: [...blessed, job?.id], today: day })
+  }
+  // The sun is up again, and he never went to bed.
+  function dawn() {
+    day++
+    creep()
+    Object.assign(today, { done: 0, fed: false })
+    for (const each of emergencies.values()) each.rest()
+    friendship.wake(day, (id) => jobs[id] === 'done' && id !== job?.id)
+    larder = snacks.filter((snack) => snack.breakfast || larder.includes(snack))
+    events.push({ type: 'dawn', day })
+  }
+  // Nobody should miss the end of what's going on right here.
+  const holds = () => problems.some(({ id, house }) => id === underway() && house === job?.id)
+
   const remembered = (some) => Object.fromEntries(some.map(([id, grid]) => [id, remember(grid)]))
 
-  return {
+  const session = {
     // Uses a tool from one spot to another. Says what went wrong, if anything: 'nothing there', 'hands full', 'emergency', 'no tool', 'no rag', 'too high', 'wrong tool' or 'sticky'.
     stroke({ surface, tool, from, to, dt }) {
       const special = inUse(tool)
@@ -614,12 +649,14 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
     // load: how heavy whatever is in his arms is, from 0 to 1.
     pass(dt, { paused = false, busy = false, load = 0 } = {}) {
       tossing.pass(dt)
+      if (!paused) for (const [id, left] of up) left > dt ? up.set(id, left - dt) : up.delete(id)
       if (!paused && !busy) listen(dt)
       if (!paused) boss.pass(dt, stall)
       if (!paused && !busy && underway() && problems.some(({ id, house }) => id === underway() && house === job?.id) && emergencies.get(underway()).grow(dt, day)) events.push({ type: 'turned', problem: underway() })
       if (underwater && !paused && !busy) scrubAlone(dt)
       if (underwater && bar.rested() > 0.4) carried.rag = Math.max(0, carried.rag - (TOOLS.rag.holds * dt) / RINSES_IN)
       settleUp()
+      if (!paused && clock.pass(dt, { earned: earned(), holds: busy || holds() })) dawn()
       bar.pass(dt, { paused, load, wet: underwater })
       for (const of of bar.news()) events.push({ type: 'trouble', of })
     },
@@ -840,13 +877,22 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
     // What Clean takes along to the next place.
     pockets: inPockets,
 
-    // Which day it is. It only ends when Clean goes to sleep, in a bed that's made. Then there's a new one, with new breath and new breakfast.
+    // What time it is: see clock.js.
+    clock: clock.look,
+    // Whether somebody is in bed. wake: he gets them up again, for a while. Says whether they were asleep.
+    asleep,
+    wake(id) {
+      const was = asleep(id)
+      up.set(id, STAYS_UP)
+      return was
+    },
+    // Which day it is. The next one starts at dawn, or as soon as Clean goes to sleep, in a bed that's made. That heals him, too.
     day: () => day,
     sleep() {
       if (!room?.bed || (!room.bed.made && tossing.made() < 1) || tossing.held() || trash.carried()) return false
-      const busy = problems.find(({ id }) => id === today.problem)?.house ?? worksFor(this)
       day++
-      rival.creeps({ finished: Object.keys(jobs).filter((id) => jobs[id] === 'done'), needy: problems.filter((problem) => isOpen(problem) && underway() !== problem.id).map(({ house }) => house), busy, midway: problems.find((problem) => problem.id === today.problem && isOpen(problem))?.house, blessed: [...blessed], today: day })
+      creep()
+      clock.sleep()
       Object.assign(today, { problem: null, done: 0, fed: false })
       for (const each of emergencies.values()) each.rest()
       friendship.wake(day, (id) => jobs[id] === 'done')
@@ -894,6 +940,7 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
     save: () => ({
       ...inPockets(),
       snacks: larder.map((snack) => snack.id),
+      stocked: day,
       loose: tossing.save(),
       bin: { full: trash.fullness(), out: tookOut },
       surfaces: remembered([...grids]),
@@ -918,4 +965,6 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
       return dx || dy ? [dx, dy] : null
     },
   }
+  if (sneaks) creep()
+  return session
 }

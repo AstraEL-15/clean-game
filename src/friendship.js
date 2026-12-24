@@ -146,10 +146,9 @@ export function createFriendship(folks, was) {
       const much = apart < HALFWAY ? Math.min(kind, weird) : (apart - HALFWAY) / (1 - HALFWAY)
       return { side: apart < HALFWAY ? 'balanced' : kind > weird ? 'holy' : 'weirdo', much, stage: STAGES.filter((step) => much >= step).length }
     },
-    // A new morning. met: whether Clean has done anything for them yet.
+    // A new morning. met: whether Clean has done anything for them yet, and isn't standing right there.
     wake(day, met) {
       for (const [id, friend] of Object.entries(known)) {
-        friend.owed = false
         const { from, every, over } = folks[id].boils ?? {}
         if (!over || !met(id) || friend.upset || day < from || (day - from) % every) continue
         friend.upset = { over: turnOf(over, (day - from) / every), lost: 1 }
