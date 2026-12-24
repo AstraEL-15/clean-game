@@ -1,6 +1,6 @@
 // The dirt on one surface, spot by spot, and what tools do to it. No graphics.
 import { pulpAt } from './boss.js'
-import { packDirt, packLines, unpackDirt, unpackLines } from './packing.js'
+import { packDirt, packLines, packSharply, unpackDirt, unpackLines, unpackSharply } from './packing.js'
 
 const FINE = 160 // cells of dirt per meter, unless a surface says otherwise
 const SOAKED = 0.3 // how foamy sticky dirt must be before it lets go
@@ -126,7 +126,7 @@ export function fizz(grid, dt) {
 export function restore(grid, was) {
   unpackLines(grid, was?.lines)
   if (was?.finished === true) wipeOut(grid)
-  else if (unpackDirt(grid, was?.dirt)) {
+  else if (unpackSharply(grid, was?.sharp) || unpackDirt(grid, was?.dirt)) {
     grid.left = grid.cells.reduce((sum, cell) => sum + cell, 0)
     grid.gluedLeft = grid.cells.reduce((sum, cell, i) => sum + cell * grid.glued[i], 0)
   }
@@ -138,6 +138,9 @@ export function remember(grid) {
   const { finished, mess } = grid
   return grid.note ??= { finished, ...(!finished && { dirt: packDirt(grid) }), ...(mess === 'crumbs' && { lines: packLines(grid) }) }
 }
+
+// For somebody who is looking at it at another computer.
+export const describe = (grid) => ({ finished: grid.finished, ...(!grid.finished && { sharp: packSharply(grid) }), ...(grid.mess === 'crumbs' && { lines: packLines(grid) }) })
 
 export const howClean = (grid) => (grid.finished ? 1 : 1 - grid.left / grid.total)
 

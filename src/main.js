@@ -44,6 +44,8 @@ import { THE_END } from './story.js'
 import { TOWN } from './townmap.js'
 import { createTreats } from './treats.js'
 import { TROUBLES } from './munchlines.js'
+import { WAITING } from './crewlines.js'
+import { createTogether } from './together.js'
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
 const sound = createSound()
@@ -191,6 +193,8 @@ const game = {
   session: () => session,
   free: () => free(),
   home: () => home,
+  at: () => at,
+  look: () => together.look, // his soap and his foam, see crewlook.js
   time: () => time,
   // Just under Clean's nose, where snacks go.
   mouthSpot: () => camera.localToWorld(mouthAt.set(-0.09, -0.17, -0.42)),
@@ -360,6 +364,7 @@ function enter(name, { through = false, pockets } = {}) {
   clean.enter({ bounds: home.plan.bounds, colliders: home.colliders, blocks: home.blocks, ground: home.plan.ground, within: home.within, water: home.water, highest: home.plan.top, at: through ? home.arriveFrom?.(from) ?? home.arrive : home.startsAt?.(records[name]) ?? home.start })
   sound.dive(Boolean(home.water))
   begin({ mess: messOf(records[name]), saved: records[name].room, pockets })
+  together.entered(session, name)
   settled = 0
   lean.jump()
   warmUp()
@@ -386,8 +391,10 @@ function warmUp() {
   aftermath.show(at)
 }
 let mess = 0
+let refresh = () => {} // makes the place look the way the rules say it is
 function begin(setup) {
   const { show, ...room } = home.open((mess = setup.mess), setup.pockets)
+  refresh = show
   session = createSession({ ...room, problems: PROBLEMS, houses: HOUSES, folks: FOLKS, saved: setup.saved, pockets: setup.pockets })
   show()
   screen.soapBar.set(session.soap())
@@ -428,12 +435,20 @@ function pickUpWhereWeLeftOff() {
   enter(wakesUpAt(pockets.at, pockets.jobs ?? {}, Object.keys(PLACES)), { pockets })
 }
 let unsaved = 0 // seconds of play since the last save
+const packs = (about) => ({ version: 1, mess, done: Object.keys(home.chores).filter((id) => session.cleanliness(id) === 1), room: session.save(about), ...home.remembers?.() })
 function save() {
   unsaved = 0
-  records[at] = { version: 1, mess, done: Object.keys(home.chores).filter((id) => session.cleanliness(id) === 1), room: session.save(), ...home.remembers?.() }
+  if (together.guest) return keepOwn()
+  records[at] = packs()
   records.pockets = { version: 1, at, told: [...told], ...session.pockets() }
   memory.write(at, records[at])
   memory.write('pockets', records.pockets)
+}
+// In somebody else's town, only what's in his own pockets is his to keep.
+function keepOwn() {
+  const { records: mine } = together.own()
+  mine.pockets = { version: 1, ...mine.pockets, ...session.theirs(), told: [...told] }
+  memory.write('pockets', mine.pockets)
 }
 const untouched = () => at === 'room' && !mess && !session.practice() && !told.size
 
@@ -451,6 +466,8 @@ function describe() {
 }
 
 function startOver() {
+  if (together.guest) return screen.hint('Go home first. This is somebody else\'s town', 5)
+  together.leave()
   for (const name of Object.keys(records)) {
     memory.forget(name)
     records[name] = {}
@@ -626,19 +643,51 @@ function setOff(to) {
   stopScrubbing()
   keys.clear()
   sound.door()
+  together.goes(to)
   const words = houseOf(at) === to && at !== to ? JOBS[to].inside.out ?? WALKS.out : to === 'town' ? [TOWN, pick(OUTINGS, outings++)] : JOBS[to]?.walk ?? WALKS[to === 'room' && homeOf(session.jobs()) === 'room' ? 'home' : to]
   trip = { to, from: at, time: 0, there: false, words }
 }
+// A friend's town, or back to his own. pockets(): what he brings, if that isn't simply everything.
+function whisk(to, words, pockets) {
+  if (show) {
+    show.film.close()
+    show = null
+    screen.story(false)
+  }
+  treats.putBack()
+  stopScrubbing()
+  keys.clear()
+  sound.start()
+  sound.door()
+  playing = started = true
+  screen.menu(false)
+  document.activeElement?.blur()
+  clean.look.pitch = 0
+  trip = { to, from: '', time: 0, there: false, words, pockets }
+}
+const placeName = (place) => (place === 'town' ? TOWN : JOBS[houseOf(place)]?.place ?? WALKS[place]?.[0].replace(/^The /, 'the ') ?? 'the laundromat')
+const together = createTogether({
+  game, scene: crew, records, wordsFor: placeName,
+  packs: () => packs({ sharp: true }),
+  begin: (place) => whisk(place, ['Off to a friend', 'Wipe your feet']),
+  home(place, words) {
+    const { pockets } = records
+    const theirs = session.theirs()
+    whisk(place, ['Home again', words], () => ({ ...pockets, ...theirs }))
+  },
+  describe: () => !playing && describe(),
+  refresh: () => refresh(),
+})
 function travel(dt) {
   trip.time += dt
   const { time: gone, there, to, words } = trip
   if (!there) {
     screen.trip(Math.min(1, gone / SUDS), words)
     // One frame of nothing but suds first: building a whole house takes a moment.
-    if (gone < SUDS + 0.1) return
+    if (gone < SUDS + 0.1 || !together.ready()) return
     cash.catchAll()
     owed = wages = 0
-    const pockets = session.pockets()
+    const pockets = trip.pockets?.() ?? together.pockets(session.theirs()) ?? session.pockets()
     screen.hush()
     screen.dismissHint()
     enter(to, { through: true, pockets })
@@ -686,7 +735,15 @@ function goToBed() {
   screen.hush()
   screen.dismissHint()
   sound.yawn()
-  trip = { night: true, time: 0, there: false, words: ['Good night', ''] }
+  trip = { night: true, time: 0, there: false, words: ['Good night', ''], waits: together.friends.length > 0 }
+  if (trip.waits) together.bed(true)
+}
+// Somebody else is still up, and he doesn't feel like waiting.
+function getUp() {
+  together.bed(false)
+  trip = null
+  screen.trip(0)
+  home.woke?.()
 }
 function sleep(dt) {
   const before = trip.time
@@ -697,7 +754,8 @@ function sleep(dt) {
     screen.trip(Math.min(1, gone / DOZING), trip.words, 'night')
     for (const at of [1.3, 2.5]) if (before < at && gone >= at) sound.snore()
     if (before < 1.7 && gone >= 1.7) trip.words = ['Good night', pick(DREAMS, session.day() + dreams++)]
-    if (gone < DOZING + NIGHT || !session.sleep()) return
+    if (gone < DOZING + NIGHT) return
+    if (trip.waits ? !trip.morning : !session.sleep()) return void (trip.words = WAITING)
     save()
     sound.dawn()
     Object.assign(trip, { there: true, time: 0, words: [`Day ${session.day()}`, session.mischief()?.since === session.day() ? pick(session.mischief().kind === 'steals' ? ROBBED : GLITTERY, session.day()) : pick(MORNINGS, session.day())] })
@@ -711,6 +769,18 @@ function sleep(dt) {
   if (left > 0) return
   trip = null
   home.woke?.()
+}
+// A friend started something, or finished it.
+function changed({ what, by, about: [id] }) {
+  if (what === 'answer') return together.answered(by)
+  const house = what === 'party' || what === 'note' ? id : PROBLEMS.find((problem) => problem.id === id)?.house ?? houseOf(at)
+  if (what === 'party') {
+    screen.hint(`Party at <b>${JOBS[house].who.name}</b>'s! That's <b>$${HOUSES[house].bonus}</b> for everybody`, 8)
+    sound.finished()
+  }
+  if (house !== houseOf(at)) return
+  if (what === 'begin') sound.fwoomp()
+  refresh()
 }
 // The sun is up again, and he never went to bed.
 function sunrise(day) {
@@ -1148,6 +1218,7 @@ addEventListener('keydown', (event) => {
   if (event.code === 'Escape') return pause()
   if (event.code === 'Tab') event.preventDefault()
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.code)) event.preventDefault()
+  if (trip?.waits && !trip.there && event.code === 'KeyE') return getUp()
   if (event.repeat || trip) return
   keys.add(event.code)
   if (event.code === 'Space') {
@@ -1166,6 +1237,8 @@ addEventListener('keydown', (event) => {
   if (event.code === 'KeyH' && !home.riding) highNote.use()
   if (event.code === 'KeyG') serenade.sing()
   if (event.code === 'KeyT') nose.tickle()
+  if (event.code === 'KeyV' && together.wave()) clean.cheer()
+  if (event.code === 'KeyX') pointOut()
   if (event.code === 'KeyB' && !screen.talking) blessing.use(houseOf(at), JOBS[houseOf(at)]?.place)
   if (event.code === 'Tab') nextProblem()
   if (event.code === 'KeyP') screen.talking && !onCall ? screen.hurry() : answer()
@@ -1180,13 +1253,21 @@ addEventListener('keydown', (event) => {
       screen.hint([...new Set(left.map((id) => home.words.legend[id]))].join(' '), 6)
     } else screen.hint(home.words.nothing ?? 'Nothing left to find. The whole room is spotless.', 6)
   }
-  if (event.code === 'KeyR' && !screen.talking && home.mayMess()) {
+  if (event.code === 'KeyR' && together.friends.length) screen.hint('Messing it all up again? Not while your friends are cleaning it', 4)
+  else if (event.code === 'KeyR' && !screen.talking && home.mayMess()) {
     stopScrubbing()
     messUp()
     save()
     home.messAgain(mess)
   }
 })
+// Shows the others where: whatever he's looking at.
+function pointOut() {
+  const ray = gazeRay()
+  const hit = lookedAt(ray, 9)
+  const far = Math.min(sight(ray), hit?.along ?? Infinity, landing(ray).at.distanceTo(ray.origin), 9)
+  if (!together.point(ray.origin.clone().addScaledVector(ray.direction, far - 0.06))) screen.hint('Nobody to show it to. Invite a friend from the menu', 4)
+}
 function watching(event) {
   if (event.code === 'Escape') return endStory()
   const pressing = event.target.closest?.('button') // the Skip button takes its own keys
@@ -1599,6 +1680,14 @@ function tick(dt) {
       sound.hangup()
       continue
     }
+    // A friend did that, somewhere else.
+    if ((event.type === 'paid' && houseOf(at) !== event.job) || (event.type === 'solved' && houseOf(at) !== PROBLEMS.find(({ id }) => id === event.problem)?.house)) {
+      unsaved = 9
+      together.elsewhere(event.type, event.amount)
+      sound.coin(1)
+      continue
+    }
+    if (event.type === 'solved' || (event.type === 'paid' && event.job === at)) together.brings({ ...event, house: houseOf(at) }, at, packs())
     if (event.type === 'paid') {
       unsaved = 9
       wages = event.amount
@@ -1629,7 +1718,14 @@ function tick(dt) {
       home.solved(event.problem)
       continue
     }
-    if (event.type === 'new day') continue // his eyes are still closed
+    if (event.type === 'changed') {
+      changed(event)
+      continue
+    }
+    if (event.type === 'new day' || (event.type === 'dawn' && trip?.waits)) {
+      if (trip?.waits) trip.morning = true
+      continue // his eyes are still closed
+    }
     if (event.type === 'dawn') {
       sunrise(event.day)
       continue
@@ -1688,9 +1784,12 @@ function tick(dt) {
       if (chore.who.finished) say(chore.who, 'finished')
       crossedOff.push(event.surface)
       clean.cheer()
+      together.cheer()
       sound.finished()
-      stopScrubbing()
-      resumes = ADMIRES
+      if (!together.on || !wiped || wiped.id === event.surface) {
+        stopScrubbing()
+        resumes = ADMIRES
+      }
       const left = unfinished()
       for (const party of left.length ? [chore] : home.party?.(event.surface).map((id) => home.chores[id]) ?? Object.values(home.chores)) {
         const at = party.middle()
@@ -1708,7 +1807,9 @@ function tick(dt) {
 
   if (free() && (unsaved += dt) > 5) save()
   const load = haul.holding ? 0.8 : armful()?.weight ?? 0
-  session.pass(dt, { paused: !free() || screen.talking, busy: home.staged?.(), load })
+  session.pass(dt, { paused: !free() || screen.talking, busy: home.staged?.(), load, goesOn: together.on, waits: together.waits })
+  if (haul.holding && !session.carryingBin()) haul.reset() // a friend was faster
+  together.pass(dt, { tool, free: playing, reach: hosing ? jet.lands && water.to : wipe ? wipe.at : null })
   if (home.wet?.() && session.rinse() > 0.03) {
     sound.splash()
     particles.bubbles(nearby.copy(clean.body).setY(clean.body.y + 0.6), 20, 1.1)
@@ -1827,6 +1928,7 @@ function tick(dt) {
     place.update(dt, { lookAt: world.lookAt, camera, calm, nozzle })
   }
   home.update(dt, { calm, helper, job, lookAt: world.lookAt, mouth, stuffed, things, time, weary })
+  together.draw(dt, { camera, calm, mouth })
   binNews = Math.max(0, binNews - dt)
   const over = (someone) => pointAt.copy(someone.center).setY(someone.top)
   const pointing = !free() ? null
@@ -1879,6 +1981,20 @@ renderer.setAnimationLoop((now) => {
   }
 })
 renderer.domElement.addEventListener('webglcontextlost', () => pause())
+// With friends around, everything goes on while he looks at another window.
+let since = performance.now()
+setInterval(() => {
+  const gone = Math.min(2, (performance.now() - since) / 1000)
+  since = performance.now()
+  if (!document.hidden || !together.on) return
+  for (let left = gone; left > 0; left -= 0.05) session.pass(Math.min(left, 0.05), { paused: true, goesOn: true, waits: together.waits })
+  together.pass(gone, { tool, free: false, reach: null })
+}, 200)
+addEventListener('pagehide', () => {
+  if (!together.on) return
+  save()
+  together.crew().leave()
+})
 screen.ready()
 
 // A test helper that only exists while making the game.
@@ -1897,7 +2013,7 @@ if (['localhost', '127.0.0.1'].includes(location.hostname)) {
         else if (curtain) reveal(1 / fps)
       }
     },
-    records, answer, cash, haul, treats, jet, water, nose, serenade,
+    records, answer, together, setOff, goToBed, cash, haul, treats, jet, water, nose, serenade,
     // What the crosshair is on right now.
     aimed() {
       const ray = gazeRay()

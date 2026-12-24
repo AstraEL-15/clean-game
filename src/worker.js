@@ -59,7 +59,9 @@ export function createWorker(own, { practice = 0, around = [], folks = {}, loot 
   let events = []
 
   const hasPlain = (tool) => tool === 'rag' || around.includes(tool) || kept.has(tool)
-  const inUse = (tool) => { const name = specialFor(tool); return name && (out.has(name) || !hasPlain(tool)) ? SPECIALS[name] : null }
+  // The one there's only one of, if that's the one he's holding: its name, and what it does.
+  const using = (tool) => { const name = specialFor(tool); return name && (out.has(name) || !hasPlain(tool)) ? name : null }
+  const inUse = (tool) => SPECIALS[using(tool)] ?? null
   const fullness = (tool) => Math.min(1, (inUse(tool)?.holds === Infinity ? 0 : carried[tool]) / ((TOOLS[tool].holds ?? Infinity) * (treasures.has('pearl') ? ROOMY : 1)))
   const rank = () => PROMOTED_AT.findLastIndex((chores) => me.practice >= chores)
   // How far he has come, from 0 on his first day to 1.
@@ -96,7 +98,7 @@ export function createWorker(own, { practice = 0, around = [], folks = {}, loot 
     untilPromoted: () => (PROMOTED_AT[rank() + 1] ?? me.practice) - me.practice,
 
     has: (tool) => hasPlain(tool) || Boolean(specialFor(tool)),
-    inUse, fullness,
+    using, inUse, fullness,
     // How hard he can press with it. Full or tired: whichever is worse, never both.
     strength: (tool) => skill(tool) * Math.min(fullness(tool) === 1 ? WHEN_FULL_ON_DAY_ONE + (WHEN_FULL - WHEN_FULL_ON_DAY_ONE) * knowHow() : 1, vigor()),
     // How much longer his soap lasts, thanks to everybody who helps with that.

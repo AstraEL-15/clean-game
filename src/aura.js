@@ -30,6 +30,8 @@ const bright = (color) => new THREE.Color(color)
 const RUBBER = { plain: bright(COLORS.glove), holy: bright(0xfff1b0), weird: bright(0x8b5be0) }
 const SHADE = { plain: bright(COLORS.gloveDark), holy: bright(0xffc21f), weird: bright(0x3c1a63) }
 const SKIN = { plain: bright(COLORS.soap), holy: bright(0xd6f8ff), weird: bright(0x9cc7f0) }
+// He can pick another soap, for when there's more than one of him.
+export const pickSoap = (color) => void SKIN.plain.setHex(color)
 // Both at once stays yellow, with a cuff of each.
 function dye(material, { plain: own, holy, weird }, now) {
   const [h, w] = [Math.max(0, now.holy - now.weird), Math.max(0, now.weird - now.holy)]

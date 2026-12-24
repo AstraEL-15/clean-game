@@ -3,13 +3,14 @@
 // Several people can be in one session. What's theirs is in worker.js, and everything in here is shared.
 import { PRIZE, createBoss } from './boss.js'
 import { createClock } from './clock.js'
-import { cellAt, comb, createGrid, fizz, howClean, press, remember, restore, rinse, soak, splat, wipe, wipeOut } from './dirt.js'
+import { cellAt, comb, createGrid, describe, fizz, howClean, press, remember, restore, rinse, soak, splat, wipe, wipeOut } from './dirt.js'
 import { createEmergency } from './emergency.js'
 import { createMeetings } from './meetings.js'
 import { createPerfection } from './perfection.js'
 import { TREATS } from './pocket.js'
 import { THANKS, createRival } from './rival.js'
 import { worksFor } from './homes.js'
+import { SPECIALS } from './specials.js'
 import { createTossing } from './tossing.js'
 import { createTrash } from './trash.js'
 import { TOOLS, createWorker, plain, recall } from './worker.js'
@@ -28,6 +29,9 @@ const STUCK_AT = 0.3 // how much of the rag must be on dry stickiness before it 
 const BELLY = { reachesUp: 0.1, radius: 0.36, perMeter: 3.4, touch: wipe }
 
 const FIRST = 'first' // whoever was here before anybody joined
+const ME = FIRST // which is whoever sits at this computer
+const CHANGES = ['begin', 'over', 'party', 'note', 'answer', 'retreat'] // what somebody else can do that makes a place look different at once
+const ASTRAY = 0.012 // how much cleaner something can be at another computer before somebody has to look
 const LYING_AROUND = Object.keys(TOOLS).filter((tool) => tool !== 'washer') // nobody leaves a knight lying around
 
 // One session is one place: the back room, or a customer's home.
@@ -51,6 +55,13 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
   const first = hire(own, { practice })
   const crew = new Map([[FIRST, first]])
 
+  // What whoever is at this computer did, for everybody else's. While he's alone, nobody keeps count.
+  let deeds = null
+  const did = (who, ...deed) => void (who === FIRST && deeds?.push(deed))
+  // What somebody else's computer decides, so that it only happens once. town: the time, the phone and Cleaner's nights. place: what grows and flies around here by itself.
+  let led = { town: false, place: false }
+  const short = (spot) => spot.map((each) => Math.round(each * 1e4) / 1e4)
+
   // Everybody notices this. And if a chore is finished, everybody has learned something.
   const tell = (event) => crew.forEach((one) => one.tell(event))
   function announce(event) {
@@ -65,19 +76,21 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
   let day = Math.max(1, Math.floor(recall(own.day, 1, 1e6)))
   // today: the problem they picked, and how many jobs are finished since the sun came up. Older saves only knew whether there was one.
   const solved = new Set(problems.map(({ id }) => id).filter((id) => Array.isArray(own.solved) && own.solved.includes(id)))
-  const perfection = createPerfection({ houses, problems, jobs, solved, today: () => day }, own)
+  const perfectionFrom = (was) => createPerfection({ houses, problems, jobs, solved, today: () => day }, was)
+  let perfection = perfectionFrom(own)
   // The finished jobs nobody can spoil anymore.
   const blessed = new Set((Array.isArray(plain(own.blessings).on) ? own.blessings.on : []).filter((id) => jobs[id] === 'done'))
-  const meetings = createMeetings(own.out, random)
-  const boss = createBoss(own.boss, random)
-  const rival = createRival(own.rival, Object.keys(jobs).filter((id) => jobs[id] === 'done'))
+  let meetings = createMeetings(own.out, random)
+  let boss = createBoss(own.boss, random)
+  const rivalFrom = (was) => createRival(was, Object.keys(jobs).filter((id) => jobs[id] === 'done'))
+  let rival = rivalFrom(own.rival)
   const spoiled = (id) => rival.act()?.kind === 'dirties' && rival.act().house === id && !rival.act().tidy
   const stolen = (id) => rival.act()?.kind === 'steals' && rival.act().house === id
   const isOver = (id) => solved.has(id) && !perfection.isBack(id)
   const isOpen = ({ id, house }) => jobs[house] === 'done' && !isOver(id)
   const mayDo = (problem) => isOpen(problem) && !stolen(problem.house)
   const today = { problem: problems.find(({ id }) => id === plain(own.today).problem && !isOver(id))?.id ?? null, done: Math.floor(recall(plain(own.today).done, Number(plain(own.today).over === true), 1e6)) }
-  const clock = createClock(own.clock, today.done)
+  let clock = createClock(own.clock, today.done)
   // Breakfast is back every morning. Everything else only comes back where he slept.
   const fresh = Number.isInteger(saved?.stocked) && saved.stocked < day
   let larder = snacks.filter(({ id, breakfast }) => !Array.isArray(saved?.snacks) || saved.snacks.includes(id) || (breakfast && fresh))
@@ -124,17 +137,26 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
 
   function listen(dt) {
     if (ringing) {
-      if ((ringing.left -= dt) > 0) return
-      tell({ type: 'missed', call: ringing.id })
-      ringing = null
+      if ((ringing.left -= dt) > 0 || led.town) return
+      did(FIRST, 'missed')
+      stopsRinging()
       return
     }
+    if (led.town) return
     if ((quiet -= dt) > 0 || isNight()) return
     const next = caller()
     if (!next) return
-    called.set(next, day)
-    ringing = { id: next, left: RINGS_FOR }
-    tell({ type: 'ringing', call: next })
+    did(FIRST, 'rings', next)
+    rings(next)
+  }
+  function rings(id) {
+    called.set(id, day)
+    ringing = { id, left: RINGS_FOR }
+    tell({ type: 'ringing', call: id })
+  }
+  function stopsRinging() {
+    if (ringing) tell({ type: 'missed', call: ringing.id })
+    ringing = null
   }
 
   const calmed = (task) => [...emergencies.values()].find((each) => each.task === task)?.look(day)
@@ -172,30 +194,41 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
     const problem = job && jobs[job.id] === 'done' ? problems.find((each) => each.house === job.id && mayDo(each) && each.tasks.every((id) => howDone(id) === 1)) : null
     const { pays, tasks } = problem ? terms(problem) : { ...job }
     if (!job || (!problem && jobs[job.id] === 'done') || tasks.some((id) => howDone(id) < 1)) return
-    const before = perfection.perfect(job.id)
+    settled(job.id, problem?.id ?? null, pays)
+  }
+  // Somebody is happy, and everybody gets paid. problem: which one it was, or null for the first job there.
+  function settled(house, problem, pays) {
+    if (problem ? isOver(problem) : jobs[house] === 'done') return
+    did(FIRST, 'settled', house, problem, pays)
+    const before = perfection.perfect(house)
     if (!earned()) clock.roll() // the first evening is on its way
     if (problem) {
-      solved.add(problem.id)
-      perfection.settle(problem.id)
+      solved.add(problem)
+      perfection.settle(problem)
     } else {
-      jobs[job.id] = 'done'
+      jobs[house] = 'done'
       // And now they dare to show him the rest.
-      for (const surface of surfaces) if (surface.problem && !grids.has(surface.id)) lay(surface)
+      if (house === job?.id) for (const surface of surfaces) if (surface.problem && !grids.has(surface.id)) lay(surface)
     }
-    if (problem?.id === today.problem) today.problem = null
+    if (problem && problem === today.problem) today.problem = null
     today.done++
     pay(pays)
-    up.set(job.id, STAYS_UP)
-    const gives = plain(houses[job.id]).snack // nobody works here on an empty stomach
+    up.set(house, STAYS_UP)
+    const gives = plain(houses[house]).snack // nobody works here on an empty stomach
     for (const one of crew.values()) {
       if (gives) one.pocket.put(gives)
-      if (one.friendship.worked(job.id)) one.tell({ type: 'calmed', who: job.id })
+      if (one.friendship.worked(house)) one.tell({ type: 'calmed', who: house })
     }
-    tell(problem ? { type: 'solved', problem: problem.id, amount: pays, ...(gives && { gives }) } : { type: 'paid', job: job.id, amount: pays, ...(gives && { gives }) })
-    if (!before && perfection.perfect(job.id)) tell({ type: 'perfect', house: job.id })
+    tell(problem ? { type: 'solved', problem, amount: pays, ...(gives && { gives }) } : { type: 'paid', job: house, amount: pays, ...(gives && { gives }) })
+    if (!before && perfection.perfect(house)) tell({ type: 'perfect', house })
   }
 
-  const tossing = createTossing({ ...room, things, announce, saved: saved?.loose })
+  // What lands in the basket has landed, whoever's computer saw it first.
+  const lands = (event) => {
+    announce(event)
+    if (event.type === 'landed') did(FIRST, 'landed', event.thing)
+  }
+  const tossing = createTossing({ ...room, things, announce: lands, saved: saved?.loose })
 
   // Some baskets are the bin, and then what lands in it fills him up. All of it together makes him full.
   const swallows = Boolean(room?.basket?.swallows)
@@ -213,6 +246,7 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
 
   function finish(grid) {
     wipeOut(grid)
+    did(FIRST, 'finish', grid.id)
     announce({ type: 'finished', surface: grid.id })
     const { house } = rival.act() ?? {}
     if (surfaces.find(({ id }) => id === grid.id).winsBack && rival.beaten(day)) {
@@ -242,7 +276,14 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
     const all = stalls()
     return all.reduce((sum, { left }) => sum + left, 0) / Math.max(1, all.reduce((sum, { total }) => sum + total, 0))
   }
-  const stall = { dirtAt: (id, x, y) => grids.get(id).cells[cellAt(grids.get(id), x, y)], splat: (id, [x, y], reach) => splat(grids.get(id), x, y, reach), tell: announce, win: () => pay(PRIZE), covered, rinse: () => stalls().forEach(rinse) }
+  // What he slices is decided at one computer, or it would rain twice as much fruit.
+  function slices(event) {
+    announce(event)
+    if (event.type === 'sliced' && !led.place) did(FIRST, 'slice', { surface: event.surface, spot: short(event.spot), fruit: event.fruit })
+    if (event.type === 'swamped' && !led.place) did(FIRST, 'swamped')
+    if (event.type === 'beaten') did(FIRST, 'beaten')
+  }
+  const stall = { dirtAt: (id, x, y) => grids.get(id).cells[cellAt(grids.get(id), x, y)], splat: (id, [x, y], reach) => splat(grids.get(id), x, y, reach), tell: slices, win: () => pay(PRIZE), covered, rinse: () => stalls().forEach(rinse) }
 
   // Cleaner has his nights whether anybody sleeps or not. Never where Clean is right now: he'd see.
   function creep() {
@@ -256,6 +297,10 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
   function dawn() {
     day++
     creep()
+    did(FIRST, 'dawn', day, rival.save())
+    rises()
+  }
+  function rises() {
     today.done = 0
     for (const each of emergencies.values()) each.rest()
     for (const one of crew.values()) {
@@ -266,34 +311,262 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
     larder = snacks.filter((snack) => snack.breakfast || larder.includes(snack))
     tell({ type: 'dawn', day })
   }
+  // Everybody is up again, and everything is fixed.
+  function wakesUp() {
+    clock.sleep()
+    Object.assign(today, { problem: null, done: 0 })
+    for (const each of emergencies.values()) each.rest()
+    for (const one of crew.values()) {
+      one.fed = false
+      one.friendship.wake(day, (id) => jobs[id] === 'done')
+      one.bar.sleep()
+    }
+    plates.clear()
+    larder = [...snacks]
+    tell({ type: 'new day', day })
+  }
   // Nobody should miss the end of what's going on right here.
   const holds = () => problems.some(({ id, house }) => id === underway() && house === job?.id)
 
-  const remembered = (some) => Object.fromEntries(some.map(([id, grid]) => [id, remember(grid)]))
+  const remembered = (some, how = remember) => Object.fromEntries(some.map(([id, grid]) => [id, how(grid)]))
 
   // Time goes by for the place itself.
-  function passHere(dt, { paused = false, busy = false } = {}) {
+  function passHere(dt, { paused = false, busy = false, waits = false } = {}) {
     tossing.pass(dt)
     if (!paused) for (const [id, left] of up) left > dt ? up.set(id, left - dt) : up.delete(id)
     if (!paused && !busy) listen(dt)
-    if (!paused) boss.pass(dt, stall)
-    if (!paused && !busy && underway() && problems.some(({ id, house }) => id === underway() && house === job?.id) && emergencies.get(underway()).grow(dt, day)) tell({ type: 'turned', problem: underway() })
+    if (!paused) boss.pass(dt, stall, led.place)
+    if (!paused && !busy && !led.place && holds()) grows(dt)
     if (underwater && !paused && !busy) scrubAlone(dt)
     settleUp()
-    if (!paused && clock.pass(dt, { earned: earned(), holds: busy || holds() })) dawn()
+    if (!paused && clock.pass(dt, { earned: earned(), holds: led.town || busy || waits || holds() })) dawn()
+  }
+  // It gets worse, and now and then everybody else hears how bad it is.
+  let heardAt = 0
+  function grows(dt) {
+    const id = underway()
+    const each = emergencies.get(id)
+    if (each.grow(dt, day)) {
+      did(FIRST, 'turned', id)
+      tell({ type: 'turned', problem: id })
+    }
+    if ((heardAt += dt) < 0.5) return
+    heardAt = 0
+    did(FIRST, 'size', id, ...short([each.look(day).size]))
+  }
+  // Somebody does something about it. Says whether that was the end of it.
+  function soothes(id, amount) {
+    const each = emergencies.get(id)
+    if (!each?.soothe(amount)) return false
+    for (const surface of surfaces) if (surface.after && surface.problem === id) lay(surface)
+    announce({ type: 'finished', surface: each.task })
+    return true
+  }
+  // Somebody takes the note off the board, and then it's back.
+  function reopens(house) {
+    const problem = perfection.reopen(house)
+    if (!problem) return null
+    const { emergency } = problems.find(({ id }) => id === problem)
+    if (emergency) emergencies.set(problem, createEmergency(emergency))
+    for (const surface of surfaces) if (surface.problem === problem) lay(surface)
+    return problem
+  }
+  // Somebody new is out there with something for everybody, and somebody stops for them.
+  function meets(who) {
+    const came = meetings.meet()
+    if (!came) return null
+    pay(came.amount)
+    if (came.treat) crew.forEach((one) => one.pocket.put(came.treat))
+    if (came.errand && crew.has(who)) crew.get(who).errand = came.errand
+    return came
+  }
+  function parties(house) {
+    const bonus = perfection.celebrate(house)
+    pay(bonus)
+    return bonus
+  }
+
+  // --- What somebody does to what everybody shares ---
+  // It happens the same way whoever does it, here or at another computer. See happened().
+
+  // They rub, spray or hose from one spot to another. special: the name of the tool, if it's one there's only one of. strength: how well they do that.
+  function rubs(who, surface, tool, special, from, to, dt, strength) {
+    const grid = grids.get(surface)
+    const spec = { ...TOOLS[tool], ...SPECIALS[special] }
+    const { radius, perSecond, perMeter, combs } = spec
+    let held = 0
+    if (dt > 0) grid.note = null
+    const before = grid.left
+    const distance = Math.hypot(to[0] - from[0], to[1] - from[1])
+    const steps = Math.max(1, Math.ceil(distance / (radius / 5)))
+    const amount = (strength * (perSecond * dt + perMeter * distance)) / steps
+    for (let step = 1; step <= steps; step++) {
+      const t = step / steps
+      const x = from[0] + (to[0] - from[0]) * t
+      const y = from[1] + (to[1] - from[1]) * t
+      if (combs && distance > 0) comb(grid, x, y, radius, [(to[0] - from[0]) / distance, (to[1] - from[1]) / distance])
+      if (!grid.finished) held = press(grid, x, y, spec, amount)
+    }
+    looksNew(surface, who)
+    if (underwater && tool === 'spray') soapy.add(surface)
+    return { held, cleaned: (before - grid.left) / grid.fine ** 2 }
+  }
+  // Enough of it is gone, or somebody is talking about it.
+  function checkOn(grid) {
+    if (!grid.finished && nearlyDone(grid)) finish(grid)
+    speak(grid)
+  }
+
+  // By name: what to do here when somebody else did that there. final: it has the last word.
+  const happens = {
+    rub(who, [surface, tool, special, from, to, dt, strength]) {
+      const grid = grids.get(surface)
+      if (!grid || !TOOLS[tool]) return
+      const { cleaned } = rubs(who, surface, tool, special, from, to, dt, strength)
+      if (grid.deep) boss.wiped(cleaned, stall)
+      checkOn(grid)
+    },
+    finish(who, [surface]) {
+      const grid = grids.get(surface)
+      if (grid && !grid.finished) finish(grid)
+    },
+    settled: (who, [house, problem, pays]) => settled(house, problem, pays),
+    accept: (who, [id]) => void (jobs[id] ??= 'accepted'),
+
+    // Only one of them can have something. Whoever was first at the computer with the last word, has it.
+    grab: (who, [thing], final) => (tossing.holder(thing) && tossing.holder(thing) !== who && !final ? false : tossing.give(thing, who)),
+    toss(who, [thing, aim], final) {
+      if (tossing.holder(thing) !== who && !final) return false
+      if (tossing.give(thing, who)) tossing.toss(aim, who)
+    },
+    landed: (who, [thing]) => tossing.away(thing),
+    tug: (who, [cover, pulled]) => tossing.tugged(cover, pulled),
+    fill: (who, [amount]) => trash.add(amount),
+    lift(who, _, final) {
+      if (trash.carried() && bearer !== who && !final) return false
+      trash.taken()
+      bearer = who
+    },
+    putBack: (who) => void (carries(who) && trash.putBack()),
+    curb: (who) => void (carries(who) && toTheCurb()),
+    ate(who, [id]) {
+      const snack = larder.find((each) => each.id === id)
+      if (snack) eaten(who, snack)
+    },
+    packed: (who, [id]) => void (larder = larder.filter((each) => each.id !== id)),
+
+    begin: (who, [id]) => void (emergencies.has(id) && !underway() && choose(id) && emergencies.get(id).begin()),
+    soothe: (who, [id, amount]) => void soothes(id, amount),
+    over: (who, [id]) => void soothes(id, Infinity),
+    hold: (who, [on]) => emergencies.get(underway())?.hold(on),
+    size: (who, [id, size]) => emergencies.get(id)?.now(size),
+    turned(who, [id]) {
+      if (emergencies.get(id)?.now(1, day)) tell({ type: 'turned', problem: id })
+    },
+    party: (who, [house]) => void parties(house),
+    note: (who, [house]) => void reopens(house),
+    bless: (who, [house]) => void (jobs[house] === 'done' && blessed.add(house)),
+    find: (who, [id, amount]) => void (!found.has(id) && (found.add(id), pay(amount))),
+    wake: (who, [id]) => void up.set(id, STAYS_UP),
+    out: (who, [was]) => void (meetings = createMeetings(was, random)),
+    met: (who) => void meets(who),
+    soaped: () => void rival.soaped(day),
+    cameBy: () => void rival.cameBy(day),
+
+    fight: () => void boss.fight(),
+    retreat: () => void boss.retreat(stall),
+    bonk: () => void boss.bonk(stall),
+    slice: (who, [slice]) => boss.slice(slice, stall),
+    swamped: () => boss.swamp(stall),
+    beaten: () => boss.beat(stall),
+
+    rings: (who, [id]) => rings(id),
+    missed: () => stopsRinging(),
+    answer(who, [id]) {
+      ringing = null
+      jobs[id] ??= 'accepted'
+    },
+    dawn(who, [now, was]) {
+      if (now <= day) return
+      day = now
+      rival = rivalFrom(was)
+      clock.sleep()
+      rises()
+    },
+    slept(who, [now, was]) {
+      if (now <= day) return
+      day = now
+      rival = rivalFrom(was)
+      wakesUp()
+    },
+  }
+  function retells(trouble, of) {
+    for (const { id, house, emergency } of problems) {
+      if (!emergency || !of(house) || !plain(trouble)[id]) continue
+      const held = emergencies.get(id).held()
+      emergencies.set(id, createEmergency(emergency, trouble[id]))
+      emergencies.get(id).hold(held)
+    }
+  }
+  // The town the way somebody else has it. What's in his pockets has nothing to do with that.
+  function adopt({ town, loose, bin, snacks: left, dirt, trouble, fight }, name) {
+    const known = (by) => (by === name ? ME : by)
+    const had = grids.size
+    if (town) {
+      Object.assign(jobs, plain(town.jobs))
+      day = town.day
+      solved.clear()
+      for (const id of town.solved) solved.add(id)
+      perfection = perfectionFrom(town)
+      for (const id of town.found) found.add(id)
+      for (const id of plain(town.blessings).on ?? []) blessed.add(id)
+      retells(town.trouble, (house) => house !== job?.id) // whoever is here knows better what's going on here
+      today.done = plain(town.today).done ?? 0
+      if (isOver(today.problem)) today.problem = null
+      clock = createClock(town.clock)
+      for (const [id, when] of Object.entries(plain(town.called))) called.set(id, when)
+      meetings = createMeetings(town.out, random)
+      rival = rivalFrom(town.rival)
+      if (plain(town.boss).beaten && !boss.save().beaten) boss = createBoss(town.boss, random)
+    }
+    if (trouble) retells(trouble, (house) => house === job?.id)
+    if (trouble || town) for (const surface of surfaces) if (!grids.has(surface.id)) lay(surface)
+    if (fight) boss.now(fight)
+    if (loose) tossing.adopt(loose, known)
+    if (bin) {
+      trash.now(bin.full, Boolean(bin.by))
+      tookOut = bin.out
+      bearer = known(bin.by)
+    }
+    if (left) larder = snacks.filter(({ id }) => left.includes(id))
+    for (const [id, clean] of Object.entries(plain(dirt))) if (clean === 1 && grids.has(id) && !grids.get(id).finished) finish(grids.get(id))
+    return grids.size > had
+  }
+  // The bin is empty again.
+  function toTheCurb() {
+    if (!trash.empty()) return false
+    const first = !tookOut
+    tookOut = true
+    if (first && job?.tasks.includes('curb')) announce({ type: 'finished', surface: 'curb' })
+    return true
+  }
+  // Breakfast is there for everybody, and anything else only once.
+  function eaten(who, snack) {
+    if (snack.breakfast) plates.set(snack.id, [...(plates.get(snack.id) ?? []), who])
+    if (!snack.breakfast || everybodyHad(snack.id)) larder = larder.filter((each) => each !== snack)
   }
 
   // Everything one of them can do here. me: what's theirs. who: their name.
   function as(me, who) {
     const mayBless = (id) => me.friendship.can('blesses') && jobs[id] === 'done' && !blessed.has(id) && me.blessedOn !== day && !spoiled(id)
     const isThere = ({ id }) => !plates.get(id)?.includes(who) // he doesn't get somebody else's pancake
+    const told = (...deed) => (did(who, ...deed), true)
     const treasureIn = (house) => (!perfection.celebrated(house) ? 'locked' : me.treasures.has(houses[house].treasure) ? 'taken' : 'open')
     return {
       // Uses a tool from one spot to another. Says what went wrong, if anything: 'nothing there', 'hands full', 'emergency', 'no tool', 'no rag', 'too high', 'wrong tool' or 'sticky'.
       stroke({ surface, tool, from, to, dt }) {
         const special = me.inUse(tool)
-        const spec = { ...TOOLS[tool], ...special }
-        const { suits, reachesUp, radius, perSecond, perMeter, combs } = spec
+        const { suits, reachesUp } = { ...TOOLS[tool], ...special }
         const grid = grids.get(surface)
         if (!grid) return { problem: 'nothing there' }
         if (carries(who)) return { problem: 'hands full' }
@@ -302,30 +575,16 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
         if (tool === 'rag' && me.bare) return { problem: 'no rag' }
         if (grid.up > reachesUp) return { problem: 'too high' }
         if (suits !== grid.mess) return { problem: 'wrong tool' }
-        let held = 0
-        if (dt > 0) grid.note = null
         if (dt > 0 && grid.problem) choose(grid.problem) // starting on something is picking it
-        const before = grid.left
-        const distance = Math.hypot(to[0] - from[0], to[1] - from[1])
-        const steps = Math.max(1, Math.ceil(distance / (radius / 5)))
         const wasFull = me.fullness(tool) === 1
-        const amount = (me.strength(tool) * (perSecond * dt + perMeter * distance)) / steps
-        for (let step = 1; step <= steps; step++) {
-          const t = step / steps
-          const x = from[0] + (to[0] - from[0]) * t
-          const y = from[1] + (to[1] - from[1]) * t
-          if (combs && distance > 0) comb(grid, x, y, radius, [(to[0] - from[0]) / distance, (to[1] - from[1]) / distance])
-          if (!grid.finished) held = press(grid, x, y, spec, amount)
-        }
-        looksNew(surface, who)
-        const cleaned = (before - grid.left) / grid.fine ** 2
+        const strength = me.strength(tool)
+        const { held, cleaned } = rubs(who, surface, tool, me.using(tool), from, to, dt, strength)
+        did(who, 'rub', surface, tool, me.using(tool), short(from), short(to), ...short([dt, strength]))
         if (grid.deep) boss.wiped(cleaned, stall) // juice drips right off, so that never fills anything up
         else if (special?.holds !== Infinity) me.carried[tool] += cleaned
         if (me.bar.work(dt, { tiring: cleaned > HARDLY * dt && !special?.tireless, longer: me.longer(), messy: tool !== 'washer' && special?.holds !== Infinity, filthy: me.fullness(tool) === 1 })) me.tell({ type: 'tired' })
-        if (underwater && tool === 'spray') soapy.add(surface)
         if (!wasFull && me.fullness(tool) === 1) me.tell({ type: 'full', tool })
-        if (!grid.finished && nearlyDone(grid)) finish(grid)
-        speak(grid)
+        checkOn(grid)
         return { problem: held > STUCK_AT ? 'sticky' : null }
       },
 
@@ -408,7 +667,9 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
       // The vacuum and the duster go in the bin, unless he's full or in somebody's arms.
       empty(tool) {
         if (trash.carried() || trash.fullness() === 1) return false
-        if (!room?.bottomless) trash.add(me.fullness(tool))
+        const amount = room?.bottomless ? 0 : me.fullness(tool)
+        trash.add(amount)
+        if (amount) did(who, 'fill', amount)
         me.carried[tool] = 0
         return true
       },
@@ -419,14 +680,17 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
         const coming = swallows && tossing.list().some(({ goes, state }) => goes === 'basket' && state === 'flying')
         if (coming || tossing.held(who) || !trash.lift()) return false
         bearer = who
+        did(who, 'lift')
         return true
       },
-      putBinBack: () => carries(who) && trash.putBack(),
+      putBinBack() {
+        if (!carries(who) || !trash.putBack()) return false
+        did(who, 'putBack')
+        return true
+      },
       emptyBin() {
-        if (!carries(who) || !trash.empty()) return false
-        const first = !tookOut
-        tookOut = true
-        if (first && job?.tasks.includes('curb')) announce({ type: 'finished', surface: 'curb' })
+        if (!carries(who) || !toTheCurb()) return false
+        did(who, 'curb')
         return true
       },
 
@@ -453,11 +717,9 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
       eat(id) {
         const snack = larder.find((each) => each.id === id && isThere(each))
         if (!snack || (!me.bar.helps(snack) && !snack.breakfast)) return false
-        if (snack.breakfast) {
-          me.fed = true
-          plates.set(id, [...(plates.get(id) ?? []), who])
-        }
-        if (!snack.breakfast || everybodyHad(id)) larder = larder.filter((each) => each !== snack)
+        if (snack.breakfast) me.fed = true
+        eaten(who, snack)
+        did(who, 'ate', id)
         me.bar.eat(snack)
         return true
       },
@@ -472,6 +734,7 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
         if (!snack || snack.breakfast || !TREATS[snack.kind]) return false
         larder = larder.filter((each) => each !== snack)
         me.pocket.put(snack.kind)
+        did(who, 'packed', id)
         return true
       },
 
@@ -491,6 +754,7 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
         if (!id) return null
         ringing = null
         jobs[id] ??= 'accepted'
+        did(who, 'answer', id)
         return id
       },
 
@@ -498,11 +762,9 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
       board: () => Object.keys(houses).filter((house) => !stolen(house)).flatMap((house) => problems.filter(({ id }) => id === perfection.note(house)).map(({ id, pays, again = pays }) => ({ house, problem: id, pays: again }))),
       // He takes one of those along, and that's what he's working on now. Says which problem that is, or null.
       takeNote(house) {
-        const problem = stolen(house) ? null : perfection.reopen(house)
+        const problem = stolen(house) ? null : reopens(house)
         if (!problem) return null
-        const { emergency } = problems.find(({ id }) => id === problem)
-        if (emergency) emergencies.set(problem, createEmergency(emergency))
-        for (const surface of surfaces) if (surface.problem === problem) lay(surface)
+        did(who, 'note', house)
         choose(problem)
         return problem
       },
@@ -511,39 +773,40 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
       accept(id) {
         if (jobs[id]) return false
         jobs[id] = 'accepted'
+        did(who, 'accept', id)
         return true
       },
 
       // The fruit seller, once he's there: { state, health, covered, panics, tried }, or null. See boss.js. covered: how much of his stall is under fruit, from 0 to 1. tried: whether they ever fought.
       boss: () => boss.look(jobs, covered()),
       // Clean tells him to stop it, and he doesn't. Says whether that started anything.
-      fight: () => Boolean(boss.look(jobs, 0)) && boss.fight(),
+      fight: () => Boolean(boss.look(jobs, 0)) && boss.fight() && told('fight'),
       // He walks away from it, or runs. Says whether there was anything to run from.
-      retreat: () => boss.retreat(stall),
+      retreat: () => boss.retreat(stall) && told('retreat'),
       // A coconut lands on his head. Says whether he felt it.
-      bonk: () => boss.bonk(stall),
+      bonk: () => boss.bonk(stall) && told('bonk'),
 
       // Whether Cleaner drives up to where Clean is working, and why: see rival.js. surface: the part of the job you can see from the street.
       showsUp: (id, surface) => rival.showsUp({ job: jobs[id], washed: howDone(surface), today: day }),
-      cameBy: () => rival.cameBy(day),
+      cameBy: () => void (rival.cameBy(day), told('cameBy')),
       // What he's up to: { kind, house, soaped, tidy }, or null. kind: he 'dirties' a finished job there, or 'steals' the customer. soaped: his car is gone. tidy: Clean cleaned it up again.
-      mischief: rival.act,
+      mischief: () => rival.act(),
       // Whether somebody is his customer now, until Clean wins them back.
       stolen,
       // Whether that's what he got his hands on, and it's still like that.
       ruined: (id) => ruined(surfaces.find((each) => each.id === id) ?? {}),
       // His car is full of soap. Says whether it was there.
-      soapCar: () => rival.soaped(day),
+      soapCar: () => rival.soaped(day) && told('soaped'),
 
       // Whether everything in a house is solved.
-      perfect: perfection.perfect,
+      perfect: (house) => perfection.perfect(house),
       // The party, with the bonus. Says how much that was: nothing before the house is perfect, and nothing the second time.
       celebrate(house) {
-        const bonus = perfection.celebrate(house)
-        pay(bonus)
+        const bonus = parties(house)
+        if (bonus) did(who, 'party', house)
         return bonus
       },
-      celebrated: perfection.celebrated,
+      celebrated: (house) => perfection.celebrated(house),
       // The best thing hidden in a house: 'locked', 'open' or 'taken'. claim: Clean takes it. Says what it was, or null.
       treasure: treasureIn,
       claim(house) {
@@ -553,7 +816,7 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
       },
       treasures: () => [...me.treasures],
       // What somebody with a perfect house called about: { problem, round }, or null. round: how many times she has called.
-      trouble: perfection.trouble,
+      trouble: (house) => perfection.trouble(house),
       // Every job so far by name: 'accepted' or 'done'.
       jobs: () => ({ ...jobs }),
       money: () => me.money,
@@ -580,7 +843,7 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
         if (!mayBless(house)) return false
         blessed.add(house)
         me.blessedOn = day
-        return true
+        return told('bless', house)
       },
       blessed: () => [...blessed],
       // What they'd like to hear from him: { id, ask, replies }, or null. kind: 'small' talk once a day, or 'paid' once after a job.
@@ -626,15 +889,16 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
       },
 
       // Who he can bump into in town: { id, who, at, kind, line, to, had }, or null. outing: he comes out of somebody's door, and there's somebody new. See meetings.js.
-      meeting: meetings.now,
-      outing: (about) => meetings.outing({ ...about, jobs, busy: [...crew.values()].some(({ errand }) => errand) }),
+      meeting: () => meetings.now(),
+      outing(about) {
+        const came = meetings.outing({ ...about, jobs, busy: [...crew.values()].some(({ errand }) => errand) })
+        did(who, 'out', meetings.save())
+        return came
+      },
       // He stops for them. Says what they had for him, or null if they've already met.
       meet() {
-        const came = meetings.meet()
-        if (!came) return null
-        pay(came.amount)
-        if (came.treat) crew.forEach((one) => one.pocket.put(came.treat))
-        if (came.errand) me.errand = came.errand
+        const came = meets(who)
+        if (came) did(who, 'met')
         return came
       },
       // The parcel he's carrying for somebody: { from, to, pays }, or null.
@@ -684,6 +948,7 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
         if (!hiding) return 0
         found.add(id)
         pay(hiding.amount)
+        did(who, 'find', id, hiding.amount)
         return hiding.amount
       },
 
@@ -697,12 +962,13 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
       pockets: () => ({ ...me.save(), ...ofTown() }),
 
       // What time it is: see clock.js.
-      clock: clock.look,
+      clock: () => clock.look(),
       // Whether somebody is in bed. wake: he gets them up again, for a while. Says whether they were asleep.
       asleep,
       wake(id) {
         const was = asleep(id)
         up.set(id, STAYS_UP)
+        did(who, 'wake', id)
         return was
       },
       // Which day it is. The next one starts at dawn, or as soon as Clean goes to sleep, in a bed that's made. That heals him, too.
@@ -711,17 +977,8 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
         if (!room?.bed || (!room.bed.made && tossing.made() < 1) || tossing.held(who) || carries(who)) return false
         day++
         creep()
-        clock.sleep()
-        Object.assign(today, { problem: null, done: 0 })
-        for (const each of emergencies.values()) each.rest()
-        for (const one of crew.values()) {
-          one.fed = false
-          one.friendship.wake(day, (id) => jobs[id] === 'done')
-          one.bar.sleep()
-        }
-        plates.clear()
-        larder = [...snacks]
-        tell({ type: 'new day', day })
+        did(who, 'slept', day, rival.save())
+        wakesUp()
         return true
       },
 
@@ -737,36 +994,56 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
       // turned: whether it got that far today, which somebody will be looking like for the rest of the day. grew: whether it ever did.
       emergency: (id) => emergencies.get(id)?.look(day) ?? null,
       // Something goes wrong, which also makes it the problem he works on.
-      begin: (id) => Boolean(emergencies.has(id) && !emergencies.get(id).look(day).underway && choose(id) && emergencies.get(id).begin()),
+      begin: (id) => Boolean(emergencies.has(id) && !emergencies.get(id).look(day).underway && choose(id) && emergencies.get(id).begin() && told('begin', id)),
       // Does something about it. amount: how much smaller that makes it.
       soothe(amount) {
-        const each = emergencies.get(underway())
         const id = underway()
-        if (!each?.soothe(amount)) return
-        for (const surface of surfaces) if (surface.after && surface.problem === id) lay(surface)
-        announce({ type: 'finished', surface: each.task })
+        if (!id) return
+        const over = soothes(id, amount)
+        const last = deeds?.at(-1)
+        if (over) did(who, 'over', id)
+        else if (last?.[0] === 'soothe' && last[1] === id) last[2] += amount // a hose is on it all the time
+        else did(who, 'soothe', id, amount)
       },
       // Somebody has got hold of it, so it can't get any bigger, until they let go.
-      hold: (on) => emergencies.get(underway())?.hold(on),
+      hold(on) {
+        if (emergencies.get(underway())?.held() !== on) did(who, 'hold', on)
+        emergencies.get(underway())?.hold(on)
+      },
       // Whether a surface is there to be cleaned at all.
       has: (surface) => grids.has(surface),
 
       // Loose things: laundry and a pillow. Only one fits in your hand.
       things: () => tossing.list(who),
       held: () => tossing.held(who),
-      grab: (thing) => !carries(who) && tossing.grab(thing, who),
-      toss: (aim) => tossing.toss(aim, who),
-      tug: tossing.tug,
+      grab(thing) {
+        if (carries(who) || !tossing.grab(thing, who)) return false
+        did(who, 'grab', thing)
+        return true
+      },
+      toss({ from, to }) {
+        const thing = tossing.held(who)
+        if (!thing) return
+        const aim = { from: short(from), to: short(to) }
+        did(who, 'toss', thing, aim)
+        tossing.toss(aim, who)
+      },
+      tug() {
+        const cover = tossing.tug()
+        if (cover) did(who, 'tug', cover, tossing.pulls()[cover])
+        return cover
+      },
       covers: tossing.covers,
 
       // Everything worth remembering, as plain data that can be written down.
-      save: () => ({
+      // sharp: for somebody who comes in right now, so nothing looks different to them.
+      save: ({ sharp = false } = {}) => ({
         ...me.save(), ...ofTown(),
         snacks: larder.filter(isThere).map((snack) => snack.id),
         stocked: day,
         loose: tossing.save(),
         bin: { full: trash.fullness(), out: tookOut },
-        surfaces: remembered([...grids]),
+        surfaces: remembered([...grids], sharp ? describe : remember),
       }),
       // The part of that which stays when the first room is messed up again for fun.
       keep: () => ({ surfaces: remembered([...grids].filter(([, { problem }]) => problem)), again: perfection.save().again }),
@@ -790,8 +1067,10 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
     // Time goes by: thrown things fly, the phone rings, and Clean gets his breath back. Nobody calls while the game is paused.
     // busy: something is going on here that nobody should phone in the middle of. A fight goes on, though.
     // load: how heavy whatever is in his arms is, from 0 to 1. Whoever joined passes only their own time.
-    pass(dt, { paused = false, busy = false, load = 0 } = {}) {
-      passHere(dt, { paused, busy })
+    // waits: somebody else is in the middle of something, so the morning isn't coming yet.
+    // goesOn: with friends around, nothing stops because he's looking at a menu.
+    pass(dt, { paused = false, busy = false, load = 0, waits = false, goesOn = false } = {}) {
+      passHere(dt, { paused: paused && !goesOn, busy, waits })
       first.pass(dt, { paused, load, wet: underwater })
     },
     // Somebody else comes in to help. was: what they have with them, see theirs(). Gives them everything they can do here, or null if that name is taken.
@@ -814,6 +1093,58 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
     },
     // The names of everybody who's here.
     crew: () => [...crew.keys()],
+
+    // Playing with other computers. share: from now on, somebody wants to know what he does here. on: until nobody does.
+    share: (on = true) => void (deeds = on ? deeds ?? [] : null),
+    // Whether some of it is decided at another computer. Nothing changes for whatever isn't mentioned.
+    follows: (some) => void (led = { ...led, ...some }),
+    // What he did since the last time you asked, as plain data.
+    takeDeeds() {
+      const some = deeds ?? []
+      if (deeds) deeds = []
+      return some
+    },
+    // How everything is here by now, for somebody else to compare. dirt: how clean every surface is. The rest is only a list, so this stays short.
+    // name: what he's called over there.
+    checkup: (name) => ({
+      town: ofTown(), loose: tossing.now((by) => (by === ME ? name : by)), bin: { full: trash.fullness(), out: tookOut, by: !trash.carried() ? null : bearer === ME ? name : bearer }, snacks: larder.map(({ id }) => id),
+      trouble: Object.fromEntries(problems.filter(({ id, house }) => house === job?.id && emergencies.has(id)).map(({ id }) => [id, emergencies.get(id).save()])),
+      fight: boss.how(),
+      dirt: Object.fromEntries([...grids].filter(([, { deep }]) => !deep).map(([id, grid]) => [id, grid.finished ? 1 : Math.min(0.9999, ...short([howClean(grid)]))])),
+    }),
+    // Which surfaces are different there. surface: everything about one of them, and replace: the way somebody else has it.
+    astray: ({ dirt }) => Object.entries(dirt).filter(([id, clean]) => grids.has(id) && clean < 1 && Math.abs(clean - howClean(grids.get(id))) > ASTRAY).map(([id]) => id),
+    surface: (id) => grids.has(id) && describe(grids.get(id)),
+    replace(id, was) {
+      const surface = surfaces.find((each) => each.id === id)
+      if (!surface || !grids.has(id)) return
+      grids.delete(id)
+      lay(surface)
+      const grid = grids.get(id)
+      if (!grid) return
+      if (grid.finished) grids.set(id, createGrid(surface))
+      restore(grids.get(id), was)
+      looksNew(id)
+    },
+    // Makes it so here, too. Says whether there's anything new to clean.
+    adopt,
+    hasDeeds: () => Boolean(deeds?.length),
+    // Everybody is in bed, wherever that is, so it's morning.
+    skipNight() {
+      day++
+      creep()
+      did(FIRST, 'slept', day, rival.save())
+      wakesUp()
+    },
+    // Somebody did that at another computer, so it happens here too. final: whoever says so has the last word, for when two of them want the same thing.
+    // Says false if it can't be, because somebody else was first.
+    // Whoever is here hears about the bigger things: { type: 'changed', what, by }.
+    happened(who, [what, ...about], { final = false } = {}) {
+      if (!Object.hasOwn(happens, what)) return true
+      if (happens[what](who, about, final) === false) return false
+      if (CHANGES.includes(what)) first.tell({ type: 'changed', what, by: who, about })
+      return true
+    },
   })
   if (sneaks) creep()
   return session

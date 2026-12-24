@@ -2,6 +2,7 @@
 import * as THREE from 'three'
 import { Reflector } from 'three/addons/objects/Reflector.js'
 import { createAura } from './aura.js'
+import { dress } from './friends.js'
 import { createCleanKid } from './cast.js'
 import { ease, group, mesh, toon } from './look.js'
 import { moving } from './melt.js'
@@ -20,6 +21,7 @@ export function createMirror(game, { at, turn, wide, tall, only }) {
   glass.rotation.y = turn
   // He's all there: he just never gets to see it without help.
   const him = createCleanKid('grown')
+  let dressed = null
   const rag = mesh(new THREE.PlaneGeometry(0.2, 0.2, 5, 5), toon(0xff8fb0, { side: THREE.DoubleSide }), [0, -0.12, 0.02])
   const cloth = rag.geometry.attributes.position
   for (let i = 0; i < cloth.count; i++) cloth.setZ(i, Math.sin(cloth.getX(i) * 40) * 0.02)
@@ -76,6 +78,7 @@ export function createMirror(game, { at, turn, wide, tall, only }) {
         if (still > BORED) act++
         still = 0
       } else still += dt
+      if (dressed !== game.look()) dress(him, (dressed = game.look()))
       him.rest()
       him.position.copy(body)
       him.rotation.y = yaw + Math.PI

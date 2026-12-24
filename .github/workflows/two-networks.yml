@@ -1,0 +1,20 @@
+# Plays the real game over real networks: three of GitHub's free test computers join a crew that somebody at home invites them to.
+# Start it with: gh workflow run two-networks.yml -f code=soapy-pink-duck-123
+# And at home, at the same moment: node tests/robot/far.mjs host soapy-pink-duck-123
+name: two networks
+on:
+  workflow_dispatch:
+    inputs:
+      code: { description: 'The code of the crew', required: true }
+permissions: { contents: read }
+jobs:
+  join:
+    strategy: { fail-fast: false, matrix: { include: [{ os: ubuntu-latest, name: linux }, { os: windows-latest, name: windows }, { os: windows-2022, name: second }] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm i --no-save playwright@1.66.1 && npx playwright install --only-shell chromium
+      - shell: bash
+        env: { CODE: '${{ inputs.code }}' }
+        run: node tests/robot/far.mjs guest "$CODE" ${{ matrix.name }} 100

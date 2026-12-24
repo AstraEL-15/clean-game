@@ -88,3 +88,41 @@ export function unpackLines(grid, text) {
     }
   }
 }
+
+// The same, but sharp, for somebody who's looking at it right now: smaller blocks that never blend, so the sum stays exactly what it was. The same block many times in a row is written down once.
+const SMALL = 2
+function eachSmall({ cols, rows }, visit) {
+  const wide = Math.ceil(cols / SMALL)
+  for (let row = 0, i = 0; row < rows; row++) for (let col = 0; col < cols; col++, i++) visit(i, ((row / SMALL) | 0) * wide + ((col / SMALL) | 0))
+  return wide * Math.ceil(rows / SMALL)
+}
+export function packSharply(grid) {
+  const { cells, fresh, cols, rows } = grid
+  const left = new Float32Array(Math.ceil(cols / SMALL) * Math.ceil(rows / SMALL))
+  const once = new Float32Array(left.length)
+  eachSmall(grid, (i, block) => {
+    left[block] += cells[i]
+    once[block] += fresh[i]
+  })
+  let text = ''
+  for (let i = 0; i < left.length; ) {
+    const letter = (at) => LETTERS[once[at] ? Math.min(MOST, Math.round((left[at] / once[at]) * MOST)) : 0]
+    const start = i
+    while (i < left.length && letter(i) === letter(start)) i++
+    text += letter(start) + (i - start > 3 ? `*${(i - start).toString(36)}.` : letter(start).repeat(i - start - 1))
+  }
+  return text
+}
+export function unpackSharply(grid, text) {
+  if (typeof text !== 'string') return false
+  const blocks = []
+  const most = Math.ceil(grid.cols / SMALL) * Math.ceil(grid.rows / SMALL)
+  for (const [, letter, many] of text.matchAll(/([\w-])(?:\*([0-9a-z]+)\.)?/g)) {
+    const times = many ? parseInt(many, 36) : 1
+    if (blocks.length + times > most) return false
+    for (let i = 0; i < times; i++) blocks.push(LETTERS.indexOf(letter))
+  }
+  if (blocks.length !== most) return false
+  eachSmall(grid, (i, block) => { if (blocks[block] !== MOST) grid.cells[i] = (grid.fresh[i] * blocks[block]) / MOST })
+  return true
+}

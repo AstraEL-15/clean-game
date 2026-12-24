@@ -1,0 +1,73 @@
+// Two robots go separate ways, meet again, sleep, and go home. Says what's wrong, if anything is. node tests/robot/ways.mjs
+import assert from 'node:assert/strict'
+import { launch, serve, sitDown } from './player.mjs'
+const HER = '/src/herhouse.js'
+const start = Date.now()
+const log = (...a) => console.log(((Date.now() - start) / 1000).toFixed(1) + 's', ...a)
+const wait = (seconds) => new Promise((go) => setTimeout(go, seconds * 1000))
+const { url } = await serve()
+const browser = await launch()
+const pockets = { version: 1, at: 'family', story: true, practice: 30, money: 100, told: [['first night', 0]], jobs: { family: 'done', germaphobe: 'accepted' }, day: 5, clock: { at: 200 } }
+const his = { version: 1, at: 'room', story: true, practice: 4, money: 12, told: [], jobs: { germaphobe: 'accepted' }, day: 2 }
+const [ellie, sam] = await Promise.all([['ellie', pockets], ['sam', his]].map(([name, save], i) => sitDown(browser, url, name, { save: { pockets: save, look: { look: [i * 4, i, i * 5] } }, wide: 500, tall: 320 })))
+const code = await ellie.invite()
+await ellie.play()
+await sam.join(code)
+const there = (who, place) => who.until((where) => testing.at === where && !testing.trip, place)
+await sam.until(() => testing.together.friends.length === 1 && !testing.trip)
+assert.equal(await sam.do(() => testing.at), await ellie.do(() => testing.at))
+log('in', await sam.do(() => testing.at))
+await sam.do(() => testing.setOff('germaphobe'))
+await there(sam, 'germaphobe')
+await wait(0.6)
+assert.deepEqual(await ellie.do(() => testing.together.friends.map(({ place }) => place)), ['germaphobe'])
+assert.equal(await ellie.do(() => testing.together.here.length), 0)
+const tasks = await sam.do(() => Object.keys(testing.home.chores).filter((id) => testing.session().has(id)))
+await sam.do((id) => testing.session().happened('robot', ['finish', id]), tasks[0])
+await wait(0.6)
+await ellie.do(() => testing.setOff('germaphobe'))
+await there(ellie, 'germaphobe')
+await wait(0.6)
+assert.equal(await ellie.do((id) => testing.session().cleanliness(id), tasks[0]), 1, 'she sees what he did')
+assert.equal(await ellie.do(() => testing.together.here.length), 1)
+log('together again, at', await ellie.do(() => testing.at))
+// Sam wipes, Ellie does the tissues and the bin.
+await sam.do((all) => all.forEach((id) => testing.session().happened('robot', ['finish', id])), tasks)
+await ellie.do(async (file) => {
+  const { x, z, rim } = (await import(file)).LIVING_ROOM.basket
+  const { session } = testing
+  for (const { id, goes } of session().things()) if (goes === 'basket' && session().grab(id)) {
+    session().toss({ from: [x, rim + 0.7, z], to: [x, rim, z] })
+    await new Promise((go) => setTimeout(go, 700))
+  }
+  session().liftBin()
+  session().emptyBin()
+}, HER)
+await wait(1.5)
+assert.deepEqual(await Promise.all([ellie, sam].map((who) => who.do(() => [testing.session().jobs().germaphobe, testing.session().day()]))), [['done', 5], ['done', 5]])
+const earned = await sam.do(() => testing.session().money())
+assert.ok(earned > 12)
+// She pauses, and her game goes on for him.
+await ellie.page.keyboard.press('Escape')
+const before = await sam.do(() => testing.session().clock().at)
+await wait(3)
+log('the clock went on by', (await sam.do(() => testing.session().clock().at)) - before)
+await ellie.do(() => { testing.together.bed(true) })
+await sam.do(() => { testing.together.bed(true) })
+await wait(1)
+assert.deepEqual(await Promise.all([ellie, sam].map((who) => who.do(() => testing.session().day()))), [6, 6])
+log('it is morning for both')
+if (await ellie.page.isHidden('#crew')) await ellie.page.click('#friends')
+await ellie.page.click('#leave')
+await there(sam, 'room')
+await wait(0.5)
+const home = await sam.do(() => ({ at: testing.at, day: testing.session().day(), jobs: testing.session().jobs(), money: testing.session().money(), practice: testing.session().practice() }))
+log('sam is home', JSON.stringify(home))
+assert.deepEqual([home.at, home.day, home.money >= earned], ['room', 2, true])
+await sam.page.reload()
+await sam.until(() => window.testing && !document.getElementById('go').disabled)
+assert.equal(await sam.do(() => testing.session().money()), home.money)
+assert.equal(await sam.do(() => testing.session().day()), 2)
+log('oops', JSON.stringify([...new Set([...ellie.oops, ...sam.oops])].slice(0, 5)))
+await browser.close()
+process.exit(0)

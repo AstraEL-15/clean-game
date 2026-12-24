@@ -100,14 +100,14 @@ export function createBoss(was, random = Math.random) {
       return true
     },
     // Time goes by. tell: what everybody sees. splat(surface, spot, reach): something lands.
-    // covered(): how much of the stall is under fruit. rinse(): it's all gone.
-    pass(dt, { dirtAt, splat, tell, covered, rinse }) {
+    // covered(): how much of the stall is under fruit. rinse(): it's all gone. led: what he slices is decided at another computer.
+    pass(dt, { dirtAt, splat, tell, covered, rinse }, led = false) {
       if (state === 'stunned' && (dizzy -= dt) <= 0) {
         state = 'frenzy'
         next = 0.6
         tell({ type: 'recovers' })
       }
-      if (state === 'frenzy' && (next -= dt) <= 0) {
+      if (state === 'frenzy' && !led && (next -= dt) <= 0) {
         next += panics() ? PANICS.every : EVERY
         const slice = { ...aim(dirtAt), fruit: FRUIT[slices++ % FRUIT.length] }
         flying.push({ slice, left: FLIES })
@@ -119,10 +119,22 @@ export function createBoss(was, random = Math.random) {
         tell({ type: 'splat', ...each.slice })
       }
       flying = flying.filter(({ left }) => left > 0)
-      if (state === 'waits' || state === 'beaten' || covered() < SWAMPED) return
+      if (state === 'waits' || state === 'beaten' || led || covered() < SWAMPED) return
+      this.swamp({ rinse, tell })
+    },
+    // For whatever was decided somewhere else.
+    slice(slice, { tell }) {
+      flying.push({ slice, left: FLIES })
+      tell({ type: 'sliced', ...slice, flies: FLIES })
+    },
+    // How the fight goes, and how it goes according to somebody else.
+    how: () => ({ state, health, dizzy }),
+    now: (is) => void (['waits', 'frenzy', 'stunned'].includes(is.state) && state !== 'beaten' && ([state, health, dizzy] = [is.state, is.health, is.dizzy])),
+    swamp({ rinse, tell }) {
       start()
       rinse()
       tell({ type: 'swamped' })
     },
+    beat: (stall) => void (state !== 'beaten' && state !== 'waits' && hurt(1, stall)),
   }
 }

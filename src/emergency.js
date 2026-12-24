@@ -23,6 +23,15 @@ export function createEmergency({ task, starts, grows = Infinity }, was) {
     },
     // While somebody has got hold of it, it can't get any bigger.
     hold: (on) => (held = on),
+    held: () => held,
+    // How big it is by now, according to somebody else. today: it got that big today. Says whether that's news.
+    now(amount, today) {
+      if (!underway) return false
+      size = Math.min(1, Math.max(0.001, amount))
+      const news = Boolean(today) && turned !== today
+      if (news) turned = today
+      return news
+    },
     // Says whether that was the moment it got as big as it gets.
     grow(dt, day) {
       if (!underway || held || size === 1) return false

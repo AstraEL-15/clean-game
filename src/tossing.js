@@ -70,6 +70,12 @@ export function createTossing({ things = [], bounds, solids = [], basket, bed, a
     checkBed()
     return cover
   }
+  // Somebody at another computer pulled it up this far.
+  function tugged(cover, pulled) {
+    if (!(pulls[cover] < pulled)) return
+    pulls[cover] = Math.min(TUGS, pulled)
+    checkBed()
+  }
   // The share of things that belong somewhere and are there, from 0 to 1.
   function tidied(place) {
     const mine = all.filter((thing) => thing.goes === place)
@@ -163,6 +169,32 @@ export function createTossing({ things = [], bounds, solids = [], basket, bed, a
     // who: whoever is asking. Something in somebody else's hands says whose they are.
     list: (who) => all.map(({ id, goes, x, y, z, vx, vy, vz, state, by }) => ({ id, goes, x, y, z, speed: Math.hypot(vx, vy, vz), state, ...(state === 'held' && by !== who && { by }) })),
     held: (by) => held(by)?.id ?? null,
+    holder: (id) => { const thing = find(id); return thing?.state === 'held' ? thing.by : null },
+    // For whatever happened at another computer. give: it's in their hands now, wherever it was. away: it landed where it belongs.
+    give(id, by) {
+      const thing = find(id)
+      if (!thing || thing.state === 'away') return false
+      if (held(by) && held(by) !== thing) this.drop(by)
+      Object.assign(thing, { state: 'held', by })
+      return true
+    },
+    away: (id) => { const thing = find(id); if (thing && thing.state !== 'away') putAway(thing) },
+    tugged,
+    // Where everything is by now, for somebody else, and the way somebody else has it. Whatever is in the air will come down by itself.
+    // named: what somebody is called there, or here.
+    now: (named) => ({ things: Object.fromEntries(all.filter(({ state }) => state !== 'flying').map(({ id, state, by, x, y, z }) => [id, state === 'held' ? { by: named(by) } : state === 'away' ? 'away' : [x, y, z].map((each) => Math.round(each * 1000) / 1000)])), pulls: { ...pulls } }),
+    adopt({ things: spots, pulls: pulled }, named) {
+      for (const [cover, far] of Object.entries(pulled)) tugged(cover, far)
+      for (const thing of all) {
+        const spot = spots[thing.id]
+        if (thing.state === 'away' || !spot) continue
+        if (spot === 'away') putAway(thing)
+        else if (spot.by) this.give(thing.id, named(spot.by))
+        else if (thing.state === 'held') Object.assign(thing, { state: 'resting', by: undefined, x: spot[0], y: spot[1], z: spot[2] })
+        else if (Array.isArray(spot) && thing.state === 'resting' && Math.hypot(spot[0] - thing.x, spot[1] - thing.y, spot[2] - thing.z) > 0.03) [thing.x, thing.y, thing.z] = spot
+      }
+    },
+    pulls: () => ({ ...pulls }),
     save: () => ({
       things: Object.fromEntries(all.map(({ id, state, x, y, z }) => [id, state === 'away' ? 'away' : [x, y, z]])),
       pulls: { ...pulls },

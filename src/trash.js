@@ -18,6 +18,12 @@ export function createTrash({ full = 0, announce }) {
       if (carried || full < 1) return false
       return (carried = true)
     },
+    // Somebody at another computer has him, so he must have been full.
+    taken() {
+      full = 1
+      carried = true
+    },
+    now: (much, up) => void ([full, carried] = [much, up]),
     // Puts him down on the way. He goes back to his place, as full as he was.
     putBack() {
       if (!carried) return false

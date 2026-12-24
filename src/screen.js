@@ -132,6 +132,12 @@ export function createScreen({ settings, calm, onStart, onStartOver, onSetting, 
       find('blurb').textContent = message
       find('go').hidden = find('watch').hidden = true
     },
+    // The bar of soap that says how much of him is left is made of the same stuff as he is.
+    soapColor(color) {
+      const of = (much) => `rgb(${[16, 8, 0].map((shift) => Math.round(((color >> shift) & 255) * much)).join(' ')})`
+      soap.style.setProperty('--own', of(1))
+      soap.style.setProperty('--own-dark', of(0.78))
+    },
     menu(open) {
       find('menu').hidden = !open
       replies.hidden = open || !asking
