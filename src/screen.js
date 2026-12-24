@@ -32,6 +32,8 @@ export function createScreen({ settings, onStart, onStartOver, onSetting, onLett
   const pocket = find('pocket')
   let asking = null // { answers, pick, at, since } while somebody waits for an answer. at: the one he's about to pick, or -1.
   let friendTime = 0
+  const boss = find('boss')
+  const fight = { name: '', health: -1, fruit: -1, look: '' } // what his bar shows now
   let pocketed = ''
   let calling = '' // what the phone and the list show now, so they only change when they have to
   let listed = ''
@@ -128,7 +130,7 @@ export function createScreen({ settings, onStart, onStartOver, onSetting, onLett
       says.hidden = hint.hidden = verb.hidden = promotion.hidden = paused = open // speech waits, so nobody's joke gets lost
       aim.toggleAttribute('hidden', open)
       find('tools').hidden = soap.hidden = open
-      for (const thing of [phone, list, money, road]) thing.classList.toggle('away', open)
+      for (const thing of [phone, list, money, road, boss]) thing.classList.toggle('away', open)
     },
     // Clears the screen for the story, and afterwards puts back whoever was in the middle of a sentence.
     story(on) {
@@ -279,6 +281,37 @@ export function createScreen({ settings, onStart, onStartOver, onSetting, onLett
       friend.setAttribute('aria-label', `${name}: friendship ${points} of ${most}`)
       friend.classList.add('on')
       friendTime = 3.8
+    },
+    // A boss and his health: { name, health, fruit, look, words }, or null when nobody is fighting. health, fruit: from 0 to 1.
+    // look: '', 'stunned', 'panics' or 'flooded'. words: what it says under the bar.
+    boss(now) {
+      if (Boolean(now) === boss.hidden) {
+        boss.hidden = !now
+        document.body.classList.toggle('fighting', Boolean(now))
+        Object.assign(fight, { health: -1, fruit: -1 })
+      }
+      if (!now) return
+      const [health, fruit] = [Math.ceil(now.health * 500) / 500, Math.round(now.fruit * 50) / 50]
+      if (now.name !== fight.name) {
+        boss.querySelector('b').textContent = fight.name = now.name
+        boss.setAttribute('aria-label', `${now.name}'s health`)
+      }
+      if (health !== fight.health) {
+        if (fight.health - health > 0.03) {
+          boss.classList.remove('hit')
+          void boss.offsetWidth // so he can be hit again right away
+          boss.classList.add('hit')
+        }
+        boss.style.setProperty('--health', (fight.health = health))
+        boss.setAttribute('aria-valuenow', Math.round(health * 100))
+      }
+      if (fruit !== fight.fruit) boss.style.setProperty('--fruit', (fight.fruit = fruit))
+      if (now.look !== fight.look) {
+        for (const look of ['stunned', 'panics', 'flooded']) boss.classList.toggle(look, look === now.look)
+        fight.look = now.look
+      }
+      const words = boss.querySelector('span')
+      if (words.textContent !== now.words) words.textContent = now.words
     },
     // The little things in his pocket: { mint: 2 }. ready: the one that would help right now.
     pocket(inside, ready) {

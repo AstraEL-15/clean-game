@@ -206,6 +206,13 @@ const SOLIDS = [
   ...TREES.map((each) => around(each, 0.24 * each.size, 16)),
 ]
 export const toSolids = () => SOLIDS
+// Two crates of coconuts, on either side of the market stall. They aren't always there, but nobody has to walk through where they go.
+export const COCONUTS = [-2.84, 2.84].map((side) => {
+  const { x, z, turn } = PLACES.market
+  const [cx, cz] = [x + Math.cos(turn) * side + Math.sin(turn) * 0.62, z - Math.sin(turn) * side + Math.cos(turn) * 0.62]
+  const [wide, deep] = [Math.abs(Math.cos(turn)) * 0.4 + Math.abs(Math.sin(turn)) * 0.32, Math.abs(Math.sin(turn)) * 0.4 + Math.abs(Math.cos(turn)) * 0.32]
+  return { side, out: 0.62, x: cx, z: cz, minX: cx - wide, maxX: cx + wide, minZ: cz - deep, maxZ: cz + deep, top: PLACES.market.y + 0.6 }
+})
 
 // --- How high it is ----------------------------------------------------------
 
@@ -263,12 +270,13 @@ const hits = (x, z, room) => SOLIDS.some((lot) => beyond(lot, x, z) < room)
 // Whether somebody could be standing there. A damaged save could say anything.
 export const standsAt = (spot) => Number.isFinite(spot?.x) && Number.isFinite(spot?.z) && inset(spot.x, spot.z) <= -HIGHEST + 0.001 && !hits(spot.x, spot.z, 0.27)
 
+const inTheWay = [...SOLIDS, ...COCONUTS]
 // How far every spot is from the middle of the street and from the nearest solid thing. Measured once, looked up ever after.
 let measured
 const measures = () => (measured ??= Array.from({ length: COLS * ROWS }, (_, i) => [(i % COLS) - TUB.x, Math.floor(i / COLS) - TUB.z]).reduce((all, [x, z], i) => {
   all.away[i] = nearest(x, z).away
-  all.room[i] = Math.min(...SOLIDS.map((lot) => beyond(lot, x, z)))
-  if (all.room[i] < 1.6) all.small[i] = SOLIDS.filter((lot) => lot.maxX - lot.minX < 2 && beyond(lot, x, z) < 1.6) // a tree fits between two spots
+  all.room[i] = Math.min(...inTheWay.map((lot) => beyond(lot, x, z)))
+  if (all.room[i] < 1.6) all.small[i] = inTheWay.filter((lot) => lot.maxX - lot.minX < 2 && beyond(lot, x, z) < 1.6) // a tree fits between two spots
   return all
 }, { away: new Float32Array(COLS * ROWS), room: new Float32Array(COLS * ROWS), small: [] }))
 function look(list, x, z) {
@@ -386,7 +394,7 @@ export function createGuide(id) {
       let to = this.next(x, z)
       for (let i = 0; i < 3; i++) {
         const further = this.next(to.x, to.z)
-        if (!clearWay({ x, z }, further, SOLIDS, 0.6)) break
+        if (!clearWay({ x, z }, further, inTheWay, 0.6)) break
         to = further
       }
       return to

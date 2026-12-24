@@ -80,6 +80,7 @@ export function createPatch({ who, size, at, faces, mess = 'dust', bits, critter
     normal: () => new THREE.Vector3(0, 1, 0).transformDirection(root.matrixWorld),
     rub() {},
     splash: filth.splash,
+    dye: filth.dye,
     poke: () => folk?.poke?.(),
     celebrate(spot) {
       filth.sweep(spot)

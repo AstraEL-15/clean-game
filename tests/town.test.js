@@ -1,7 +1,7 @@
 // The town: how far it is, whether the arrow is right, and whether you can get out.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { FILLERS, PLACES, POND, STREET, TUB, bounded, createGuide, doorstep, ground, inset, onStreet, standsAt, toSolids } from '../src/townmap.js'
+import { COCONUTS, FILLERS, PLACES, POND, STREET, TUB, bounded, createGuide, doorstep, ground, inset, onStreet, standsAt, toSolids } from '../src/townmap.js'
 import { pushOut } from '../src/bump.js'
 
 const WALK = 2.7 // meters a second, like Clean
@@ -10,24 +10,38 @@ const solids = toSolids()
 const names = Object.keys(PLACES)
 
 // Somebody who does exactly what the arrow says, and bumps into things like Clean does.
-function follow(id, from, patience) {
+// way: 'next' is the spot to walk to, 'ahead' is where the arrow points. each(body): wherever he comes.
+function follow(id, from, patience, { way = 'next', each = () => {} } = {}) {
   const guide = createGuide(id)
   const goal = doorstep(id)
   const body = { ...from }
   for (let t = 0; t < patience; t += 0.1) {
     if (Math.hypot(goal.x - body.x, goal.z - body.z) < 0.8) return t
-    const next = guide.next(body.x, body.z)
+    const next = guide[way](body.x, body.z)
     const away = Math.hypot(next.x - body.x, next.z - body.z) || 1
     const step = Math.min(away, WALK * 0.1)
     body.x += ((next.x - body.x) / away) * step
     body.z += ((next.z - body.z) / away) * step
     pushOut(body, solids, RADIUS)
     bounded(body)
+    each(body)
   }
   return null
 }
 const spots = []
 for (let x = -TUB.x; x <= TUB.x; x += 9.3) for (let z = -TUB.z; z <= TUB.z; z += 8.7) if (standsAt({ x, z })) spots.push({ x, z })
+
+test('nobody who follows the arrow walks into the coconuts at the market', () => {
+  const near = []
+  for (let x = 4; x <= 8; x += 0.2) for (let z = 4; z <= 15; z += 0.2) if (standsAt({ x, z }) && !COCONUTS.some((box) => x > box.minX - RADIUS && x < box.maxX + RADIUS && z > box.minZ - RADIUS && z < box.maxZ + RADIUS)) near.push({ x, z })
+  const through = near.filter((from) => {
+    let bumped = false
+    follow('market', from, 20, { way: 'ahead', each: ({ x, z }) => (bumped ||= COCONUTS.some((box) => x > box.minX && x < box.maxX && z > box.minZ && z < box.maxZ)) })
+    return bumped
+  })
+  assert.equal(COCONUTS.length, 2)
+  assert.deepEqual(through, [])
+})
 
 test('the whole town is about two minutes on foot, from one end to the other', () => {
   let longest = 0

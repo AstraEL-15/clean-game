@@ -54,7 +54,9 @@ export function nextStop(session, { tired, shopping, curious, ready, stranger } 
   const { house: ruined, tidy } = session.mischief?.() ?? {}
   if (ruined && !tidy) return ruined
   if (shopping && Object.keys(jobs).some((id) => jobs[id] === 'accepted')) return 'shop' // the tool he said yes without
-  return stranger ?? (letterFor(jobs) ? homeOf(jobs) : null) ?? house ?? (shopping ? 'shop' : null)
+  const { state, tried } = session.boss?.() ?? {}
+  if (state === 'waits' && !tried) return 'market'
+  return stranger ?? (letterFor(jobs) ? homeOf(jobs) : null) ?? house ?? (state === 'waits' ? 'market' : null) ?? (shopping ? 'shop' : null)
 }
 
 // Where he carries on, if this is where he was. A damaged save could say anything.

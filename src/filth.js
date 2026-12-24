@@ -162,6 +162,18 @@ export function createFilth({ width, height }, geometry, { fog = false, crumbs =
       }
       uniforms.tDirt.value.needsUpdate = true
     },
+    // New dirt has a color of its own. paint(x, y): what's there now, as [r, g, b], or null where it stays the way it was.
+    dye([x, y], reach, paint) {
+      const { data, width: wide, height: tall } = uniforms.tColor.value.image
+      const [cx, cy, rx, ry] = [(x / width) * wide, (y / height) * tall, (reach / width) * wide, (reach / height) * tall]
+      for (let row = Math.max(0, Math.floor(cy - ry)); row < Math.min(tall, cy + ry); row++) {
+        for (let col = Math.max(0, Math.floor(cx - rx)); col < Math.min(wide, cx + rx); col++) {
+          const color = paint(((col + 0.5) / wide) * width, ((row + 0.5) / tall) * height)
+          if (color) data.set(color, (row * wide + col) * 4)
+        }
+      }
+      uniforms.tColor.value.needsUpdate = true
+    },
     // Water, all around this spot.
     splash([x, y], radius) {
       if (!water) return

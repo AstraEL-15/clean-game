@@ -7,7 +7,6 @@ import { facade as herFront, pump } from './garden.js'
 import { FAMILY_HOUSE, OUTSIDE as FAMILY } from './familyhouse.js'
 import { HER_HOUSE, OUTSIDE as HERS } from './herhouse.js'
 import { Heap } from './stage.js'
-import { eyes } from './folks.js'
 import { paint } from './townhouses.js'
 import { createSlasherTree } from './slashertree.js'
 import { stripes } from './yard.js'
@@ -244,7 +243,7 @@ export const FRONTS = {
     return { root: group(
       ...[-2.5, 2.5].flatMap((x) => [-0.2, -2.6].map((z) => mesh(tube(0.07, 0.07, 2.7, 12), paint(WHITE), [x, 1.3, z]))), mesh(new THREE.BoxGeometry(5.6, 0.1, 3.2), toon(WHITE, { map: stripes('#ffffff', '#57c465', 12) }), [0, 2.75, -1.3], [0.16, 0, 0]),
       mesh(box(5, 0.9, 0.8, 0.08), paint(COLORS.wood, { grain: 0.5 }), [0, 0.42, -0.75]), mesh(box(5.2, 0.1, 1, 0.04), paint(0xffe1a8), [0, 0.9, -0.75]), mesh(box(3.2, 0.62, 0.1, 0.05), paint(0xe0345f), [0, 2.35, 0.3]), words.board(3, 0.52, [['FRUIT! FRESH-ISH!', 100]], '#e0345f', '#ffffff').translateY(2.35).translateZ(0.36),
-      crate(-1.6, -2, 0.1, 0x37b6ff), crate(0.2, -2.1, -0.2, 0xffd21f), crate(1.7, -1.9, 0.25, 0xff8c33), mesh(ball(0.15), paint(0x6a3fb5, { rim: 0.8 }), [1.2, 1.1, -0.7]), mesh(tube(0.012, 0.012, 0.09, 6), paint(0x4f9e3a), [1.2, 1.27, -0.7]), ...eyes(0.05, 0x6a3fb5, [[1.14, 1.15, -0.58], [1.26, 1.15, -0.58]]),
+      crate(-1.6, -2, 0.1, 0x37b6ff), crate(0.2, -2.1, -0.2, 0xffd21f), crate(1.7, -1.9, 0.25, 0xff8c33), // and his plum, who has a mind of her own
     ) }
   },
   // A fish tank the size of a house. The driveway is his. So is whatever you just stepped on.

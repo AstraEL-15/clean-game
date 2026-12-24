@@ -1,5 +1,6 @@
 // The game session: every rule of the game, with no graphics.
 // It takes player actions and reports what a player would notice.
+import { PRIZE, createBoss, pulpAt } from './boss.js'
 import { createEmergency } from './emergency.js'
 import { createFriendship } from './friendship.js'
 import { createMeetings } from './meetings.js'
@@ -63,8 +64,9 @@ const BELLY = { reachesUp: 0.1, radius: 0.36, perMeter: 3.4, touch: wipe }
 const LYING_AROUND = Object.keys(TOOLS).filter((tool) => tool !== 'washer') // nobody leaves a knight lying around
 
 // up: how many meters above the floor the surface is. fine: cells of dirt per meter. A whole floor needs less detail than a desk.
+// deep: how much fits on every spot, for a surface that starts out clean and gets dirty later.
 // problem: the one this belongs to, if it isn't part of the first job. done: that one is solved, so there's no dirt left to work out.
-function createGrid({ id, width, height, mess = 'dust', up = 0, fine = FINE, problem = null, dirt, sticky = () => false, lines: speech = [] }, done = false) {
+function createGrid({ id, width, height, mess = 'dust', up = 0, fine = FINE, deep = 0, problem = null, dirt, sticky = () => false, lines: speech = [] }, done = false) {
   const cols = Math.round(width * fine)
   const rows = Math.round(height * fine)
   const cells = new Float32Array(cols * rows)
@@ -79,9 +81,10 @@ function createGrid({ id, width, height, mess = 'dust', up = 0, fine = FINE, pro
       glued[row * cols + col] = sticky(x, y) ? 1 : 0
     }
   }
-  const total = cells.reduce((sum, cell) => sum + cell, 0)
+  const there = cells.reduce((sum, cell) => sum + cell, 0)
+  const total = deep * cols * rows || there
   const gluedTotal = cells.reduce((sum, cell, i) => sum + cell * glued[i], 0)
-  return { id, mess, up, fine, problem, cols, rows, cells, fresh: cells.slice(), glued, foam, lines, total, left: total, gluedTotal, gluedLeft: gluedTotal, finished: done, linesLeft: [...speech], note: null }
+  return { id, mess, up, fine, problem, cols, rows, cells, fresh: cells.slice(), glued, foam, lines, deep, total, left: there, gluedTotal, gluedLeft: gluedTotal, finished: done, linesLeft: [...speech], note: null }
 }
 
 // Returns true where the dirt is too sticky to move.
@@ -131,12 +134,29 @@ function eachCell(grid, x, y, radius, visit) {
   }
 }
 
-function wipeOut(grid) {
+// Something juicy lands on it.
+function splat(grid, x, y, radius) {
+  eachCell(grid, x, y, radius, (i) => {
+    const [col, row] = [i % grid.cols, Math.floor(i / grid.cols)]
+    const more = Math.min(grid.deep - grid.cells[i], pulpAt([(col + 0.5) / grid.fine, (row + 0.5) / grid.fine], [x, y], radius))
+    if (more <= 0) return
+    grid.cells[i] += more
+    grid.left += more
+    grid.foam[i] = 0
+  })
+  grid.note = null
+}
+
+function rinse(grid) {
   grid.cells.fill(0)
   grid.foam.fill(0)
   grid.left = 0
-  grid.finished = true
   grid.note = null
+}
+
+function wipeOut(grid) {
+  rinse(grid)
+  grid.finished = true
 }
 
 // Soap at work without anybody rubbing. Says whether there's any left.
@@ -241,6 +261,7 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
   let blessedOn = recall(plain(own.blessings).day, 0)
   const pocket = createPocket(own.pocket)
   const meetings = createMeetings(own.out, random)
+  const boss = createBoss(own.boss, random)
   const rival = createRival(own.rival, Object.keys(jobs).filter((id) => jobs[id] === 'done'))
   const spoiled = (id) => rival.act()?.kind === 'dirties' && rival.act().house === id && !rival.act().tidy
   const stolen = (id) => rival.act()?.kind === 'steals' && rival.act().house === id
@@ -357,8 +378,9 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
   const skill = (tool) => (inUse(tool)?.firstDay ?? TOOLS[tool].firstDay ?? 1) ** (1 - knowHow())
 
   // Sticky dirt has to be nearly gone too, or the desk would forgive jam nobody sprayed.
+  // And a surface that keeps getting dirty is never done.
   const nearlyDone = (grid) =>
-    howClean(grid) >= FINISHES_ITSELF_AT && grid.gluedLeft <= grid.gluedTotal * (1 - FINISHES_ITSELF_AT)
+    !grid.deep && howClean(grid) >= FINISHES_ITSELF_AT && grid.gluedLeft <= grid.gluedTotal * (1 - FINISHES_ITSELF_AT)
 
   function finish(grid) {
     wipeOut(grid)
@@ -380,7 +402,15 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
     }
   }
 
-  const inPockets = () => ({ blessings: { on: [...blessed], day: blessedOn }, practice, energy, carried: { ...carried }, money, kept: [...kept], found: [...found], jobs: { ...jobs }, specials: { owned: [...specials], out: [...out] }, story: knowsStory, day, solved: [...solved], today: { ...today }, trouble: Object.fromEntries([...emergencies].map(([id, each]) => [id, each.save()])), friends: friendship.save(), pocket: pocket.save(), bought: trade.save(), out: meetings.save(), rival: rival.save(), ...perfection.save() })
+  const inPockets = () => ({ blessings: { on: [...blessed], day: blessedOn }, practice, energy, carried: { ...carried }, money, kept: [...kept], found: [...found], jobs: { ...jobs }, specials: { owned: [...specials], out: [...out] }, story: knowsStory, day, solved: [...solved], today: { ...today }, trouble: Object.fromEntries([...emergencies].map(([id, each]) => [id, each.save()])), friends: friendship.save(), pocket: pocket.save(), bought: trade.save(), out: meetings.save(), rival: rival.save(), boss: boss.save(), ...perfection.save() })
+  const stalls = () => [...grids.values()].filter(({ deep }) => deep)
+  // How much of his stall is under fruit, from 0 to 1.
+  function covered() {
+    const all = stalls()
+    return all.reduce((sum, { left }) => sum + left, 0) / Math.max(1, all.reduce((sum, { total }) => sum + total, 0))
+  }
+  const stall = { dirtAt: (id, x, y) => grids.get(id).cells[cellAt(grids.get(id), x, y)], splat: (id, [x, y], reach) => splat(grids.get(id), x, y, reach), tell: announce, win: () => (money += PRIZE), covered, rinse: () => stalls().forEach(rinse) }
+
   const remembered = (some) => Object.fromEntries(some.map(([id, grid]) => [id, remember(grid)]))
 
   return {
@@ -416,7 +446,8 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
         if (!grid.finished) held = press(grid, x, y, spec, amount)
       }
       const cleaned = (before - grid.left) / grid.fine ** 2
-      if (special?.holds !== Infinity) carried[tool] += cleaned
+      if (grid.deep) boss.wiped(cleaned, stall) // juice drips right off, so that never fills anything up
+      else if (special?.holds !== Infinity) carried[tool] += cleaned
       rested = 0
       if (cleaned > HARDLY * dt && !special?.tireless) {
         energy = Math.max(0, energy - dt / (LASTS * (perfection.owns('golden soap') ? GOLDEN : 1) * friendship.lasts() * (today.fed ? FED : 1)))
@@ -443,9 +474,11 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
       const distance = Math.hypot(to[0] - from[0], to[1] - from[1])
       const steps = Math.max(1, Math.ceil(distance / (BELLY.radius / 5)))
       for (let step = 1; step <= steps; step++) press(grid, from[0] + ((to[0] - from[0]) * step) / steps, from[1] + ((to[1] - from[1]) * step) / steps, BELLY, (BELLY.perMeter * distance) / steps)
+      const cleaned = grid.left < before
+      if (grid.deep) boss.wiped((before - grid.left) / grid.fine ** 2, stall)
       if (nearlyDone(grid)) finish(grid)
       speak(grid)
-      return grid.left < before
+      return cleaned
     },
 
     // He sneezes at a surface: soap for everything within reach meters of a spot. Says whether there was anything to soap.
@@ -549,11 +582,13 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
     },
 
     // Time goes by: thrown things fly, the phone rings, and Clean gets his breath back. Nobody calls while the game is paused.
-    pass(dt, { paused = false } = {}) {
+    // busy: something is going on here that nobody should phone in the middle of. A fight goes on, though.
+    pass(dt, { paused = false, busy = false } = {}) {
       tossing.pass(dt)
-      if (!paused) listen(dt)
-      if (!paused && underway() && problems.some(({ id, house }) => id === underway() && house === job?.id) && emergencies.get(underway()).grow(dt, day)) events.push({ type: 'turned', problem: underway() })
-      if (underwater && !paused) scrubAlone(dt)
+      if (!paused && !busy) listen(dt)
+      if (!paused) boss.pass(dt, stall)
+      if (!paused && !busy && underway() && problems.some(({ id, house }) => id === underway() && house === job?.id) && emergencies.get(underway()).grow(dt, day)) events.push({ type: 'turned', problem: underway() })
+      if (underwater && !paused && !busy) scrubAlone(dt)
       if (underwater && rested > 0.4) carried.rag = Math.max(0, carried.rag - (TOOLS.rag.holds * dt) / RINSES_IN)
       settleUp()
       rested += dt
@@ -583,6 +618,15 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
       jobs[id] = 'accepted'
       return true
     },
+
+    // The fruit seller, once he's there: { state, health, covered, panics, tried }, or null. See boss.js. covered: how much of his stall is under fruit, from 0 to 1. tried: whether they ever fought.
+    boss: () => boss.look(jobs, covered()),
+    // Clean tells him to stop it, and he doesn't. Says whether that started anything.
+    fight: () => Boolean(boss.look(jobs, 0)) && boss.fight(),
+    // He walks away from it, or runs. Says whether there was anything to run from.
+    retreat: () => boss.retreat(stall),
+    // A coconut lands on his head. Says whether he felt it.
+    bonk: () => boss.bonk(stall),
 
     // Whether Cleaner drives up to where Clean is working, and why: see rival.js. surface: the part of the job you can see from the street.
     showsUp: (id, surface) => rival.showsUp({ job: jobs[id], washed: howDone(surface), today: day }),

@@ -414,6 +414,33 @@ export function createSound() {
       for (const [times, length, loud] of [[1, 2.6, 0.1], [2.76, 1.7, 0.05], [5.4, 0.9, 0.03]]) tone({ from: 1568 * times, after: 0, length, loud, attack: 0.002 })
       hiss({ hz: 7000, length: 0.03, loud: 0.06, type: 'highpass' })
     },
+    // A pizza wheel through something juicy. high: from 0 to 1.
+    zing(high = Math.random()) {
+      tone({ from: 1500 + high * 900, to: 3100 + high * 700, length: 0.11, loud: 0.045, type: 'triangle' })
+      hiss({ hz: 5200, length: 0.07, loud: 0.09, type: 'highpass' })
+      hiss({ hz: 1100, length: 0.08, loud: 0.12, q: 1.2, after: 0.04 })
+    },
+    // Fruit arrives. near: from 0 to 1.
+    squish(near = 1) {
+      const loud = 0.25 + near * 0.75
+      hiss({ hz: 620 + Math.random() * 300, length: 0.13, loud: 0.2 * loud, q: 0.8 })
+      tone({ from: 260 + Math.random() * 80, to: 85, length: 0.12, loud: 0.17 * loud })
+      tone({ from: 520, to: 230, after: 0.06, length: 0.06, loud: 0.04 * loud, type: 'triangle' })
+    },
+    // A coconut on an orange: two hollow knocks, a wobble, and some birds.
+    bonk() {
+      tone({ from: 560, to: 390, length: 0.1, loud: 0.42, type: 'triangle' })
+      tone({ from: 1120, to: 800, length: 0.05, loud: 0.16 })
+      hiss({ hz: 1700, length: 0.04, loud: 0.3, q: 1.2 })
+      tone({ from: 480, to: 330, after: 0.13, length: 0.09, loud: 0.17, type: 'triangle' })
+      for (let i = 0; i < 6; i++) tone({ from: 190 - i * 12, to: 260 - i * 16, after: 0.1 + i * 0.09, length: 0.09, loud: 0.13 - i * 0.018, type: 'triangle' })
+      for (let i = 0; i < 7; i++) tone({ from: 2300 + (i % 3) * 330, to: 2900 + (i % 2) * 300, after: 0.55 + i * 0.12, length: 0.07, loud: 0.035 })
+    },
+    // One slow slice on a wooden counter.
+    tok() {
+      tone({ from: 330, to: 210, length: 0.06, loud: 0.13, type: 'triangle' })
+      hiss({ hz: 1500, length: 0.03, loud: 0.09, q: 1 })
+    },
     // Three judges. high: from 0 to 1.
     hoot(high = 0.5) {
       const hz = 300 + high * 260

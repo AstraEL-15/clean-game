@@ -1409,7 +1409,7 @@ function tick(dt) {
         // On his first day everybody has advice.
         if (!session.rank() && !stuck && (rubbed += dt) > 4 && !screen.busy && !told.has(`${place.who.name} newbie`)) say(place.who, 'newbie')
         fruitless = gained > 0.00002 ? 0 : fruitless + dt
-        if (was > 0.8 && fruitless > 1.6) {
+        if (was > 0.8 && fruitless > 1.6 && !place.endless) {
           screen.hint('So close! Press <kbd>Q</kbd> to find the last bits', 6)
           fruitless = -8 // leave the hint up a while
         } else if (!stuck && time - lastStuck > 6 && fruitless >= 0 && session.fullness(tool) < 1 && time - lastTired > 9) screen.dismissHint()
@@ -1492,6 +1492,7 @@ function tick(dt) {
       home.calmed()
       continue
     }
+    if (home.fight?.(event)) continue
     if (event.type === 'won') {
       unsaved = 9
       home.won(event)
@@ -1576,7 +1577,7 @@ function tick(dt) {
   else for (const id of crossedOff) home.crossedOff?.(id)
 
   if (free() && (unsaved += dt) > 5) save()
-  session.pass(dt, { paused: !free() || screen.talking || home.staged?.() })
+  session.pass(dt, { paused: !free() || screen.talking, busy: home.staged?.() })
   const things = session.things()
   checkHits(things)
   const job = free() ? handJob(ray) : null
@@ -1640,7 +1641,7 @@ function tick(dt) {
         : restingReach(ray, hit, fits),
     running: running || Boolean(emptying && tool === 'vacuum'),
     full: fullness,
-    carry: Boolean(session.held()),
+    carry: Boolean(session.held() || home.holding),
     weary,
     wobble: settings.wobble,
     bare: session.bare(),
