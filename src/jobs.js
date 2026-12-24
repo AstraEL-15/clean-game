@@ -19,6 +19,9 @@ import { RUNNER, TABLET as STONE, TEMPLE, WEBS } from './templehouse.js'
 import { makeAsh, makeWax, makeWebs, makeWishes } from './templemess.js'
 import { JUSTIN, MR_SLASHER, PATTY, SHEDRICK } from './slasherlines.js'
 import { LID, PATIO, WALL, YARD } from './slasheryard.js'
+import { SLASHER_FRIENDSHIP } from './slasherchats.js'
+import { TREE_HOUSE } from './treehouse.js'
+import { TREE_PROBLEMS } from './treeproblems.js'
 import { makeCoffee, makeCry, makePieces, makePulp } from './tomatoes.js'
 import { across, blobs, cloudy, randomFrom, scratched, smooth, writeInDust } from './messes.js'
 
@@ -449,7 +452,7 @@ export const JOBS = {
     house: { bonus: 50, treasure: 'pearl' },
     perfect: { party: 'Go to the parlor. Bring your knees', prize: 'See who is snoring in Treasure Chester', back: 'AGAIN', all: 'PERFECT' },
     inside: {
-      place: 'aquarium',
+      place: 'aquarium', goIn: 'swim inside', goOut: 'swim out',
       cash: [{ id: 'in the castle', amount: 4 }, { id: 'behind the soup cans', amount: 3 }, { id: 'up his sleeve', amount: 5 }, { id: 'under Wayne', amount: 3 }],
       open() {
         const { floorunder } = JOBS
@@ -539,7 +542,26 @@ export const JOBS = {
       { id: 'laundry', words: 'Pick up the arms and legs. They are WOOL' },
     ],
     words: 'Red, all over the yard',
-    problems: [],
+    problems: TREE_PROBLEMS,
+    friendship: SLASHER_FRIENDSHIP,
+    house: { bonus: 50, treasure: 'spare arm' },
+    perfect: { party: 'Go up to the net. Wear your good boots', prize: 'Shake the spare arm on the trunk', back: 'AGAIN', all: 'PERFECT' },
+    inside: {
+      place: 'treehouse', goIn: 'climb up into the tree', goOut: 'climb down to the yard', out: ['Down you go', 'One hand, one foot, one hand. ...That was not a foot.'],
+      cash: [{ id: 'in the jar of left socks', amount: 3 }, { id: 'in the tooth mug', amount: 4 }, { id: 'inside the gingerbread house', amount: 5 }, { id: 'in the drum', amount: 6 }],
+      open() {
+        const { slasher } = JOBS
+        const more = trouble(slasher)
+        return {
+          ...terms({ ...slasher, cash: this.cash, tasks: [] }),
+          mess: Object.fromEntries(more.map(({ id, made }) => [id, made])),
+          grown: Object.fromEntries(more.filter(({ grown }) => grown).map(({ id, grown }) => [id, grown])),
+          room: TREE_HOUSE,
+          things: [],
+          surfaces: more.map(surfaceOf),
+        }
+      },
+    },
     cash: [{ id: 'in the coin slot', amount: 4 }, { id: 'under Graham', amount: 3 }, { id: "under Hayden's hat", amount: 5 }],
     walk: ["Mr. Slasher's", 'Do not scream. He will think it is a song.'],
     open(seed) {

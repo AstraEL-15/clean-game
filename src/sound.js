@@ -409,6 +409,22 @@ export function createSound() {
     bell: () => [16, 12].forEach((n, i) => tone({ from: note(n, 523.3), after: i * 0.32, length: 0.9, loud: 0.09 })),
     // Turning your back on somebody, out loud.
     huff: () => (hiss({ hz: 1500, length: 0.28, loud: 0.09, q: 0.7 }), tone({ from: 620, to: 300, length: 0.3, loud: 0.06, type: 'square', vowel: [[800, 1.2], [2000, 0.6]] })),
+    // One triangle, hit once, by somebody who waited a very long time for it.
+    ting() {
+      for (const [times, length, loud] of [[1, 2.6, 0.1], [2.76, 1.7, 0.05], [5.4, 0.9, 0.03]]) tone({ from: 1568 * times, after: 0, length, loud, attack: 0.002 })
+      hiss({ hz: 7000, length: 0.03, loud: 0.06, type: 'highpass' })
+    },
+    // Three judges. high: from 0 to 1.
+    hoot(high = 0.5) {
+      const hz = 300 + high * 260
+      tone({ from: hz * 0.9, to: hz, length: 0.12, loud: 0.12, type: 'triangle' })
+      tone({ from: hz * 1.02, to: hz * 0.86, after: 0.17, length: 0.34, loud: 0.14, type: 'triangle' })
+    },
+    // A plug coming out in the middle of a song.
+    unplugged() {
+      tone({ from: 700, to: 38, length: 0.75, loud: 0.17, type: 'sawtooth', vowel: [[520, 1.2], [1100, 0.6]] })
+      hiss({ hz: 4200, length: 0.05, loud: 0.2 })
+    },
     chime: () => [7, 12, 16].forEach((n, i) => tone({ from: note(n, 523.3), after: i * 0.06, length: 0.35, loud: 0.09 })),
 
     // Laundry: a throw, a soft landing, a basket, and a bedsheet snapping flat.

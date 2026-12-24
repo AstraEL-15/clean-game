@@ -1,4 +1,7 @@
 // What everybody says at Mr. Slasher's. He leaves a lot of room between his words, in case somebody wants to run. Plain data, no rules.
+import { SLASHER_AT_HOME } from './treelines.js'
+import { SLASHER_TEMPER } from './slasherchats.js'
+
 const who = (name, pitch, poked, more = {}) => ({ name, pitch, poked, ...more })
 
 // The biggest mop in town, and the quietest.
@@ -48,6 +51,7 @@ export const MR_SLASHER = who('Mr. Slasher', 74, [
   // Once she's out of the ground. He knew. Everybody knew.
   dugUp: ['...You found her. ...I buried her so I could SLEEP. ...She laughs all night. ...She is yours now. ...I am so sorry.'],
   digging: ['...Not there. ...There is nobody there. ...Nobody is laughing.'],
+  ...SLASHER_TEMPER, ...SLASHER_AT_HOME,
   washed: ['...That is cold. ...I am a mop. ...Now I am a WET mop. ...I feel useful.', '...Do behind the ears. ...I have ears. ...Somewhere.'],
 })
 

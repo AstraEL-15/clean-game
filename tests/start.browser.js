@@ -57,5 +57,11 @@ export async function jump(over = {}) {
   finished('floorunder', ['drive', 'glass'], ['drive', 'glass', 'laundry'])
   finished('septic', ['tablet', 'mat', 'rafters'], ['tablet', 'mat', 'laundry', 'rafters'], [1, 2, 3, 4, 5].map((n) => `crumpled wish ${n}`))
   for (const place of ['aquarium', 'slasher', 'treehouse']) localStorage.removeItem(`clean-game ${place}`)
+  if (rest.jobs?.slasher === 'done') finished('slasher', ['slabs', 'shed', 'lid'], ['slabs', 'shed', 'lid', 'laundry'], ['striped sleeve', 'skull sock', 'woolly leg'].flatMap((name) => [`${name} 1`, `${name} 2`]))
   setTimeout(() => location.reload(), 50)
 }
+// Straight into Mr. Slasher's tree. solved: how many of his four problems are done. more: like jump().
+export const upTheTree = (solved = 0, more = {}) => jump({
+  at: 'treehouse', ...more, told: ['slasher welcome', 'treehouse welcome', 'first fall', ...(more.told ?? [])], jobs: { germaphobe: 'done', floorunder: 'done', septic: 'done', slasher: 'done' },
+  solved: [...HERS, ...HIS, ...['the knitting room', 'the tree kitchen', 'under the bed', 'the noise room'].slice(0, solved)],
+})

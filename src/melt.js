@@ -8,7 +8,7 @@ const turn = new THREE.Matrix3()
 
 // What two parts must share to become one. Color, grain and shine don't matter: every corner remembers its own.
 function kind({ material: m, castShadow, receiveShadow }) {
-  if (Array.isArray(m) || m.transparent || !(m.isMeshToonMaterial || m.isMeshBasicMaterial)) return null
+  if (Array.isArray(m) || m.transparent || m.vertexColors || !(m.isMeshToonMaterial || m.isMeshBasicMaterial)) return null
   if (m.isMeshToonMaterial && !/^toon \S+ \S+ 0$/.test(m.customProgramCacheKey())) return null // it has a trick of its own
   return [m.type, m.map?.uuid, m.side, m.emissive?.getHex(), m.emissiveIntensity, castShadow, receiveShadow].join()
 }

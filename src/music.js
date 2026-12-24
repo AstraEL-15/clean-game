@@ -1,5 +1,8 @@
 // The tunes behind the story. Clean and Smudge share one: two voices while they're friends, one voice after.
 export const note = (steps, base = 261.6) => base * 2 ** (steps / 12)
+// Who is still plugged in, for the loudest lullaby in town. By the cabin the plug is in.
+export const BAND = new Set(['den', 'kitchen', 'bedroom', 'stage'])
+export const BANG = 0.46 // seconds between two of his nods
 export const CHORDS = [[0, 4, 7], [9, 12, 16], [5, 9, 12], [7, 11, 14]]
 const OO = [[300, 1.8], [870, 0.8]]
 const BRASS = [[620, 1.5], [1400, 0.9]]
@@ -10,6 +13,9 @@ const _ = null
 const TUNE = [4, 7, 9, 7, 12, _, 11, 9, 7, _, 4, 2, 4, _, _, _, 5, 9, 12, 9, 14, _, 12, 11, 12, _, 7, 9, 7, _, _, _]
 const FRIEND = { 4: 0, 7: 4, 9: 5, 12: 9, 11: 7, 2: -1, 5: 2, 14: 11 } // what the other one sings
 const WALTZ = [11, _, _, 9, 7, _, 4, _, _, 7, _, _, 5, _, _, 9, 12, _, 11, _, _, _, _, _]
+// A very old nursery rhyme. One note is one nod.
+const TWINKLE = [0, 0, 7, 7, 9, 9, 7, _, 5, 5, 4, 4, 2, 2, 0, _, 7, 7, 5, 5, 4, 4, 2, _, 7, 7, 5, 5, 4, 4, 2, _]
+const UNDER = [0, 0, 0, 0, 5, 5, 0, 0, 5, 5, 0, 0, 7, 7, 0, 0, 0, 0, 5, 5, 0, 0, 7, 7, 0, 0, 5, 5, 0, 0, 7, 7]
 const WALK = [
   7, _, 7, 9, 7, _, 4, _, 0, _, 4, _, 7, _, _, _, 9, _, 9, 12, 9, _, 5, _, 7, 9, 7, 5, 2, _, _, _,
   7, _, 7, 9, 7, _, 12, _, 9, _, 12, _, 16, _, _, _, 14, _, 12, 9, 12, _, 9, _, 7, _, 11, _, 12, _, _, _,
@@ -142,6 +148,24 @@ export const createMoods = ({ tone, hiss }) => ({
   } },
 
   // Cotton can dance. So can a sofa.
+  // The same evening, with four plugs in one amplifier.
+  encore: { beat: BANG / 4, play(i, after) {
+    const bang = Math.floor(i / 4)
+    const root = UNDER[bang % 32]
+    const n = TWINKLE[bang % 32]
+    if (BAND.has('den')) {
+      if (i % 2 === 0) tone({ from: 150, to: 40, after, length: 0.12, loud: i % 4 ? 0.15 : 0.26 })
+      if (i % 8 === 4) (hiss({ hz: 1900, length: 0.14, loud: 0.17, after, q: 0.6 }), tone({ from: 240, to: 150, after, length: 0.09, loud: 0.1, type: 'triangle' }))
+      if (i % 2) hiss({ hz: 7800, length: 0.05, loud: 0.034, after, type: 'highpass' })
+      if (i % 64 === 0) hiss({ hz: 5200, length: 0.9, loud: 0.08, after, type: 'highpass' })
+    }
+    if (BAND.has('kitchen')) tone({ from: note(root, 65.4), after, length: 0.1, loud: 0.2, type: 'sawtooth', vowel: FUZZ })
+    if (BAND.has('bedroom') && i % 4 !== 3) for (const up of [0, 7, 12]) tone({ from: note(root + up, 130.8), after, length: i % 4 ? 0.07 : 0.19, loud: i % 4 ? 0.07 : 0.11, type: 'sawtooth', vowel: FUZZ })
+    if (!BAND.has('stage') || i % 4 || n === _) return
+    tone({ from: note(n - 0.5, 523.3), to: note(n, 523.3), after, length: 0.43, loud: 0.11, attack: 0.012, type: 'sawtooth', vowel: BRASS })
+    tone({ from: note(n + 7, 523.3), after, length: 0.4, loud: 0.05, attack: 0.012, type: 'sawtooth', vowel: FUZZ })
+  } },
+
   party: { beat: 0.125, play(i, after) {
     const chord = CHORDS[Math.floor(i / 16) % 4]
     if (i % 4 === 0) tone({ from: 150, to: 44, after, length: 0.15, loud: 0.3 })

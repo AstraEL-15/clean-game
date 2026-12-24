@@ -7,7 +7,7 @@ export const homeOf = (jobs) => (Object.values(jobs).includes('done') ? 'family'
 export const lastCaller = (jobs) => Object.keys(jobs).at(-1) ?? null
 
 // Some houses are two places: the outside, and an inside you can only get to from there.
-const INSIDE = { floorunder: 'aquarium' }
+const INSIDE = { floorunder: 'aquarium', slasher: 'treehouse' }
 // Whose house a place belongs to. Everywhere else is just itself.
 export const houseOf = (place) => Object.keys(INSIDE).find((house) => INSIDE[house] === place) ?? place
 // Every place a house is made of.

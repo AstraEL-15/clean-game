@@ -19,7 +19,7 @@ export const CABINS = {
   stage: { at: [1.85, 7.85, 0.5], wide: 2.5, deep: 2, tall: 1.5, lean: 0.06, roof: 0x7c3f5a },
 }
 
-const branch = (points, thick) => {
+export const branch = (points, thick) => {
   const curve = new THREE.CatmullRomCurve3(points.map((point) => V(...point)))
   const made = new THREE.TubeGeometry(curve, 14, 1, 9)
   const p = made.attributes.position

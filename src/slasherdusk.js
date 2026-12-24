@@ -2,7 +2,7 @@
 import * as THREE from 'three'
 import { BASKET } from './slasherlines.js'
 import { SECRET, YARD } from './slasheryard.js'
-import { Spring, clamp, ease, group, lumpy, mesh, smooth, toon } from './look.js'
+import { Spring, box, clamp, ease, group, lumpy, mesh, smooth, toon } from './look.js'
 import { createMerry } from './merry.js'
 import { eyes, mouth } from './folks.js'
 import { melt, moving, still } from './melt.js'
@@ -136,6 +136,67 @@ export function createMound(add) {
       merry.body.rotation.y = (calm ? 0 : Math.sin(t * 2) * 0.25) + (1 - smooth(0, 1, up)) * 9
       merry.look.forEach((eye) => eye.update(dt, lookAt))
       merry.say.forEach((lips) => (lips.scale.y = 0.28 + open * 0.95))
+    },
+  }
+}
+
+// Mop Top Doom's front door, once he trusts somebody with it. It hangs off the lowest cabin.
+export function createLadder(add, words) {
+  const AT = V(-2.2, 0, -0.98)
+  const [HIGH, LOW] = [3.12, 0.14]
+  const STEPS = 9
+  const wood = toon(0xc98f55, { rim: 0.4, grain: 0.6 })
+  const wool = [0xff8dbb, 0xfff0d2, 0x9a72e0].map((color) => toon(color, { rim: 0.5, grain: 0.7 }))
+  const each = (HIGH - LOW) / STEPS
+  const rungs = Array.from({ length: STEPS }, (_, i) => moving(group(
+    mesh(lumpy(new THREE.CylinderGeometry(0.035, 0.035, 0.62, 9).rotateZ(Math.PI / 2), 0.008, 16), wood),
+    ...[-1, 1].map((side) => mesh(lumpy(new THREE.CylinderGeometry(0.024, 0.024, each, 8).translate(0, each / 2, 0), 0.006, 20), wool[i % 3], [side * 0.27, 0, 0])),
+  )))
+  const board = words.board(0.62, 0.36, [['UP', 92], ['not a trap', 44]], '#e0304a', '#fff6da')
+  const sign = moving(group(board, mesh(box(0.68, 0.42, 0.04, 0.02), wood, [0, 0, -0.026])))
+  sign.position.set(0, 0.02, 0.07)
+  rungs[3].add(sign)
+  const root = moving(group(...rungs))
+  root.position.set(AT.x, HIGH, AT.z)
+  add(root)
+  let out = 0 // from 0, all rolled up, to 1
+  let goal = 0
+  let sways = 0
+  const pose = (t, calm) => {
+    const long = out * STEPS
+    rungs.forEach((rung, i) => {
+      // Whatever isn't out yet is a roll at the end of what is.
+      const free = Math.min(i + 1, long)
+      const rolled = i + 1 > long
+      const turn = (i + 1 - long) * 1.25
+      const r = 0.05 + 0.018 * (i + 1 - long)
+      rung.position.set(0, -free * each - (rolled ? Math.sin(turn) * r + 0.02 : 0), rolled ? 0.06 + Math.cos(turn) * r : 0)
+      rung.scale.y = rolled ? 0.12 : 1
+      const wave = calm ? 0 : Math.sin(t * 1.4 - i * 0.35) * 0.012 * (i + 1) * (0.25 + sways)
+      rung.position.x = rolled ? 0 : wave * 0.5
+      rung.rotation.z = rolled ? 0 : wave * 0.5
+    })
+    sign.visible = out > 0.5
+  }
+  pose(0, true)
+  return {
+    root, at: AT, box: new THREE.Box3(V(AT.x - 0.42, 0, AT.z - 0.16), V(AT.x + 0.42, 2.7, AT.z + 0.16)), top: V(AT.x, 2.75, AT.z + 0.1),
+    get down() { return goal === 1 },
+    // Right away. now: whether it's down.
+    show(now) {
+      out = goal = now ? 1 : 0
+      pose(0, true)
+    },
+    showAll: () => (sign.visible = true),
+    unroll: () => (goal = 1),
+    swings: () => (sways = 2.4),
+    update(dt, t, calm) {
+      if (out < goal) {
+        out = Math.min(goal, out + dt * 0.95)
+        if (out === goal) sways = 2.4
+      }
+      sways = Math.max(0, sways - sways * dt * 0.9)
+      if (goal) pose(t, calm)
     },
   }
 }

@@ -10,7 +10,7 @@ const wait = (game, seconds) => { for (let i = 0; i < seconds * 60; i++) game.pa
 const within = (job) => ({ ...job, ...job.inside })
 // Who he has already worked for by the time this job comes up, and what they let him keep.
 const EARNED = { septic: ['spray', 'vacuum', 'washer'], slasher: ['spray', 'vacuum', 'duster'] }
-const toolsFor = (job) => [...job.lends, ...(job.inside ? ['spray', 'vacuum', job.needs] : EARNED[job.id] ?? [])]
+const toolsFor = (job) => [...job.lends, ...(EARNED[job.id] ?? []), ...(job.inside ? ['spray', 'vacuum', job.needs] : [])]
 const open = (job, seed, more) => createSession({ practice: 3, problems: PROBLEMS, houses: HOUSES, ...job.open(seed), ...more })
 
 // Goes over a whole surface in rows with one tool.

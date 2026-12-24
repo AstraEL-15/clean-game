@@ -203,6 +203,7 @@ export function createClean(scene, camera) {
   let hugging = 0 // from 0 to 1: how much both arms are round something big
   let riding = false // sitting in something with wheels
   const eye = V() // where his eyes were, and how far they still have to go after he hopped on or off
+  let peak = 0 // how high up he was before he came down
   const leap = V()
   let leaping = 0
   let showing = 0 // from 0 to 1: how far his left palm is up in front of him
@@ -324,6 +325,7 @@ export function createClean(scene, camera) {
     // Into the picture for a moment, so it's all ready once he needs it.
     showAll: () => (lance.visible = buddy.visible = riders.plain.body.visible = riders.evil.body.visible = true),
     cheer: () => (cheer = 2.4),
+    get cheering() { return cheer > 0 },
     jab: () => (jab = 1),
     // Sends the right hand to a spot and back. had: whether it left with the rag. done(): it's there.
     visit(at, had, done, seconds = 0.5) {
@@ -370,6 +372,7 @@ export function createClean(scene, camera) {
     // full: how dirty the held tool is, from 0 to 1. bare: his rag is in the wash.
     // show: he's looking at something on his left palm.
     // ride: { at, speed, lean, rattle, grip } while he sits in something that moves by itself. grip: what his right hand holds on to.
+    // stands: he's standing up in it, or hanging on it. other: what his left hand holds on to.
     // hug(): asked every frame while he has something big in his arms. Says where on it each hand goes, and which way it faces.
     update(dt, { walk, wipe, aimAt, reach, running, hosing, buddy: speaking = null, full, bare, hug, carry, show, ride, weary, scrubbing, calm, wobble, onStep, onLand, onBump }) {
       time += dt
@@ -396,6 +399,7 @@ export function createClean(scene, camera) {
         body.copy(ride.at)
         velocity.set(0, 0, 0)
         grounded = true
+        peak = body.y
       }
       const swims = Boolean(water) && !ride
       if (swims) {
@@ -425,22 +429,25 @@ export function createClean(scene, camera) {
         keepOutOfThings()
         // Nobody who drifts up through a cloud should be yanked on top of it.
         const floor = ground(body.x, body.z, light.on && !grounded ? body.y - 0.34 : body.y)
-        if (grounded && body.y - floor < 0.4) body.y = floor // glides up and down stairs
+        if (grounded && body.y - floor < 0.4) peak = body.y = floor // glides up and down stairs
         else {
           if (grounded) velocity.y = 0 // the floor ran out
           grounded = false
           velocity.y = light.fall(velocity.y, h)
           body.y = Math.max(floor, body.y + velocity.y * h)
-          const roof = light.on && top ? top(body.x, body.z) - EYES : Infinity
+          const roof = top ? top(body.x, body.z, body.y) - EYES : Infinity
           if (body.y > roof) {
             body.y = roof
             velocity.y = Math.min(0, velocity.y)
           }
+          peak = Math.max(peak, body.y)
           if (body.y <= floor && velocity.y <= 0) {
             dip.speed -= 1.3
             grounded = true
             velocity.y = 0
-            onLand()
+            const fell = peak - floor
+            peak = floor
+            onLand(fell)
           }
         }
       }
@@ -465,7 +472,7 @@ export function createClean(scene, camera) {
       const sway = calm ? 0 : bob
 
       const breath = calm ? 0 : Math.sin(time * 3.4) * 0.011 * droop // puffing a bit
-      const tall = ride ? SITTING : swims ? BODY.below : mix(EYES, ON_BELLY, slide.low)
+      const tall = ride && !ride.stands ? SITTING : swims ? BODY.below : mix(EYES, ON_BELLY, slide.low)
       // The water never quite leaves him alone.
       strokes += swimming * dt * 1.7
       const float = swims && !calm ? Math.sin(time * 1.05) * 0.016 + Math.sin(time * 0.62 + 1) * 0.009 : 0
@@ -598,8 +605,9 @@ export function createClean(scene, camera) {
           turn.setFromRotationMatrix(toTarget)
         }
 
-        if (main && ride && leaping < 0.5) {
-          goal.copy(ride.grip)
+        const holds = ride && (main ? ride.grip : ride.other)
+        if (holds && leaping < 0.5) {
+          goal.copy(holds)
           turn.copy(camera.quaternion).multiply(tiltTurn.setFromEuler(wheel))
         }
         if (main && handing) goal.lerp(errand.at, handing)
@@ -625,10 +633,10 @@ export function createClean(scene, camera) {
         place.x = ease(place.x, goal.x, hold, dt)
         place.y = ease(place.y, goal.y, hold, dt)
         place.z = ease(place.z, goal.z, hold, dt)
-        if (main && ride && !leaping) place.copy(goal) // at that speed, a hand that's a bit late is a hand that's gone
+        if (holds && !leaping) place.copy(goal) // at that speed, a hand that's a bit late is a hand that's gone
         hand.position.copy(place)
         hand.quaternion.slerp(turn, 1 - Math.exp(-26 * dt))
-        arm.pose(held ? 0.3 + 0.35 * hugging : main && ride ? 1.3 : spraying(main) ? (lance.visible ? 1.3 : 0.95) + kick - 0.8 * joy : holding(main) ? 1.35 : main ? 0.55 - 0.35 * contact - 0.3 * joy : 0.32 - 0.3 * joy - 0.2 * jab + 1.05 * Math.max(carrying, reaching > 0.9 && !flat ? 1 : 0) * (1 - flick) - 0.3 * flat, time, 0.05 + 0.4 * joy + 0.25 * flat)
+        arm.pose(held ? 0.3 + 0.35 * hugging : holds ? 1.3 : spraying(main) ? (lance.visible ? 1.3 : 0.95) + kick - 0.8 * joy : holding(main) ? 1.35 : main ? 0.55 - 0.35 * contact - 0.3 * joy : 0.32 - 0.3 * joy - 0.2 * jab + 1.05 * Math.max(carrying, reaching > 0.9 && !flat ? 1 : 0) * (1 - flick) - 0.3 * flat, time, 0.05 + 0.4 * joy + 0.25 * flat)
 
         const wrist = V(0, 0, 0.115).applyQuaternion(hand.quaternion).add(place)
         const shoulder = camera.position.clone().addScaledVector(right, side * 0.3).addScaledVector(forward, -0.05)

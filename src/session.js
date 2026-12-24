@@ -431,6 +431,19 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
       return grid.left < before
     },
 
+    // One very high note at one surface. Everything sticky on it lets go. Says whether there was anything to let go.
+    highNote(surface) {
+      const grid = grids.get(surface)
+      if (!grid || grid.finished || !friendship.can('loosens')) return false
+      let found = false
+      grid.glued.forEach((glued, i) => {
+        if (!glued || !grid.cells[i]) return
+        found = true
+        grid.foam[i] = 1
+      })
+      return found
+    },
+
     // The live dirt picture, for drawing only.
     dirtPicture(surface) {
       const { cols, rows, cells, foam, lines } = grids.get(surface)

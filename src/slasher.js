@@ -5,7 +5,7 @@ import { LID, OUTSIDE, PATIO, SECRET, TREE, WALL, YARD } from './slasheryard.js'
 import { CLEAN } from './story.js'
 import { JOBS } from './jobs.js'
 import { clamp, smooth } from './look.js'
-import { createBasketCase, createDusk, createMound } from './slasherdusk.js'
+import { createBasketCase, createDusk, createLadder, createMound } from './slasherdusk.js'
 import { createHousehold } from './folks.js'
 import { createIggy, createSlasherGarden } from './slashergarden.js'
 import { createLaundry } from './laundry.js'
@@ -13,7 +13,7 @@ import { createNooks, inReach } from './nooks.js'
 import { createPatch } from './patch.js'
 import { createSlasherDay } from './slasherday.js'
 import { createWords } from './townland.js'
-import { leadsTo } from './homes.js'
+import { leadsTo, wantedBy } from './homes.js'
 import { melt } from './melt.js'
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
@@ -47,6 +47,7 @@ export function createSlasherPlace(game) {
   iggy.note.visible = iggy.letter.visible = false // he has been read
   household.add({ who: IGGY, body: iggy.body, center: V(1.62, 0.25, OUTSIDE.maxZ - 0.55), radius: 0.36, top: 0.95, look: iggy.look, say: [iggy.lips], onPoke: () => sound.thud(0.3) })
   const mound = createMound(add)
+  const ladder = createLadder(add, words3d)
   melt(scene)
   const nooks = createNooks(game, household.nooks)
 
@@ -64,6 +65,8 @@ export function createSlasherPlace(game) {
 
   const accepted = () => Boolean(session().jobs()[JOB.id])
   const done = () => session().jobs()[JOB.id] === 'done'
+  // Whether there's something to do up in the tree.
+  const inside = () => done() && wantedBy(session(), JOB.id) && (session().perfect(JOB.id) || !session().doneForToday())
   const equipped = () => game.equipped(JOB.id)
   const dug = () => session().specials().includes(JOB.hides)
   const spotless = (id) => session().cleanliness(id) === 1
@@ -148,6 +151,7 @@ export function createSlasherPlace(game) {
     man.body.kick(2)
     const { doing } = man
     chatted = 4
+    if (inside() && !leaving) return (say(MR_SLASHER, 'comeUp'), screen.hint(words.inside, 9))
     say(MR_SLASHER, !equipped() ? 'noWater' : Math.random() < 0.62 && MR_SLASHER[doing] ? doing : done() ? 'chat' : 'waiting')
     if (!done()) screen.hint(whatNow(), 9)
   }
@@ -269,7 +273,7 @@ export function createSlasherPlace(game) {
   }
 
   const withWater = (hint) => (equipped() ? hint : words.noWater)
-  const whatNow = () => words.next[next()] ?? words.allDone
+  const whatNow = () => (inside() ? words.inside : words.next[next()] ?? words.allDone)
   const water = () => withWater('Water! Press <kbd>5</kbd> for the power washer')
   const words = {
     fresh: { title: "Mr. Slasher's", blurb: '', go: 'Go in' },
@@ -287,10 +291,11 @@ export function createSlasherPlace(game) {
       slabs: '<b style="color:#4df2ff">Blue</b>: power washer.', shed: '<b style="color:#4df2ff">Blue</b>: power washer.',
       lid: '<b style="color:#4df2ff">Blue</b>: rag.', laundry: '<b style="color:#ff9d52">Orange</b>: press E.',
     },
-    pick: 'Everything is done here. For now',
+    inside: 'There is a <b>rope ladder</b> now, on the left side of the tree. Look at it and press <kbd>E</kbd>',
+    get pick() { return inside() ? words.inside : 'Everything is done here. For now' },
     tomorrow: 'That is enough for one day. Go home and get some sleep',
     get nothing() { return this.allDone },
-    get allDone() { return dug() ? 'Not one drop of red. Follow the arrow to the gate, or press <kbd>R</kbd> to get everything dirty again for fun' : 'Not one drop of red. You could go home... but something behind the tree is GIGGLING' },
+    get allDone() { return inside() ? words.inside : dug() ? 'Not one drop of red. Follow the arrow to the gate, or press <kbd>R</kbd> to get everything dirty again for fun' : 'Not one drop of red. You could go home... but something behind the tree is GIGGLING' },
     full: { rag: 'Your rag is FILTHY. Rinse it in <b>Bert Bath</b>, the one with the ducks', vacuum: 'The vacuum is STUFFED. Empty it at the next house', duster: 'The duster is all cobweb. Shake it out at the next house' },
     takeRag: 'Your rag is still in the wash. There are clean ones in every house',
     goes: { basket: 'toss it in Basket Case' },
@@ -322,6 +327,11 @@ export function createSlasherPlace(game) {
     blocks: (y) => YARD.blocks(y),
     start: { x: 0.3, z: 5.5, yaw: 0, pitch: 0.02 },
     arrive: { x: 0.3, z: 5.5, yaw: 0, pitch: 0.02 },
+    // Down the ladder, or in by the gate.
+    arriveFrom: (from) => (from === JOB.inside.place ? { x: ladder.at.x, z: ladder.at.z + 0.75, yaw: Math.PI, pitch: 0 } : { x: 0.3, z: 5.5, yaw: 0, pitch: 0.02 }),
+    get ways() {
+      return [{ box: this.door.box, to: this.leadsTo }, { box: ladder.box, to: () => (ladder.down ? leadsTo(JOB.id, session().jobs(), 'hatch') : null) }]
+    },
     door: { box: new THREE.Box3(V(-1.2, 0, OUTSIDE.maxZ - 0.1), V(1.2, 1.4, OUTSIDE.maxZ + 0.25)), top: V(0, 1.45, OUTSIDE.maxZ - 0.1) },
     chores: {
       ...game.choresFrom(places),
@@ -334,9 +344,11 @@ export function createSlasherPlace(game) {
       for (const place of Object.values(places)) place.showAll()
       man.showAll()
       mound.showAll()
+      ladder.showAll()
       garden.arms.visible = garden.machine.cup.visible = garden.tomatoes.last.visible = man.pulp.visible = man.shears.root.visible = true
     },
     hideAgain() {
+      ladder.show(done())
       garden.tomatoes.last.visible = man.pulp.visible = man.shears.root.visible = garden.machine.cup.visible = false
       garden.arms.visible = spotless('laundry')
       mound.off()
@@ -355,12 +367,21 @@ export function createSlasherPlace(game) {
           man.life.settle(done() ? ['knit', 'sing', 'ducks', 'hug', 'coffee'][session().day() % 5] : 'sing')
           man.jump()
           garden.arms.visible = spotless('laundry')
+          ladder.show(done())
           mound.show(dug() ? 3 : 0)
           mound.off()
         },
       }
     },
-    arrived() {
+    arrived(from) {
+      if (from === JOB.inside.place) {
+        sound.thud(0.25)
+        ladder.swings()
+        leaving = !inside()
+        say(MR_SLASHER, 'cameDown')
+        return screen.hint(inside() ? words.inside : 'Solid ground! Follow the arrow to the gate', 9)
+      }
+      if (inside()) return (say(MR_SLASHER, 'comeUp'), screen.hint(words.inside, 14))
       if (accepted() && game.firstTime('slasher welcome')) return welcome()
       say(MR_SLASHER, done() ? 'chat' : equipped() ? 'hello' : 'noWater')
       if (!done()) screen.hint(whatNow(), 12)
@@ -401,11 +422,17 @@ export function createSlasherPlace(game) {
         if (long < 0.4) return 0.2
         return stroll([near, near.clone().lerp(goal, 0.5).add(V(0.02, 0, 0.02)), goal], clamp(long / 2.1, 0.8, 3.2)) + 0.2
       }
-      screen.converse([() => 0.6, comes, ...MR_SLASHER.paying.map((step) => acts[step] ?? line(step))], {
+      const unrolls = () => {
+        ladder.unroll()
+        sound.creak()
+        sound.whoosh()
+        return 1.5
+      }
+      screen.converse([() => 0.6, comes, ...MR_SLASHER.paying.map((step) => acts[step] ?? line(step)), unrolls, line(MR_SLASHER.ladder[0])], {
         now: false,
         onEnd() {
           release()
-          leaving = dug()
+          leaving = dug() && !inside()
           man.pulp.visible = false
           ripe = wiping = null
           garden.scared = false
@@ -443,6 +470,7 @@ export function createSlasherPlace(game) {
     jolt: () => man.body.kick(3),
     guide() {
       if (screen.talking) return null
+      if (inside() && !leaving) return ladder.top
       if (seeking > 0 && next() === 'shed') return V(WALL.x + 0.3, 2.9, WALL.z)
       if (seeking > 0 && next() === 'lid') return V(LID.x, 2.9, LID.z + 0.2)
       if (Math.hypot(clean.body.x, clean.body.z - OUTSIDE.maxZ) < 1.6) leaving = false
@@ -467,9 +495,10 @@ export function createSlasherPlace(game) {
       const news = man.update(dt, time, { loud: near, world, mouth, visitor: clean.body, held: chatted > 0 || (screen.talking && mouth.speaker === MR_SLASHER), stay: null, pinned: show })
       for (const { type, habit } of news) if (type === 'meets' && !screen.busy && game.free()) say(MR_SLASHER, man.life.arrived && MR_SLASHER[habit] ? habit : 'hello', false)
       pulpUpdate(dt)
+      ladder.update(dt, time, still)
       mound.update(dt, time, { calm: still, lookAt }, mouth.speaker === MERRY ? mouth.open : 0)
       wool.update(dt, { things, hand: clean.freeHandAt, yaw: clean.look.yaw, aimed: job?.grabs, bedTop: 99, pileAt: () => 0, calm: still })
     },
-    parts: { man, mound, garden, household, basket, wool, places, dig, welcome, chat, get show() { return show } },
+    parts: { man, mound, ladder, garden, household, basket, wool, places, dig, welcome, chat, get show() { return show } },
   }
 }

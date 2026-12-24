@@ -13,6 +13,9 @@ import { createFamilyPlace } from './family.js'
 import { createGermaphobePlace } from './germaphobe.js'
 import { createFloorunderPlace } from './floorunder.js'
 import { createAquariumPlace } from './aquarium.js'
+import { createHighNote } from './highnote.js'
+import { createSpareArm } from './sparearm.js'
+import { createTreehousePlace } from './trunkydory.js'
 import { createTownPlace } from './town.js'
 import { createShopPlace } from './shop.js'
 import { createSlasherPlace } from './slasher.js'
@@ -46,13 +49,14 @@ const reaction = (who) => (tool === 'washer' && !who.washed ? 'sprayed' : REACTI
 const FAR = 5.2 // meters that the water still has some strength left
 const FULL_WORD = { rag: 'dirty', vacuum: 'full', duster: 'full' }
 // Every place there is, by the name it's saved under. He starts in the first one.
-const PLACES = { room: createBackRoom, family: createFamilyPlace, germaphobe: createGermaphobePlace, floorunder: createFloorunderPlace, aquarium: createAquariumPlace, septic: createTemplePlace, slasher: createSlasherPlace, town: createTownPlace, shop: createShopPlace }
+const PLACES = { room: createBackRoom, family: createFamilyPlace, germaphobe: createGermaphobePlace, floorunder: createFloorunderPlace, aquarium: createAquariumPlace, septic: createTemplePlace, slasher: createSlasherPlace, treehouse: createTreehousePlace, town: createTownPlace, shop: createShopPlace }
 // What the way to somewhere looks like, if nobody there is paying him.
 const WALKS = {
   home: ['Home', "You didn't touch a single railing. She'd be proud."],
   family: ['Home', 'It smells like lemons. It gets fizzier. Somebody is at the window.'],
   room: ['The laundromat', 'You can hear Bin-jamin complaining through the door.'],
   aquarium: ["Inside Mr. Floorunder's", 'Breathe in. Hold it. No, longer than that.'],
+  treehouse: ["Up in Mr. Slasher's tree", 'Do not look down. ...You looked. Everybody looks.'],
   out: ['Up you go', 'Shake yourself off. Not on HIM.'],
   shop: ["Sir Plus's shop", 'A bell rings. Then nine more bells ring. He bought a lot of bells.'],
 }
@@ -191,6 +195,7 @@ const game = {
   },
   choose: (next) => choose(next),
   waterer: () => waterer(),
+  wearArm: () => spare.wear(true),
   // Clean can hold something else again.
   handsFree: () => clean.hold(tool),
   // Where something would hit that comes out of a hose: { ray, far, someone }. far: until the first wall, floor or piece of furniture.
@@ -228,6 +233,11 @@ function roomAhead() {
 const haul = createHaul(game, crew, roomAhead)
 // What people gave him for later.
 const blessing = (game.blessing = createBlessing(game))
+const highNote = (game.highNote = createHighNote(game, (reach) => {
+  const hit = lookedAt(gazeRay(), reach)
+  return hit && { id: hit.id, place: home.places[hit.id], at: home.places[hit.id].toWorld(hit.spot) }
+}))
+const spare = createSpareArm(crew, camera)
 const treats = (game.treats = createTreats(game, { crew, holding: () => tool, take: () => choose('rag') }))
 // Whatever he has in both his arms: a bin, or something this place gave him. { holding, hug(), press(), release(), leave() }
 // job(ray): what E does with it. drag: how much it slows him down, 0 to 1.
@@ -261,6 +271,7 @@ function enter(name, { through = false, pockets } = {}) {
   haul.reset()
   jet.reset()
   blessing.stop()
+  highNote.stop()
   home?.leave?.()
   home?.scene.remove(crew)
   const from = at
@@ -311,6 +322,7 @@ function begin(setup) {
   screen.golden(session.treasures().includes('golden soap'))
   screen.wise(session.treasures().includes('pearl'))
   screen.holy((clean.light.halo = session.treasures().includes('spare halo')))
+  spare.wear(session.treasures().includes('spare arm'))
   screen.longer(session.powers().includes(SECOND_WIND.name))
   if (!session.tools().includes(tool)) choose('rag')
   game.showTools()
@@ -514,7 +526,7 @@ function setOff(to) {
   stopScrubbing()
   keys.clear()
   sound.door()
-  const words = houseOf(at) === to && at !== to ? WALKS.out : to === 'town' ? [TOWN, pick(OUTINGS, outings++)] : JOBS[to]?.walk ?? WALKS[to === 'room' && homeOf(session.jobs()) === 'room' ? 'home' : to]
+  const words = houseOf(at) === to && at !== to ? JOBS[to].inside.out ?? WALKS.out : to === 'town' ? [TOWN, pick(OUTINGS, outings++)] : JOBS[to]?.walk ?? WALKS[to === 'room' && homeOf(session.jobs()) === 'room' ? 'home' : to]
   trip = { to, from: at, time: 0, there: false, words }
 }
 function travel(dt) {
@@ -603,7 +615,7 @@ function doorJob(ray) {
   for (const { box, to: leads } of home.ways ?? [{ box: home.door.box, to: home.leadsTo }]) {
     const to = leads()
     if (!to || !ray.intersectBox(box, doorway) || doorway.distanceTo(ray.origin) > Math.min(2.4, sight(ray) + 0.2)) continue
-    return { words: houseOf(to) !== to ? 'swim inside' : houseOf(at) === to ? 'swim out' : to === 'town' ? 'go out into town' : to === homeOf(session.jobs()) ? 'go home' : to === 'room' ? 'go to the laundromat' : `go into ${JOBS[to]?.place ?? WALKS[to][0]}`, run: () => setOff(to) }
+    return { words: houseOf(to) !== to ? JOBS[houseOf(to)].inside.goIn : houseOf(at) === to ? JOBS[to].inside.goOut : to === 'town' ? 'go out into town' : to === homeOf(session.jobs()) ? 'go home' : to === 'room' ? 'go to the laundromat' : `go into ${JOBS[to]?.place ?? WALKS[to][0]}`, run: () => setOff(to) }
   }
   return null
 }
@@ -685,7 +697,7 @@ function lookedAt(ray, reach) {
   let best = null
   const far = sight(ray)
   for (const [id, place] of Object.entries(home.places)) {
-    const spot = ['dust', 'fog'].includes(place.mess) ? place.aim(ray, reach) : place.mess === 'grime' ? place.aim(ray, tool === 'washer' ? FAR : 2.6) : place.aim(ray)
+    const spot = ['dust', 'fog'].includes(place.mess) ? place.aim(ray, reach ?? (tool === 'rag' ? 2.6 + spare.further : undefined)) : place.mess === 'grime' ? place.aim(ray, tool === 'washer' ? FAR : 2.6) : place.aim(ray)
     if (!spot) continue
     const along = place.toWorld(spot).distanceTo(ray.origin)
     if (place.patch && layout.furniture.some((solid) => !solid.water && ray.intersectBox(solid, wallAt) && wallAt.distanceTo(ray.origin) < along - 0.2)) continue // there's something in front of it, and it isn't water
@@ -1020,6 +1032,7 @@ addEventListener('keydown', (event) => {
   if (event.code === 'KeyC') bellySlide()
   if (event.code === 'KeyE') useHand()
   if (event.code === 'KeyF') treats.use()
+  if (event.code === 'KeyH' && !home.riding) highNote.use()
   if (event.code === 'KeyB' && !screen.talking) blessing.use(houseOf(at), JOBS[houseOf(at)]?.place)
   if (event.code === 'Tab') nextProblem()
   if (event.code === 'KeyP') screen.talking && !onCall ? screen.hurry() : answer()
@@ -1062,7 +1075,7 @@ function gazeRay() {
   return raycaster.ray
 }
 
-function pokeTarget(ray, reach = 2.9) {
+function pokeTarget(ray, reach = 2.9 + spare.further) {
   let best = null
   const far = Math.min(reach, sight(ray) + 0.25) // people stand right up against walls
   for (const thing of home.pokeables) {
@@ -1569,7 +1582,8 @@ function tick(dt) {
       sound.drip()
       particles.bubbles(spot.copy(clean.body).setY(clean.body.y + 0.3), 4, 0.5)
     },
-    onLand: () => {
+    onLand: (fell) => {
+      if (home.falls?.(fell, keys.has('Space'))) return
       sound.thud(0.22)
       if (!calm) home.jolt()
     },
@@ -1586,6 +1600,8 @@ function tick(dt) {
   haul.update(dt)
   treats.update(dt, { calm, lookAt: camera.position })
   blessing.update(dt)
+  highNote.update(dt)
+  spare.update(dt, { calm, time, cheers: clean.cheering, busy: Boolean(ride) || Boolean(clean.sliding) || scrub.on })
   camera.getWorldDirection(world.gaze)
   world.lookAt.copy(wipe ? wipe.at : running ? clean.tip : camera.position)
   const nozzle = running && (home.water || clean.tip.y - clean.body.y < 0.3) ? clean.tip : null

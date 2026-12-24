@@ -39,6 +39,10 @@ export function createHousehold(root) {
         },
       })
       if (hides) nooks.push({ restless() {}, ...hides, who })
+      folk.shake = (hard) => {
+        squash.speed -= hard
+        look.forEach((eye) => eye.kick(0, hard * 2.4))
+      }
       folk.update = (dt, t, world) => {
         const tall = clamp(squash.update(dt), 0.7, 1.3)
         const fat = 1 + (1 - tall) * 0.4
@@ -50,6 +54,8 @@ export function createHousehold(root) {
       folks.push(folk)
       return folk
     },
+    // Everybody jumps at once. hard: how much.
+    shake: (hard) => folks.forEach((folk) => folk.shake(hard)),
     talk: (speaker, open) => folks.forEach((folk) => (folk.talking = folk.who.name === speaker?.name ? open : 0)),
     update: (dt, t, world) => folks.forEach((folk) => folk.update(dt, t, world)),
   }
