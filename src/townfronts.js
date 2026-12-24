@@ -1,7 +1,7 @@
 // The front gates of everybody Clean can visit, now or one day, as you see them from the street.
 // Everything is built with the gate at 0, 0 and the street on the +z side.
 import * as THREE from 'three'
-import { COLORS, box as rounded, group, lumpy, mesh, painting, toon } from './look.js'
+import { COLORS, box as rounded, group, mesh, painting, toon } from './look.js'
 import { facade as familyFront } from './familyyard.js'
 import { facade as herFront, pump } from './garden.js'
 import { FAMILY_HOUSE, OUTSIDE as FAMILY } from './familyhouse.js'
@@ -9,6 +9,7 @@ import { HER_HOUSE, OUTSIDE as HERS } from './herhouse.js'
 import { Heap } from './stage.js'
 import { eyes } from './folks.js'
 import { paint } from './townhouses.js'
+import { createSlasherTree } from './slashertree.js'
 import { stripes } from './yard.js'
 
 // There's a whole town of these, and most of it is far away: half as round is round enough.
@@ -281,15 +282,23 @@ export const FRONTS = {
     const lantern = () => group(mesh(box(0.3, 0.3, 0.3, 0.06), paint(0xfff2a0)), mesh(new THREE.ConeGeometry(0.32, 0.22, 4).rotateY(Math.PI / 4), paint(0x2fae8f), [0, 0.25, 0]))
     return { root: group(temple, path(0xe9e0d0, 1.4, 4), mesh(new THREE.TorusGeometry(0.6, 0.07, 10, 30), paint(0xe0603c), [3.8, 1.1, -2]), mesh(tube(0.5, 0.5, 0.1).rotateX(Math.PI / 2), paint(0xffc21a, { rim: 0.8 }), [3.8, 1.1, -2]), gate(0xe0603c, lantern, 0xfff3d6, words.board(1.02, 0.5, [['BREATHE IN', 78], ['(carefully)', 64]], '#fffaf0', '#1f7f66'))), fences: [fence({ left, right, deep, plank: plank(0.34, 0.9), step: 0.4, colors: [0xfff3d6, 0xf6e6c4] })] }
   },
-  // Looks scary. Look at the curtains, though.
+  // Looks scary. Look at the curtains, though. The same tree as behind the gate, and nearly the same yard.
   slasher(words, { left, right, deep }) {
-    const log = paint(0x6b4a3c, { grain: 0.5 })
-    const cabin = group(...Array.from({ length: 6 }, (_, i) => mesh(tube(0.3, 0.3, 6, 16).rotateZ(Math.PI / 2), log, [0, 0.25 + i * 0.52, 0])), mesh(box(5.7, 3, 4, 0.05), paint(0x54382d), [0, 1.5, -2.1]), mesh(new THREE.ConeGeometry(4.6, 2.4, 4).rotateY(Math.PI / 4).scale(1, 1, 0.86), paint(0x3d2f55), [0, 4.3, -1.7]), mesh(box(1.1, 2.1, 0.1, 0.04), paint(0x3d2f55), [0, 1.05, 0.32]),
-      ...[-1.9, 1.9].flatMap((x) => [mesh(box(1.1, 1, 0.08, 0.03), paint(0xffd98a, { emissive: 0xffa83a, emissiveIntensity: 0.4 }), [x, 1.75, 0.3]), ...[-1, 1].map((side) => mesh(box(0.34, 1.04, 0.1, 0.08), paint(0xff9dc8), [x + side * 0.4, 1.75, 0.34]))]), mesh(tube(0.3, 0.36, 1.8, 14), paint(0x8b7b8f), [1.6, 5, -2]))
-    cabin.position.set(0.8, 0, -5)
-    const skull = () => mesh(ball(0.15, 1, 1.1, 1), paint(0xf4efe6)) // it's an egg. It says EGG on the back
-    const stump = group(mesh(tube(0.42, 0.5, 0.6, 18), log, [0, 0.28, 0]), mesh(tube(0.38, 0.38, 0.02, 18), paint(0xe0b98a), [0, 0.59, 0]), mesh(tube(0.03, 0.03, 0.8, 8), paint(0xc98f55), [0.1, 0.95, 0], [0, 0, -0.4]), mesh(box(0.3, 0.2, 0.05, 0.03), paint(COLORS.chrome, { rim: 0.8 }), [-0.02, 0.66, 0], [0, 0, -0.4]))
-    stump.position.set(-3, 0, -2.4)
-    return { root: group(cabin, stump, mesh(lumpy(ball(0.5, 1, 0.8, 1), 0.03, 4), paint(0xff9dc8), [3.6, 0.3, -1.6]), gate(0x3d2f55, skull, 0x54382d, words.board(1.02, 0.5, [['GO AWAY', 92], ['(please)', 60]], '#f4efe6', '#3d2f55'))), fences: [fence({ left, right, deep, plank: plank(0.26, 1.15), step: 0.5, colors: [0x6b5a72, 0x5d4d66, 0x7a6883] })] }
+    const tree = createSlasherTree()
+    tree.scale.setScalar(0.86)
+    tree.position.set(0, 0, -6)
+    const [plum, dark, roof] = [paint(0x7f65a3), paint(0x3d2f55), paint(0x3f7c6a)]
+    const help = words.board(2.5, 1.25, [['HELP', 100]], '#7f65a3', '#ff3b4e')
+    help.position.set(0, 1.15, 1.02)
+    const shed = group(mesh(box(3, 2, 2, 0.05), plum, [0, 1, 0]), ...[-1, 1].map((side) => mesh(box(3.4, 0.12, 1.5, 0.04), roof, [0, 2.36, side * 0.58], [side * 0.62, 0, 0])), help)
+    shed.position.set(-5.9, 0, -5.2)
+    shed.rotation.y = 0.35
+    const coffin = group(mesh(box(1.2, 2.1, 0.5, 0.12), paint(0x5b3f8f, { rim: 0.6 }), [0, 1, 0]), mesh(box(0.8, 1.3, 0.05, 0.03), paint(0xffc93f), [0, 1, 0.26]), ...[-1, 1].map((side) => mesh(ball(0.1), paint(0xffffff), [side * 0.17, 1.85, 0.24])), ...[-1, 1].map((side) => mesh(ball(0.05), dark, [side * 0.17, 1.84, 0.33])))
+    coffin.position.set(3.6, 0, -5.6)
+    coffin.rotation.y = -0.3
+    const bed = group(mesh(box(2, 0.34, 1.6, 0.05), paint(0x9a6a50), [0, 0.15, 0]), ...Array.from({ length: 9 }, (_, i) => mesh(ball(0.13), paint([0xf0402f, 0xff8f26, 0xe64a8c][i % 3], { rim: 0.8 }), [((i % 3) - 1) * 0.6, 0.55 + (i % 2) * 0.3, (Math.floor(i / 3) - 1) * 0.45])), ...[-0.6, 0, 0.6].map((x) => mesh(tube(0.03, 0.03, 1.1, 6), paint(0x4fae5a), [x, 0.6, 0])))
+    bed.position.set(-5.6, 0, -2)
+    const head = () => group(mesh(ball(0.17, 1, 1.1, 1), paint(0xf4efe6)), ...[-1, 1].map((side) => mesh(ball(0.045), dark, [side * 0.06, 0.03, 0.145]))) // it's an egg. It says EGG on the back
+    return { root: group(tree, shed, coffin, bed, gate(0x3d2f55, head, 0x54382d, words.board(1.02, 0.5, [['GO AWAY', 92], ['(please)', 60]], '#f4efe6', '#3d2f55'))), fences: [fence({ left, right, deep, plank: plank(0.28, 1.2), step: 0.46, colors: [0x7a6593, 0x6b5a86, 0x8a74a4] })] }
   },
 }

@@ -17,6 +17,9 @@ import { SEPTIC_FRIENDSHIP } from './septicchats.js'
 import { SEPTIC_PROBLEMS } from './septicproblems.js'
 import { RUNNER, TABLET as STONE, TEMPLE, WEBS } from './templehouse.js'
 import { makeAsh, makeWax, makeWebs, makeWishes } from './templemess.js'
+import { JUSTIN, MR_SLASHER, PATTY, SHEDRICK } from './slasherlines.js'
+import { LID, PATIO, WALL, YARD } from './slasheryard.js'
+import { makeCoffee, makeCry, makePieces, makePulp } from './tomatoes.js'
 import { across, blobs, cloudy, randomFrom, scratched, smooth, writeInDust } from './messes.js'
 
 // --- Ms. Germaphobe: a cotton swab who lives in a soap bubble ---
@@ -514,6 +517,43 @@ export const JOBS = {
           { id: 'mat', width: RUNNER.width, height: RUNNER.height, mess: 'crumbs', fine: 70, dirt: mess.mat.dirt, lines: HALL_LINES.mat },
           { id: 'rafters', width: WEBS.width, height: WEBS.height, mess: 'cobwebs', up: 3.9, fine: 60, dirt: mess.rafters.dirt, lines: HALL_LINES.rafters }, // up: from a cloud
           ...more.map(surfaceOf),
+        ],
+      }
+    },
+  },
+  slasher: {
+    id: 'slasher',
+    who: MR_SLASHER,
+    after: Infinity, // he throws a rock. See homes.js
+    place: "Mr. Slasher's",
+    list: "Mr. Slasher's list",
+    pays: 80,
+    lends: [],
+    needs: 'washer',
+    lacking: 'You need a power washer',
+    hides: 'bloody washer', // somewhere out there, for whoever digs. See specials.js
+    tasks: [
+      { id: 'slabs', words: 'Wash the red off the patio. It is TOMATO' },
+      { id: 'shed', words: 'Wash the shed. Then read it AGAIN' },
+      { id: 'lid', words: 'Wipe the coffin. He makes coffee' },
+      { id: 'laundry', words: 'Pick up the arms and legs. They are WOOL' },
+    ],
+    words: 'Red, all over the yard',
+    problems: [],
+    cash: [{ id: 'in the coin slot', amount: 4 }, { id: 'under Graham', amount: 3 }, { id: "under Hayden's hat", amount: 5 }],
+    walk: ["Mr. Slasher's", 'Do not scream. He will think it is a song.'],
+    open(seed) {
+      const mess = { slabs: makePulp(seed, PATIO), shed: makeCry(seed, WALL), lid: makeCoffee(seed, LID) }
+      return {
+        ...terms(this),
+        mess,
+        grown: {},
+        room: YARD,
+        things: makePieces(seed),
+        surfaces: [
+          { id: 'slabs', width: PATIO.width, height: PATIO.height, mess: 'grime', fine: 40, dirt: mess.slabs.dirt, lines: PATTY.whileCleaning },
+          { id: 'shed', width: WALL.width, height: WALL.height, mess: 'grime', fine: 50, up: 0.3, dirt: mess.shed.dirt, lines: SHEDRICK.whileCleaning },
+          { id: 'lid', width: LID.width, height: LID.height, up: 0.4, fine: 120, dirt: mess.lid.dirt, sticky: mess.lid.sticky, lines: JUSTIN.whileCleaning },
         ],
       }
     },

@@ -6,6 +6,7 @@ import { EMPTY, LITTERALLY, NEIGHBORS, SOMEBODY, WAGGLES } from './townlines.js'
 import { FILLERS, PLACES, PLAZA, POND, STANDS, TOWN, TUB, WATER, bounded, createGuide, doorstep, ground, inset, onRunway, onStreet, standsAt, toSolids } from './townmap.js'
 import { FRONTS } from './townfronts.js'
 import { CALLS, JOBS } from './jobs.js'
+import { createAirmail } from './airmail.js'
 import { createEncounters } from './encounters.js'
 import { createFeelings } from './feelings.js'
 import { createGadget } from './geeps.js'
@@ -116,6 +117,19 @@ export function createTownPlace(game) {
   // --- Whoever is out and about ---
   const people = createEncounters(game, { root: scene, words: words3d, ground, top: (who) => knocks.find(({ mail }) => mail === who).top })
   folk.pokeables.push(people.pokeable)
+  // And whoever comes out of the sky.
+  const rock = createAirmail(game, {
+    words: words3d, ground,
+    free: (x, z) => inset(x, z) < -TUB.lip - 1 && Math.hypot(x - POND.x, z - POND.z) > POND.radius + 1 && !solids.some((solid) => x > solid.minX - 0.6 && x < solid.maxX + 0.6 && z > solid.minZ - 0.6 && z < solid.maxZ + 0.6),
+    onRead() {
+      setGoal(whereTo())
+      hello = 3
+      quiet = 8
+      screen.hint(plainly(), 14)
+    },
+  })
+  add(rock.root)
+  folk.pokeables.push(rock.pokeable)
 
   // --- Where to ---
   let met = false
@@ -389,11 +403,13 @@ export function createTownPlace(game) {
       for (const { open, shut } of shutters) open.visible = shut.visible = true
       people.showAll()
       seals.showAll()
+      rock.showAll()
     },
     hideAgain() {
       gadget.root.visible = met
       openUp()
       people.hideAgain()
+      rock.reset()
       seals.show(session().blessed())
     },
     leave() {
@@ -448,6 +464,7 @@ export function createTownPlace(game) {
         // Nobody else on the very first trip: he has enough to look at, and something is beeping.
         if (met && cameFrom) people.outing({ from: cameFrom, goal, knows: { family: game.visited('family'), shop: game.visited('shop') } })
         people.put()
+        rock.reset()
         cameFrom = null
       },
     }),
@@ -513,6 +530,7 @@ export function createTownPlace(game) {
       const { x, z } = clean.body
       if (here && !adopted && Math.hypot(wagon.x - x, wagon.z - z) < 11) return puppy.center.clone().setY(puppy.top)
       if (!met && Math.hypot(binSpot.x - x, binSpot.z - z) < 9) return binSpot.clone().setY(litterally.top)
+      if (rock.lies) return rock.top()
       const bell = people.door()
       if (goal && left !== null && left < 13 && !bell) return door
       if (bell) return bell
@@ -523,6 +541,8 @@ export function createTownPlace(game) {
       if (screen.talking) return { words: 'go on', run: screen.hurry }
       if (!met && ray.distanceToPoint(litterally.center) < 0.65 && litterally.center.distanceTo(ray.origin) < 2.5) return { words: 'look in the bin', run: dig }
       if (here && !adopted && ray.distanceToPoint(puppy.center) < 0.75 && puppy.center.distanceTo(ray.origin) < 3) return { words: 'adopt the wagon', run: adopt }
+      const mail = rock.hand(ray)
+      if (mail) return mail
       const there = doorAt(ray)
       if (there && (there.who || !letsIn(there.id, jobs()))) return { words: people.expects(there.mail) ? 'deliver the parcel' : 'ring the bell', run: () => knock(there) }
       if (there) return null
@@ -650,6 +670,7 @@ export function createTownPlace(game) {
       }
 
       // --- Everybody ---
+      if (rock.update(dt, { may: met && free && !screen.busy && hello <= 0, speed: wagon.mode === 'ridden' ? wagon.speed : 0, toward: PLACES.slasher, mouth })) quiet = 5
       seals.update(time, { calm }, particles)
       if (people.update(dt, time, { calm, mouth, free, quiet: hello > 0 || !met })) quiet = 7
       folk.talk(mouth.speaker, mouth.open)
@@ -678,7 +699,7 @@ export function createTownPlace(game) {
         sun.target.position.copy(seen).addScaledVector(toward, 2)
       }
     },
-    parts: { folk, people, wagon, waggles, puppy, get adopted() { return adopted }, gadget, feelings, land, heavens, front, get goal() { return goal }, get left() { return left }, get hop() { return hop }, get met() { return met }, dig },
+    parts: { rock, folk, people, wagon, waggles, puppy, get adopted() { return adopted }, gadget, feelings, land, heavens, front, get goal() { return goal }, get left() { return left }, get hop() { return hop }, get met() { return met }, dig },
   }
   // The light of the day, or of the end of it.
   function paint() {

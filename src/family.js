@@ -14,7 +14,7 @@ import { createKeepsakes } from './keepsakes.js'
 import { createMirror } from './mirror.js'
 import { createParents } from './familyday.js'
 import { box, group, mesh, toon } from './look.js'
-import { leadsTo, letterFor, wantedBy, worksFor } from './homes.js'
+import { leadsTo, letterFor, thrownBy, wantedBy, worksFor } from './homes.js'
 import { LETTERS } from './letters.js'
 import { SNACK_TIME } from './snacks.js'
 
@@ -141,6 +141,7 @@ export function createFamilyPlace(game) {
     if (jobs()[id] === 'accepted') return `You have a job at ${JOBS[id].place}! Go out of the front gate and into town`
     const left = waiting().length
     if (left) return `${left} ${left === 1 ? 'problem' : 'problems'} left at ${JOBS[id].place}. ${session().chosen() ? 'Go' : 'Press <kbd>Tab</kbd> to pick one, then go'} out of the front gate`
+    if (thrownBy(jobs())) return 'Nobody needs you right now. Go for a <b>walk in town</b>! It is lovely out. Mind your head'
     return 'Nobody needs you right now. Enjoy it! Somebody always calls'
   }
 

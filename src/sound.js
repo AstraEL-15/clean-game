@@ -535,6 +535,41 @@ export function createSound() {
       tone({ from: 210, to: 330, length: 0.1, loud: 0.2, attack: 0.01, type: 'sawtooth', vowel: [[320, 1.6], [800, 0.7]] })
       tone({ from: 330, to: 170, after: 0.1, length: 0.42, loud: 0.22, type: 'sawtooth', vowel: [[320, 1.6], [760, 0.7]] })
     },
+    // Somebody in a glass, having the time of her life.
+    cackle() {
+      tone({ from: 520, to: 760, length: 0.14, loud: 0.247, type: 'sawtooth', vowel: [[800, 1.5], [2500, 0.9]] })
+      for (let i = 0; i < 7; i++) {
+        const hz = 900 - i * 62 + (i % 2) * 40
+        tone({ from: hz * 1.16, to: hz * 0.9, after: 0.16 + i * 0.092, length: 0.075, loud: 0.247 - i * 0.008, type: 'sawtooth', vowel: [[780, 1.5], [2400, 0.9]] })
+      }
+      tone({ from: 480, to: 940, after: 0.86, length: 0.2, loud: 0.171, type: 'sawtooth', vowel: [[420, 1.5], [2700, 0.8]] })
+    },
+    // A very big man, singing to his vegetables. Low, so nothing bursts.
+    croon() {
+      ;[[-12, 0, 0.9], [-9, 0.95, 0.45], [-7, 1.42, 0.45], [-5, 1.9, 1.5]].forEach(([n, after, length]) => {
+        tone({ from: note(n - 0.4, 130.8), to: note(n, 130.8), after, length, loud: 0.15, attack: 0.09, type: 'sawtooth', vowel: [[290, 1.9], [780, 0.6]] })
+        tone({ from: note(n, 131.6), after, length, loud: 0.05, attack: 0.14, type: 'triangle' })
+      })
+    },
+    // The small one. It isn't small.
+    highNote() {
+      const o = [[460, 1.8], [1050, 1.1], [2700, 0.8]]
+      tone({ from: 392, to: 1046, length: 0.42, loud: 0.221, attack: 0.05, type: 'sawtooth', vowel: o })
+      for (let i = 0; i < 12; i++) tone({ from: i % 2 ? 1075 : 1018, to: i % 2 ? 1018 : 1075, after: 0.4 + i * 0.088, length: 0.105, loud: 0.204 + i * 0.004, attack: 0.012, type: 'sawtooth', vowel: o })
+      tone({ from: 2093, after: 0.7, length: 0.8, loud: 0.037, attack: 0.3 })
+    },
+    // Air mail, still on its way down.
+    incoming(seconds) {
+      tone({ from: 1900, to: 420, length: seconds, loud: 0.075, attack: 0.12 })
+      tone({ from: 1915, to: 428, length: seconds, loud: 0.035, attack: 0.2, type: 'triangle' })
+    },
+    // And there it is.
+    delivery() {
+      tone({ from: 118, to: 36, length: 0.42, loud: 0.5 })
+      hiss({ hz: 260, length: 0.3, loud: 0.5, q: 0.6 })
+      hiss({ hz: 1800, length: 0.09, loud: 0.3, q: 0.6 })
+      for (let i = 0; i < 5; i++) tone({ from: 760 - i * 90, to: 300, after: 0.16 + i * 0.075, length: 0.045, loud: 0.07, type: 'triangle' }) // gravel
+    },
     // Something golden, coming down on something clean.
     bless() {
       ;[0, 4, 7, 11, 14, 19].forEach((n, i) => tone({ from: note(n, 262), after: i * 0.09, length: 2.4 - i * 0.2, loud: 0.062, attack: 0.05, type: 'triangle' }))

@@ -15,6 +15,7 @@ import { createFloorunderPlace } from './floorunder.js'
 import { createAquariumPlace } from './aquarium.js'
 import { createTownPlace } from './town.js'
 import { createShopPlace } from './shop.js'
+import { createSlasherPlace } from './slasher.js'
 import { createTemplePlace } from './temple.js'
 import { CAR, howFar } from './wares.js'
 import { homeOf, houseOf, letsIn, placesOf, wakesUpAt, worksFor } from './homes.js'
@@ -25,6 +26,7 @@ import { LENS, createClean } from './clean.js'
 import { createParticles } from './particles.js'
 import { createJet } from './jet.js'
 import { PIERRE } from './shoplines.js'
+import { MERRY } from './slasherlines.js'
 import { createSound } from './sound.js'
 import { createScreen } from './screen.js'
 import { createCinema } from './cinema.js'
@@ -44,7 +46,7 @@ const reaction = (who) => (tool === 'washer' && !who.washed ? 'sprayed' : REACTI
 const FAR = 5.2 // meters that the water still has some strength left
 const FULL_WORD = { rag: 'dirty', vacuum: 'full', duster: 'full' }
 // Every place there is, by the name it's saved under. He starts in the first one.
-const PLACES = { room: createBackRoom, family: createFamilyPlace, germaphobe: createGermaphobePlace, floorunder: createFloorunderPlace, aquarium: createAquariumPlace, septic: createTemplePlace, town: createTownPlace, shop: createShopPlace }
+const PLACES = { room: createBackRoom, family: createFamilyPlace, germaphobe: createGermaphobePlace, floorunder: createFloorunderPlace, aquarium: createAquariumPlace, septic: createTemplePlace, slasher: createSlasherPlace, town: createTownPlace, shop: createShopPlace }
 // What the way to somewhere looks like, if nobody there is paying him.
 const WALKS = {
   home: ['Home', "You didn't touch a single railing. She'd be proud."],
@@ -188,6 +190,7 @@ const game = {
     clean.owns(kept, session.kind)
   },
   choose: (next) => choose(next),
+  waterer: () => waterer(),
   // Clean can hold something else again.
   handsFree: () => clean.hold(tool),
   // Where something would hit that comes out of a hose: { ray, far, someone }. far: until the first wall, floor or piece of furniture.
@@ -658,14 +661,14 @@ function choose(next) {
 }
 
 // He has two of some tools: a normal one, and one there's only one of. The same key again swaps them.
-const SWAPPED = { plain: 'Your own, normal one. Nobody will look twice', blessed: 'The BLESSED one. It glows. People notice that' }
+const SWAPPED = { plain: 'Your own, normal one. Nobody will look twice', blessed: 'The BLESSED one. It glows. People notice that', evil: 'Bloody Merry! She is LOUD, and she looks like TROUBLE. People notice that' }
 function other() {
   const kind = session.swap(tool)
   if (!kind) return
   stopScrubbing()
   clean.trade()
   game.showTools()
-  sound[kind === 'plain' ? 'pop' : 'chime']()
+  sound[{ plain: 'pop', blessed: 'chime', evil: 'cackle' }[kind]]()
   screen.hint(SWAPPED[kind], 4)
 }
 
@@ -1173,13 +1176,15 @@ function hose(ray, hit, someone, spot) {
   water.to.copy(ray.origin).addScaledVector(ray.direction, far)
 }
 const overhead = (place) => place.normal?.([0, 0]).y < -0.5
+// Whoever makes the water: she's on his back if he took her out, and can't keep quiet either.
+const waterer = () => (session.kind('washer') === 'evil' ? MERRY : PIERRE)
 // Pierre can't keep quiet while he's working.
 let hosed = 0 // seconds of it
 let nextWord = 2 // and when he has something to say again
 function pierreWorks(dt) {
   hosed += dt
   if (hosed < nextWord || screen.busy) return
-  say(PIERRE, nextWord < 3 ? 'start' : 'working', false)
+  say(waterer(), nextWord < 3 ? 'start' : 'working', false)
   nextWord = hosed + 12 + Math.random() * 10
 }
 // Whoever gets wet has something to say about it.
@@ -1546,7 +1551,7 @@ function tick(dt) {
   const mouth = screen.update(dt)
   clean.update(dt, {
     walk, ride, wipe: hosing ? null : wipe, scrubbing: speed > 0.2, calm,
-    hosing, buddy: mouth.speaker?.name === PIERRE.name && session.tools().includes('washer') ? mouth.open : null,
+    hosing, buddy: mouth.speaker?.name === waterer().name && session.tools().includes('washer') ? mouth.open : null,
     aimAt: tool === 'washer' ? water.to : tool === 'spray' && free() ? (hit ? home.places[hit.id].toWorld(hit.spot) : ray.origin.clone().addScaledVector(ray.direction, 2.2)) : null,
     reach: wipe ? { at: wipe.at, grounded: true, above: wipe.normal?.y < -0.5 }
       : emptying ? { at: emptying.into.mouth.clone().setY(emptying.into.mouth.y + 0.3 + (calm ? 0 : 0.05 * Math.sin(time * 38))), grounded: false }
@@ -1577,7 +1582,7 @@ function tick(dt) {
     },
   })
   if (clean.sliding) swab(dt)
-  jet.update(dt, { on: hosing, from: clean.nozzle(), to: water.to, normal: water.hits ? water.normal : null, calm })
+  jet.update(dt, { on: hosing, from: clean.nozzle(), to: water.to, normal: water.hits ? water.normal : null, calm, broad: session.kind('washer') === 'evil' ? 1.63 : 1 })
   haul.update(dt)
   treats.update(dt, { calm, lookAt: camera.position })
   blessing.update(dt)

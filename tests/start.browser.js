@@ -56,6 +56,6 @@ export async function jump(over = {}) {
   })
   finished('floorunder', ['drive', 'glass'], ['drive', 'glass', 'laundry'])
   finished('septic', ['tablet', 'mat', 'rafters'], ['tablet', 'mat', 'laundry', 'rafters'], [1, 2, 3, 4, 5].map((n) => `crumpled wish ${n}`))
-  localStorage.removeItem('clean-game aquarium')
+  for (const place of ['aquarium', 'slasher', 'treehouse']) localStorage.removeItem(`clean-game ${place}`)
   setTimeout(() => location.reload(), 50)
 }

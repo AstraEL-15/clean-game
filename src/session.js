@@ -637,7 +637,7 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
       out.add(name)
       return true
     },
-    // What people see when he holds a tool: 'plain' or 'blessed'. swap: puts one away and gets the other. Says which one that is, or null if there's only one.
+    // What people see when he holds a tool: 'plain', 'blessed' or 'evil'. swap: puts one away and gets the other. Says which one that is, or null if there's only one.
     kind: (tool) => inUse(tool)?.kind ?? 'plain',
     swap(tool) {
       const name = specialFor(tool)

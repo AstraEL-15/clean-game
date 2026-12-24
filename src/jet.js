@@ -13,18 +13,18 @@ const NOISE2 = /* glsl */ `
 const paint = (uniforms, fragment) => new THREE.ShaderMaterial({
   uniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide,
   vertexShader: 'varying vec2 vAt; void main() { vAt = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-  fragmentShader: `varying vec2 vAt; uniform float uTime, uFront, uBack, uLong; ${NOISE2} void main() { ${fragment}\n#include <colorspace_fragment>\n }`,
+  fragmentShader: `varying vec2 vAt; uniform float uTime, uFront, uBack, uLong, uRed; ${NOISE2} void main() { ${fragment}\n#include <colorspace_fragment>\n }`,
 })
 
 export function createJet(crew, particles) {
-  const uniforms = { uTime: { value: 0 }, uFront: { value: 0 }, uBack: { value: 0 }, uLong: { value: 1 } }
+  const uniforms = { uTime: { value: 0 }, uFront: { value: 0 }, uBack: { value: 0 }, uLong: { value: 1 }, uRed: { value: 0 } }
   // Streaks that rush away from him, thinner toward the end.
   const water = paint(uniforms, `
     float along = vAt.y * uLong;
     float streak = noise2(vec2(vAt.x * 16., along * 1.6 - uTime * 17.)) * .6 + noise2(vec2(vAt.x * 40., along * 3. - uTime * 26.)) * .4;
     float body = smoothstep(.3 + .28 * vAt.y, .52 + .2 * vAt.y, streak);
     float there = smoothstep(uFront, uFront - .06, vAt.y) * smoothstep(uBack - .02, uBack + .05, vAt.y);
-    gl_FragColor = vec4(mix(vec3(.45, .82, .98), vec3(1.), smoothstep(.45, .75, streak)), (.2 + .7 * body) * there * (1. - .35 * vAt.y));`)
+    gl_FragColor = vec4(mix(mix(vec3(.45, .82, .98), vec3(1., .42, .5), uRed), vec3(1.), smoothstep(.45, .75, streak)), (.2 + .7 * body) * there * (1. - .35 * vAt.y));`)
   const cone = (from, to) => {
     const made = new THREE.Mesh(new THREE.CylinderGeometry(to, from, 1, 22, 10, true).translate(0, 0.5, 0), water)
     made.frustumCulled = false
@@ -39,7 +39,7 @@ export function createJet(crew, particles) {
     float edge = .62 + .2 * noise2(vec2(angle * 3., uTime * 9.)) + .12 * noise2(vec2(angle * 9., uTime * 14.));
     float ring = smoothstep(edge, edge - .12, away) * smoothstep(edge - .55, edge - .1, away);
     float fizz = smoothstep(.45, .7, noise2(p * 7. - normalize(p + .001) * uTime * 6.));
-    gl_FragColor = vec4(mix(vec3(.7, .93, 1.), vec3(1.), ring), smoothstep(edge, edge - .1, away) * (.35 * fizz + .75 * ring));`))
+    gl_FragColor = vec4(mix(mix(vec3(.7, .93, 1.), vec3(1., .66, .7), uRed), vec3(1.), ring), smoothstep(edge, edge - .1, away) * (.35 * fizz + .75 * ring));`))
   foam.renderOrder = 4
   foam.frustumCulled = false
   for (const each of [stream, foam]) {
@@ -60,8 +60,9 @@ export function createJet(crew, particles) {
     // Whether the water is hitting something right now.
     get lands() { return front >= long && back < long * 0.5 },
     parts: [stream, foam],
+    // broad: how much wider than normal, for whoever has the other one. That one's pink.
     // on: he's holding the trigger. from: the nozzle. to: what it's aimed at. normal: which way that faces, or null if it's nothing at all.
-    update(dt, { on, from, to, normal, calm }) {
+    update(dt, { on, from, to, normal, calm, broad = 1 }) {
       time += dt
       if (on) {
         if (back) front = back = 0
@@ -81,7 +82,8 @@ export function createJet(crew, particles) {
       if (front > long || this.lands) front = long
       stream.position.copy(from)
       stream.quaternion.setFromUnitVectors(UP, way.normalize())
-      const wide = clamp(goal / 2, 0.35, 1.15)
+      const wide = clamp(goal / 2, 0.35, 1.15) * broad
+      uniforms.uRed.value = broad > 1 ? 0.8 : 0
       stream.scale.set(wide, long, wide)
       uniforms.uTime.value = calm ? time * 0.35 : time
       uniforms.uFront.value = front / long + (this.lands ? 0.1 : 0)

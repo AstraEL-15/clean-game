@@ -48,6 +48,27 @@ const TOWEL = outline((s) => {
   s.lineTo(-0.17, 0.24)
 })
 
+// Knitted by somebody with very big hands. From a distance they look like something else.
+const SLEEVE = outline((s) => {
+  s.moveTo(-0.075, 0.3)
+  s.lineTo(0.075, 0.3)
+  s.quadraticCurveTo(0.055, 0.05, 0.05, -0.13)
+  s.quadraticCurveTo(0.13, -0.14, 0.125, -0.2) // the thumb
+  s.quadraticCurveTo(0.1, -0.23, 0.062, -0.2)
+  s.quadraticCurveTo(0.07, -0.34, 0, -0.34)
+  s.quadraticCurveTo(-0.075, -0.33, -0.058, -0.16)
+  s.quadraticCurveTo(-0.055, 0.05, -0.075, 0.3)
+})
+const LEG = outline((s) => {
+  s.moveTo(-0.095, 0.3)
+  s.lineTo(0.095, 0.3)
+  s.quadraticCurveTo(0.07, 0, 0.055, -0.17)
+  s.quadraticCurveTo(0.19, -0.2, 0.19, -0.27)
+  s.quadraticCurveTo(0.17, -0.33, 0.02, -0.32)
+  s.quadraticCurveTo(-0.075, -0.3, -0.055, -0.16)
+  s.quadraticCurveTo(-0.065, 0, -0.095, 0.3)
+})
+
 // Puffy cloth lying flat, with soft wrinkles.
 function cloth(shape, size, wrinkle = 0.016) {
   let geometry = new THREE.ExtrudeGeometry(shape, { depth: 0.012, bevelEnabled: true, bevelSize: 0.014, bevelThickness: 0.014, bevelSegments: 3, curveSegments: 8 })
@@ -73,6 +94,8 @@ const PATTERNS = {
   dots: '1. - smoothstep(.24, .28, length(fract(vLocal.xz * 11.) - .5))',
   hearts: 'heart((fract(vLocal.xz * vec2(9., 9.)) - .5) * vec2(3.1, -3.1))',
   print: 'step(.42, fract(vLocal.z * 46.)) * step(.3, fract(sin(floor(vLocal.z * 46.) * 7.3) * 9. + atan(vLocal.y, vLocal.x) * 2.4)) * step(.05, abs(vLocal.z)) * .75', // yesterday's news, in very small letters
+  knit: 'step(.5, fract(vLocal.z * 7.)) * .92 + .16 * step(.5, fract(vLocal.z * 42. + abs(fract(vLocal.x * 21.) - .5) * 2.)) - .08',
+  skulls: 'skull((fract(vLocal.xz * 9.) - .5) * vec2(1., -1.))',
   bands: 'step(.27, abs(vLocal.z)) * step(abs(vLocal.z), .31)',
 }
 function fabric(color, second = 0xffffff, pattern = 'plain') {
@@ -84,6 +107,7 @@ function fabric(color, second = 0xffffff, pattern = 'plain') {
       shader.uniforms.uFound = found
       shader.fragmentShader = shader.fragmentShader
         .replace('void main() {', `uniform float uFound;
+          float skull(vec2 p) { float bone = max(step(length(p - vec2(0., .06)), .3), step(abs(p.x), .17) * step(abs(p.y + .22), .12)); float holes = max(step(length(vec2(abs(p.x) - .12, p.y - .05)), .085), step(abs(p.x), .02) * step(abs(p.y + .27), .07)); return bone * (1. - holes); }
           float heart(vec2 p) { p.y += .2; float k = dot(p, p) - .75; return step(k * k * k, p.x * p.x * p.y * p.y * p.y); }
           void main() {`)
         .replace('#include <color_fragment>', `#include <color_fragment>
@@ -158,6 +182,9 @@ export const LOOKS = {
   pillow: () => [pillowGeometry(), fabric(0xfffaf0, 0x9be4e8, 'dots')],
   'soggy newspaper': () => [rolled(), fabric(0xe9e4d2, 0x6f7480, 'print')],
   'crumpled wish': () => [crumpled(), fabric(0xffd84a, 0xff5f93, 'dots')],
+  'striped sleeve': () => [cloth(SLEEVE, 1.1), fabric(0xff5f93, 0xfff3d6, 'knit')],
+  'skull sock': () => [cloth(SOCK, 1.5), fabric(0x3a2a5e, 0xffffff, 'skulls')],
+  'woolly leg': () => [cloth(LEG, 1.1), fabric(0x7ed9b0, 0x8c5bd6, 'knit')],
   'suspicious tissue': () => [crumpled(), fabric(0xffffff, 0xc9efa0, 'dots')],
 }
 

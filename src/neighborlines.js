@@ -4,9 +4,7 @@ import { CORNELIUS } from './kitchenfire.js'
 import { LEMOM, SODA_POP } from './story.js'
 import { SIR_PLUS } from './shoplines.js'
 import { AUNTIE_SEPTIC } from './septiclines.js'
-
-// The biggest mop there is. He has never hurt anybody, and nobody ever waits long enough to find that out.
-export const MR_SLASHER = { name: 'Mr. Slasher', pitch: 74, poked: ['...That was my belly. ...It is okay. ...Do it again?', 'Careful. My hair is a mop. I mean it. I AM a mop.', '...Everybody runs. You poke. ...You are nice.'] }
+import { MR_SLASHER } from './slasherlines.js'
 
 export const SPEAKERS = { germaphobe: GERMAPHOBE, cornelius: CORNELIUS, lemom: LEMOM, soda: SODA_POP, sirplus: SIR_PLUS, septic: AUNTIE_SEPTIC, slasher: MR_SLASHER }
 

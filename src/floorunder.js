@@ -6,7 +6,6 @@ import { FLOUNDER_HOUSE, OUTSIDE } from './flounderhouse.js'
 import { FRONT, createFishTank } from './fishtank.js'
 import { JOBS } from './jobs.js'
 import { LOOKS, createLaundry } from './laundry.js'
-import { PIERRE } from './shoplines.js'
 import { clamp, group, mesh, painting, smooth, toon } from './look.js'
 import { createBin } from './bin.js'
 import { createFlounder } from './flounder.js'
@@ -518,7 +517,7 @@ export function createFloorunderPlace(game) {
     tomorrow: () => screen.hint(words.tomorrow, 7),
     crossedOff(id) {
       screen.add(FLOORUNDER, FLOORUNDER.taskDone[id][0])
-      if (id === 'drive') game.add(PIERRE, 'done')
+      if (id === 'drive') game.add(game.waterer(), 'done')
     },
     paid() {
       meeting = true

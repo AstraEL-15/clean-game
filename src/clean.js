@@ -8,6 +8,7 @@ import { createSlide } from './slide.js'
 import { createLightness } from './lightness.js'
 import { createDuster, createLance, createSprayBottle, createVacuum } from './tools.js'
 import { createGood } from './goods.js'
+import { createMerry } from './merry.js'
 
 const EYES = 1.36
 const SITTING = 1.04 // the same, in a wagon
@@ -159,14 +160,17 @@ export function createClean(scene, camera) {
   bottle.visible = false
   arms[0].hand.add(rag, bottle)
   const NOZZLE = V(0, 0.135, -0.19)
-  const { lance, nozzle: tipOfIt, update: aimLance } = createLance()
+  const { lance, nozzle: tipOfIt, update: aimLance, redden } = createLance()
   lance.position.set(0, -0.045, -0.03)
   lance.visible = false
   arms[0].hand.add(lance)
   // The rest of the power washer rides on his back, and looks over his shoulder when it has something to say.
-  const pierre = createGood('power washer')
-  const buddy = group(pierre.body)
-  pierre.body.scale.setScalar(0.44)
+  const riders = { plain: createGood('power washer'), evil: createMerry() }
+  let rider = riders.plain
+  const buddy = group(...Object.values(riders).map(({ body }) => body))
+  riders.plain.body.scale.setScalar(0.44)
+  riders.evil.body.scale.setScalar(0.42)
+  riders.evil.body.visible = false
   buddy.visible = false
   scene.add(buddy)
   let peeking = 0
@@ -290,6 +294,10 @@ export function createClean(scene, camera) {
       sprayBottle.dress(kept.includes('spray'))
       longTools.vacuum.dress(kept.includes('vacuum'))
       longTools.duster.bless(kind('duster') === 'blessed')
+      const evil = kind('washer') === 'evil'
+      redden(evil)
+      rider = evil ? riders.evil : riders.plain
+      for (const each of Object.values(riders)) each.body.visible = each === rider
     },
     // The hand goes down and comes back with the other one of the same tool.
     trade: () => (swap = 1),
@@ -314,7 +322,7 @@ export function createClean(scene, camera) {
     // Where the water comes out.
     nozzle: () => lance.localToWorld(tipOfIt.clone()),
     // Into the picture for a moment, so it's all ready once he needs it.
-    showAll: () => (lance.visible = buddy.visible = true),
+    showAll: () => (lance.visible = buddy.visible = riders.plain.body.visible = riders.evil.body.visible = true),
     cheer: () => (cheer = 2.4),
     jab: () => (jab = 1),
     // Sends the right hand to a spot and back. had: whether it left with the rag. done(): it's there.
@@ -668,9 +676,11 @@ export function createClean(scene, camera) {
         const wide = Math.min(1.7, camera.aspect) * 0.69
         buddy.position.set(mix(-wide - 0.35, -wide + 0.2, peeking), -0.62 + (calm ? 0 : 0.02 * Math.sin(time * 9) * (speaking ?? 0)), -0.98).applyMatrix4(camera.matrixWorld)
         buddy.quaternion.copy(camera.quaternion).multiply(tiltTurn.setFromEuler(tilt.set(0.1, 0.5, mix(0.5, -0.2, peeking))))
-        for (const lips of pierre.say) lips.scale.y = 0.28 + (speaking ?? 0) * 0.95
-        for (const eye of pierre.look) eye.update(dt, camera.position)
-        pierre.onUpdate(dt, time)
+        for (const each of Object.values(riders)) each.body.visible = each === rider
+        for (const lips of rider.say) lips.scale.y = 0.28 + (speaking ?? 0) * 0.95
+        for (const eye of rider.look) eye.update(dt, camera.position)
+        if (speaking > 0.4) rider.laugh?.()
+        rider.onUpdate(dt, time)
       }
       rag.drape(long ? 0 : contact, time, drag.x, drag.z, arms[0].sway.value * 0.1 + Math.sin(stride) * 0.05 * sway)
     },

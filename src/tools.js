@@ -66,9 +66,25 @@ export function createLance() {
     // How angry he is, so you can keep an eye on it.
     mesh(pipe(0.036, 0.036, 0.022, 26), gold, [0, 0.068, 0.058]), mesh(pipe(0.03, 0.03, 0.004, 26), toon(0xffffff), [0, 0.068, 0.072]),
   )
+  // Bloody Merry's: the same thing, after a very good party.
+  const [juice, celery, lemon] = [toon(0xd0122f, { rim: 1, grain: 0.05 }), toon(0x8fd64c, { rim: 0.7, grain: 0.4 }), toon(0xffe04a, { rim: 0.7 })]
+  const drip = (x, y, z, r, long = 1) => mesh(new THREE.SphereGeometry(r, 14, 10).scale(1, long, 1.1), juice, [x, y, z])
+  const party = group(
+    ...[[0, 0.035, -0.02, 0.026, 0.5], [0.026, 0, -0.05, 0.02, 1.7], [-0.026, 0.012, 0.03, 0.022, 1.5], [0.012, 0.02, -0.24, 0.017, 1.1], [-0.008, -0.002, -0.33, 0.016, 1.8], [0.006, 0.004, -0.45, 0.015, 1.6], [0, -0.012, -0.53, 0.012, 2.2]].map((spot) => drip(...spot)),
+    mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.012, 22).rotateX(Math.PI / 2), lemon, [0.03, 0.045, -0.5], [0, 0, 0.3]), mesh(new THREE.CylinderGeometry(0.041, 0.041, 0.015, 8).rotateX(Math.PI / 2), toon(0xfff6b8), [0.03, 0.045, -0.5], [0, 0, 0.3]),
+    mesh(box(0.024, 0.02, 0.24, 0.008, 0.002), celery, [-0.02, 0.05, -0.2], [0.13, 0.1, 0]), ...[-1, 0, 1].map((i) => mesh(new THREE.SphereGeometry(0.02, 10, 8), toon(0x57b03a, { rim: 0.6 }), [-0.034 + i * 0.016, 0.071, -0.32])),
+    ...[-1, 1].map((side) => mesh(new THREE.ConeGeometry(0.012, 0.045, 10), juice, [side * 0.03, 0.12, 0.058], [0, 0, side * -0.4])),
+  )
+  party.visible = false
+  lance.add(party)
   let pressure = 0
   return {
     lance,
+    redden(on) {
+      party.visible = on
+      red.color.setHex(on ? 0x8f0f2c : 0xe8324f)
+      gold.color.setHex(on ? 0xff6a3c : 0xffc21a)
+    },
     nozzle: new THREE.Vector3(0, 0.01, -0.64),
     update(dt, { running, time, calm }) {
       pressure = ease(pressure, running ? 1 : 0, running ? 9 : 3, dt)

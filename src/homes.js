@@ -27,6 +27,10 @@ const JUST_OPEN = ['shop', 'floorunder']
 const WRITES = { septic: 'floorunder' }
 // Whose letter is waiting in the mailbox at home, or null.
 export const letterFor = (jobs) => Object.keys(WRITES).find((id) => jobs[WRITES[id]] === 'done' && !jobs[id]) ?? null
+// These throw. By who it's from: whose first job has to be paid before the rock comes down.
+const THROWS = { slasher: 'septic' }
+// Who's about to throw a rock at his feet, somewhere in town, or null.
+export const thrownBy = (jobs) => Object.keys(THROWS).find((id) => jobs[THROWS[id]] === 'done' && !jobs[id]) ?? null
 // Whose door opens for him when he's in town: his own, and everybody's he ever worked for. An inside opens once the outside is paid for.
 export const letsIn = (id, jobs) => houseOf(id) !== id ? jobs[houseOf(id)] === 'done' : id === 'room' || id === homeOf(jobs) || Boolean(jobs[id]) || (JUST_OPEN.includes(id) && Object.values(jobs).includes('done'))
 // Whether they still have something for him there: a job, a problem, a party or a present.

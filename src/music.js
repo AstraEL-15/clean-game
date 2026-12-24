@@ -49,6 +49,20 @@ export const createMoods = ({ tone, hiss }) => ({
     if (i % 4 === 0) tone({ from: note(chordAt(i)[(i / 4) % 2 ? 2 : 0], 130.8), after, length: 1.1, loud: 0.06, type: 'triangle' })
   } },
 
+  // Heavy metal, on a music box, for somebody who is nearly asleep.
+  slasher: { beat: 0.235, play(i, after) {
+    const riff = [0, _, 0, 3, _, 0, 5, _, 0, _, 0, 7, _, 6, 5, 3]
+    const root = [-3, -3, -8, -1][Math.floor(i / 16) % 4]
+    const n = riff[i % 16]
+    if (n !== _) {
+      tone({ from: note(n + root, 523.3), after, length: 0.55, loud: 0.076 })
+      if (i % 32 > 15) tone({ from: note(n + root + 12, 523.3), after: after + 0.117, length: 0.4, loud: 0.032 })
+    }
+    if (i % 4 === 0) tone({ from: note(root + (i % 8 ? 7 : 0), 65.4), after, length: 0.42, loud: 0.153, attack: 0.012, type: 'triangle' })
+    if (i % 8 === 4) hiss({ hz: 2100, length: 0.09, loud: 0.029, after, q: 0.7 }) // somebody brushing a cymbal, kindly
+    if (i % 64 === 60) [12, 15, 19].forEach((up, k) => tone({ from: note(up + root, 523.3), after: after + k * 0.08, length: 0.9, loud: 0.047 }))
+  } },
+
   // Out for a walk, whistling. The bass is a tuba, the drum is a cardboard box.
   town: { beat: 0.205, play(i, after) {
     const chord = CHORDS[[0, 0, 2, 3, 0, 1, 2, 3][Math.floor(i / 8) % 8]]
