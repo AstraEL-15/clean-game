@@ -1,3 +1,5 @@
+import { createPulpSong } from './pulpsong.js'
+
 // The tunes behind the story. Clean and Smudge share one: two voices while they're friends, one voice after.
 export const note = (steps, base = 261.6) => base * 2 ** (steps / 12)
 // Who is still plugged in, for the loudest lullaby in town. By the cabin the plug is in.
@@ -38,8 +40,32 @@ const showy = (tone, hiss) => ({ beat: 0.145, play(i, after) {
   if ([3, 6, 11].includes(i % 16)) for (const c of [9, 12, 16]) tone({ from: note(c + (i % 32 > 15 ? -2 : 0)), after, length: 0.11, loud: 0.05, type: 'square', vowel: BRASS })
 } })
 
+// Which tune is on, and how far it is. A song that got interrupted goes on with its next part, if it doesn't take too long.
+const FORGETS = 25 // seconds
+export function createDeck(moods, first) {
+  let mood = first
+  let at = 0
+  const left = {} // where every song was, and when
+  return {
+    get tune() { return moods[mood] },
+    step: () => at++,
+    // now: in seconds. Says whether something else starts.
+    put(next, now) {
+      if (next === mood) return false
+      const [was, will] = [moods[mood], moods[next]]
+      mood = next
+      if (was?.song && was.song === will?.song) return false // the same one, only wilder
+      if (was?.song) left[was.song] = { at, now }
+      const before = left[will?.song]
+      at = before && now - before.now < FORGETS ? Math.ceil(before.at / will.part) * will.part : 0
+      return true
+    },
+  }
+}
+
 // Each mood: how long one step lasts, and what to play on step i, a little while from now.
 export const createMoods = ({ tone, hiss }) => ({
+  ...createPulpSong({ tone, hiss }),
   hush: { beat: 0.25, play() {} },
 
   // Two kitchen things, one candle.

@@ -1,5 +1,5 @@
 // Every sound is made here, in code. Scrubbing back and forth plays a little tune.
-import { CHORDS, createMoods, note } from './music.js'
+import { CHORDS, createDeck, createMoods, note } from './music.js'
 
 const [OVER, UNDER] = [20000, 2300] // how high sounds still get through, in air and in water
 const SCALE = [0, 2, 4, 7, 9] // five friendly notes that never clash
@@ -17,7 +17,6 @@ export function createSound() {
   let depth = null
   let diving = false
   let step = 0
-  let beat = 0
   let nextBeat = 0
   let last = 0
 
@@ -175,8 +174,7 @@ export function createSound() {
   // The band plays softer while somebody talks.
   let talked = -9
   const softly = (play) => (what) => play({ ...what, loud: what.loud * (audio.currentTime - talked < 0.3 ? 0.3 : 0.75) })
-  const moods = createMoods({ tone: softly(tone), hiss: softly(hiss) })
-  let mood = 'home'
+  const deck = createDeck(createMoods({ tone: softly(tone), hiss: softly(hiss) }), 'home')
   const VOWELS = [[[730, 1.6], [1090, 1]], [[300, 1.8], [2200, 0.7]], [[570, 1.6], [850, 1]], [[520, 1.6], [1800, 0.8]]]
 
   return {
@@ -881,28 +879,25 @@ export function createSound() {
 
     // What plays in the background: 'home' is the music box, and the story has its own.
     mood(next) {
-      if (next === mood) return
-      mood = next
-      beat = 0
-      if (audio) nextBeat = audio.currentTime + 0.04
+      if (deck.put(next, audio?.currentTime ?? 0) && audio) nextBeat = audio.currentTime + 0.04
     },
     // A quiet music box behind everything, in the same key as the squeaks.
     update() {
       if (!audio || audio.state !== 'running') return
       if (nextBeat < audio.currentTime - 1) nextBeat = audio.currentTime
-      const tune = moods[mood]
+      const { tune } = deck
       while (tune && nextBeat < audio.currentTime + 0.15) {
-        tune.play(beat++, nextBeat - audio.currentTime)
+        tune.play(deck.step(), nextBeat - audio.currentTime)
         nextBeat += tune.beat
       }
       if (tune) return
       while (nextBeat < audio.currentTime + 0.15) {
+        const beat = deck.step()
         const chord = CHORDS[Math.floor(beat / 8) % 4]
         const after = nextBeat - audio.currentTime
         if (beat % 8 === 0) tone({ from: note(chord[0], 130.8), after, length: 1.5, loud: 0.075, type: 'triangle' })
         if (beat % 8 === 5) tone({ from: note(chord[2], 130.8), after, length: 0.9, loud: 0.05, type: 'triangle' })
         if ([0, 2, 3, 6, 7][beat % 5] % 2 === 0 || beat % 4 === 2) tone({ from: note(chord[beat % 3] + 12), after, length: 0.55, loud: 0.028 })
-        beat++
         nextBeat += 0.27
       }
     },

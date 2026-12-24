@@ -604,7 +604,7 @@ export function createTownPlace(game) {
     update(dt, { calm, mouth, time }) {
       const { x, y, z } = clean.body
       const free = game.free()
-      sound.mood(show.mood ?? 'town')
+      sound.mood(stall.mood ?? show.mood ?? 'town')
       // --- Where to, and how he feels about it ---
       if ((checked -= dt) <= 0) {
         checked = 0.4

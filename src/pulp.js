@@ -547,6 +547,7 @@ export function createPulp(game, { words }) {
       speaks = 9
       if (seen.panics && !warned) {
         warned = true
+        sound.whee(0.9)
         screen.hint(STALL_WORDS.panics, 7)
         return game.say(PULP, 'panics', false)
       }
@@ -589,6 +590,14 @@ export function createPulp(game, { words }) {
     get fighting() { return fighting() },
     get holding() { return held.visible },
     get busy() { return fighting() && near(LEAVES) },
+    // His song, or nothing special.
+    get mood() {
+      if (!near(LEAVES)) return null
+      if (state === 'frenzy') return seen.panics ? 'pulp panics' : 'pulp'
+      if (state === 'stunned') return 'pulp dizzy'
+      if (goodbye) return 'hush' // for one moment, nothing is being sliced
+      return state === 'waits' && near(HEARS) ? 'pulp waits' : null
+    },
     aside, // where everybody else can watch without slipping
     show() {
       settle()
