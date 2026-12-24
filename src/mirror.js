@@ -1,6 +1,7 @@
 // The only place in town where Clean can see all of himself. It's a real mirror, except for whoever is in it.
 import * as THREE from 'three'
 import { Reflector } from 'three/addons/objects/Reflector.js'
+import { createAura } from './aura.js'
 import { createCleanKid } from './cast.js'
 import { ease, group, mesh, toon } from './look.js'
 import { moving } from './melt.js'
@@ -8,6 +9,7 @@ import { moving } from './melt.js'
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
 const TOO_FAR = 5.5 // meters: any further and it keeps the picture it had
 const BORED = 2.2 // seconds he has to stand still before his reflection starts without him
+const OWN = { holy: 'pray', weirdo: 'claws', balanced: 'weigh' } // his first trick, once it shows
 const ACTS = ['wave', 'flex', 'wink', 'bow', 'dance']
 
 // at: the middle of the glass, [x, y, z]. turn: which way it faces, like any other wall. only(k): hides every room but its own while it looks around, and puts them back.
@@ -24,6 +26,7 @@ export function createMirror(game, { at, turn, wide, tall, only }) {
   rag.geometry.computeVertexNormals()
   him.arms[0].hand.add(rag)
   him.visible = false
+  const aura = createAura(him)
   const root = group(glass, him)
 
   // Whatever only his own eyes should see: the hands in front of his nose.
@@ -48,13 +51,17 @@ export function createMirror(game, { at, turn, wide, tall, only }) {
   const out = V(0, 0, 1).applyAxisAngle(V(0, 1, 0), turn)
   const last = V()
   const eye = V()
+  const acts = () => {
+    const { side, stage } = session().path()
+    return stage ? [OWN[side], ...ACTS] : ACTS
+  }
   let still = 0
   let steps = 0
   let stride = 0
   let act = 0
   let time = 0
   return {
-    root, glass, him,
+    root, glass, him, aura,
     get waving() { return still > BORED },
     update(dt, t) {
       time = t
@@ -90,7 +97,28 @@ export function createMirror(game, { at, turn, wide, tall, only }) {
         const beat = world.calm ? 0 : time
         him.happy = since > 0.6 && since < 2.4
         him.smile = 1
-        switch (ACTS[act % ACTS.length]) {
+        const all = acts()
+        switch (all[act % all.length]) {
+          case 'pray': // and one eye open, to see how it looks
+            for (const [hand, side] of [[right, -1], [left, 1]]) hand.lerp(V(side * 0.052, 0.74 + Math.sin(beat * 2) * 0.012, 0.44), k)
+            him.curl = 0
+            him.happy = false
+            him.eyes[1].squint = since > 0.8 ? 1 : 0
+            him.eyes[0].squint = since > 0.8 && Math.sin(beat * 0.9) > -0.2 ? 1 : 0
+            him.lift = 0.5
+            break
+          case 'claws': // grrr
+            for (const [hand, side] of [[right, -1], [left, 1]]) hand.lerp(V(side * 0.44, 1.02 + Math.abs(Math.sin(beat * 5 + side)) * 0.09, 0.3), k)
+            him.curl = 0.9
+            him.brow = 1
+            him.happy = false
+            him.open = 0.35 + Math.sin(beat * 5) * 0.12
+            him.body.rotation.z = Math.sin(beat * 2.5) * 0.1 * k
+            break
+          case 'weigh': // a bit of this, a bit of that
+            for (const [hand, side] of [[right, -1], [left, 1]]) hand.lerp(V(side * 0.42, 1.0 + Math.sin(beat * 2.2) * side * 0.13, 0.2), k)
+            him.body.rotation.z = Math.sin(beat * 2.2) * 0.08 * k
+            break
           case 'wave':
             left.lerp(V(0.42, 1.18 + Math.sin(beat * 9) * 0.03, 0.12), k)
             left.x += Math.sin(beat * 9) * 0.09 * k
@@ -116,7 +144,8 @@ export function createMirror(game, { at, turn, wide, tall, only }) {
             left.y += (0.25 - Math.sin(beat * 6) * 0.2) * k
         }
       }
-      if (since <= 0) him.eyes[1].squint = 0
+      if (since <= 0) him.eyes[0].squint = him.eyes[1].squint = 0
+      aura.update(game.lean.now, time, world.calm)
       him.update(dt, time)
     },
     warm: () => (cold = true),

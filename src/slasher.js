@@ -14,6 +14,7 @@ import { createPatch } from './patch.js'
 import { createSlasherDay } from './slasherday.js'
 import { createWords } from './townland.js'
 import { leadsTo, wantedBy } from './homes.js'
+import { createSpotted } from './spotted.js'
 import { melt } from './melt.js'
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
@@ -48,6 +49,10 @@ export function createSlasherPlace(game) {
   household.add({ who: IGGY, body: iggy.body, center: V(1.62, 0.25, OUTSIDE.maxZ - 0.55), radius: 0.36, top: 0.95, look: iggy.look, say: [iggy.lips], onPoke: () => sound.thud(0.3) })
   const mound = createMound(add)
   const ladder = createLadder(add, words3d)
+  const spotted = createSpotted(game, {
+    id: JOB.id, who: MR_SLASHER, scene,
+    body: { get center() { return man.center }, get yaw() { return man.body.rotation.y }, radius: 0.6, tall: 1.42, lid: (out) => out.copy(man.body.position).setY(man.body.position.y + 2.4), bump: (hard) => man.body.kick(hard * 1.4) },
+  })
   melt(scene)
   const nooks = createNooks(game, household.nooks)
 
@@ -345,10 +350,12 @@ export function createSlasherPlace(game) {
       man.showAll()
       mound.showAll()
       ladder.showAll()
+      spotted.showAll()
       garden.arms.visible = garden.machine.cup.visible = garden.tomatoes.last.visible = man.pulp.visible = man.shears.root.visible = true
     },
     hideAgain() {
       ladder.show(done())
+      spotted.reset()
       garden.tomatoes.last.visible = man.pulp.visible = man.shears.root.visible = garden.machine.cup.visible = false
       garden.arms.visible = spotless('laundry')
       mound.off()
@@ -492,13 +499,14 @@ export function createSlasherPlace(game) {
       mutters(dt)
       show?.step?.(dt)
       const near = Math.hypot(clean.body.x - man.body.position.x, clean.body.z - man.body.position.z) < 7
-      const news = man.update(dt, time, { loud: near, world, mouth, visitor: clean.body, held: chatted > 0 || (screen.talking && mouth.speaker === MR_SLASHER), stay: null, pinned: show })
+      const news = man.update(dt, time, { loud: near, world, mouth, visitor: clean.body, held: chatted > 0 || spotted.staring || (screen.talking && mouth.speaker === MR_SLASHER), stay: null, pinned: show })
       for (const { type, habit } of news) if (type === 'meets' && !screen.busy && game.free()) say(MR_SLASHER, man.life.arrived && MR_SLASHER[habit] ? habit : 'hello', false)
       pulpUpdate(dt)
       ladder.update(dt, time, still)
+      spotted.update(dt, { calm: still, seen: !show })
       mound.update(dt, time, { calm: still, lookAt }, mouth.speaker === MERRY ? mouth.open : 0)
       wool.update(dt, { things, hand: clean.freeHandAt, yaw: clean.look.yaw, aimed: job?.grabs, bedTop: 99, pileAt: () => 0, calm: still })
     },
-    parts: { man, mound, ladder, garden, household, basket, wool, places, dig, welcome, chat, get show() { return show } },
+    parts: { man, mound, ladder, spotted, garden, household, basket, wool, places, dig, welcome, chat, get show() { return show } },
   }
 }

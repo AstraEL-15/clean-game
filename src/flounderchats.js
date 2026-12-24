@@ -103,6 +103,7 @@ const paid = [
 ]
 
 export const FLOUNDER_FRIENDSHIP = {
+  side: 'neutral',
   power: { name: 'Belly Slide', slides: true }, // what he teaches once they're best friends
   chats: { small, paid },
   boils: {

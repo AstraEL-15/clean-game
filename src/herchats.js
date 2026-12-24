@@ -120,6 +120,7 @@ const paid = [
 ]
 
 export const HER_FRIENDSHIP = {
+  side: 'kind',
   power: { name: 'Second Wind', lasts: 1.5 }, // what she shares once they're best friends
   chats: { small, paid },
   // Some mornings the world gets to her before Clean does.

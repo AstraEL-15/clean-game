@@ -265,8 +265,9 @@ export function createScreen({ settings, onStart, onStartOver, onSetting, onLett
     },
 
     // How somebody feels about Clean: { name, points, most, upset, best }. It shows for a moment, or for as long as they're asking him something.
-    friend({ name, points, most, upset, best }, better = 0) {
-      friend.querySelector('b').textContent = upset ? `${name} is boiling` : best === 'yes' ? `${name}, best friend` : better > 0 ? `${name} likes that` : name
+    // better: how that just changed. news: what to say about it.
+    friend({ name, points, most, upset, best }, better = 0, news = better > 0 ? 'likes that' : '') {
+      friend.querySelector('b').textContent = upset ? `${name} is boiling` : news && better <= 0 ? `${name} ${news}` : best === 'yes' ? `${name}, best friend` : news ? `${name} ${news}` : name
       friend.classList.toggle('best', best === 'yes')
       friend.classList.toggle('upset', Boolean(upset))
       friend.querySelector('p').replaceChildren(...Array.from({ length: most / 2 }, (_, i) => {

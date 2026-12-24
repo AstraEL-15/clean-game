@@ -277,7 +277,7 @@ export function createGermaphobePlace(game) {
     const lifted = life.lift
     const events = life.update(dt, {
       visitor: clean.body,
-      held: !ready() || screen.talking || chatted > 0 || wiping,
+      held: !ready() || screen.talking || chatted > 0 || wiping || talk.spotted.staring,
       // Once her bubble is the last thing with germs on it, she waits where he can find her.
       stay: untidy() === 'bubble' && session().cleanliness('laundry') === 1 ? 'count' : fire.urgent ? 'mist' : pool.stay ?? bigDay.stay,
       avoid: taken(),
@@ -661,7 +661,7 @@ export function createGermaphobePlace(game) {
       const spotless = !untidy() && session().cleanliness('laundry') === 1
       glee = spotless ? Math.max(0, glee - dt) : 9
       talk.update(dt, { calm, seen: her.root.visible, cold: Boolean(raging()) || pool.busy || bigDay.busy, free: ready() && !bigDay.invited() })
-      her.delighted = talk.singing || (spotless && !talk.boils && !bigDay.busy && (glee > 0 || screen.talking || life.chatting))
+      her.delighted = talk.singing || (spotless && !talk.boils && !talk.spotted.on && !bigDay.busy && (glee > 0 || screen.talking || life.chatting))
     },
     parts: { fire: fire.parts, pool: pool.parts, flood: flood.parts, bigDay: bigDay.parts, highFive: highFive.parts, table, rug, her, life, day, bin, tissues, doors, roots, inside },
   }

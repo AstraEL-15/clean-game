@@ -87,6 +87,7 @@ export function createAquariumPlace(game) {
   const body = {
     get center() { return fish.center.clone() },
     get radius() { return 0.5 * (1 + fish.puff) },
+    get yaw() { return fish.at.yaw },
     heat: 0,
     boiling: false,
     lid: (out) => out.copy(fish.center).setY(fish.center.y + 0.42),
@@ -408,7 +409,7 @@ export function createAquariumPlace(game) {
       if (!puff.busy && !limbo.busy && !lesson.busy) {
         const news = day.update(dt, {
           visitor: clean.body.clone().setY(clean.body.y + 0.36), calm,
-          held: screen.talking || chatted > 0 || (talk.boils && fuming > 0),
+          held: screen.talking || chatted > 0 || talk.spotted.staring || (talk.boils && fuming > 0),
           stay: puff.stay ?? limbo.stay ?? (talk.close ? 'telly' : undefined), avoid: puff.avoid(),
         })
         if (news && !screen.busy) say(FLOORUNDER, day.doing === 'leak' ? 'poked' : day.doing, false)

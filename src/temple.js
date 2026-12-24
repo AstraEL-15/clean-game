@@ -103,6 +103,7 @@ export function createTemplePlace(game) {
   const { body } = auntie
   const figure = {
     get center() { return auntie.center },
+    get yaw() { return body.rotation.y },
     radius: 0.5, tall: 1.12, heat: 0, boiling: false,
     lid: (out) => out.copy(body.position).setY(body.position.y + 1.42),
     bump: (hard) => body.kick(hard * 1.6),
@@ -543,7 +544,7 @@ export function createTemplePlace(game) {
       const talks = screen.talking && mouth.speaker === AUNTIE_SEPTIC
       const greets = waving > 0
       const news = auntie.update(dt, t, {
-        loud: near(auntie), world, mouth, visitor: clean.body, held: !greets && ((screen.talking && mouth.speaker === AUNTIE_SEPTIC) || chatted > 0 || (fuming > 0 && talk.boils)), stay: hics.stay ?? uplifting.stay,
+        loud: near(auntie), world, mouth, visitor: clean.body, held: !greets && ((screen.talking && mouth.speaker === AUNTIE_SEPTIC) || chatted > 0 || talk.spotted.staring || (fuming > 0 && talk.boils)), stay: hics.stay ?? uplifting.stay,
         avoid: done() ? [] : ['rake', 'soak', 'cook', 'echo'], // she doesn't mention those doors until the hall is done
         extra: (auntie.doing === 'meditate' ? 0.34 : auntie.doing === 'soak' ? 0.62 : 0) + hics.hover,
         pinned: hics.pinned ?? uplifting.pinned ?? (greets ? { at: V(-0.2, 0, 2.25), yaw: Math.atan2(clean.body.x + 0.2, clean.body.z - 2.25), pose: (who) => { who.look.copy(world.camera.position); who.hands[1].set(0.34, 0.74 + (calm ? 0 : Math.sin(t * 5) * 0.05), 0.2) } } : null),

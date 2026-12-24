@@ -87,6 +87,7 @@ const paid = [
 ]
 
 export const SLASHER_FRIENDSHIP = {
+  side: 'weird',
   power: { name: 'High Note', loosens: true }, // one note, and everything sticky lets go
   chats: { small, paid },
   boils: {

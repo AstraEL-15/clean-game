@@ -9,6 +9,7 @@ import { createLightness } from './lightness.js'
 import { createDuster, createLance, createSprayBottle, createVacuum } from './tools.js'
 import { createGood } from './goods.js'
 import { createMerry } from './merry.js'
+import { dressGlove, dyeSkin } from './aura.js'
 
 const EYES = 1.36
 const SITTING = 1.04 // the same, in a wagon
@@ -55,7 +56,7 @@ export function glove(side) {
   hand.add(thumb)
   hand.scale.setScalar(0.88)
   return {
-    hand,
+    hand, rubber, shade,
     pose(curl, time, wiggle) {
       fingers.forEach((finger, i) => (finger.rotation.x = -curl + Math.sin(time * 11 + i * 1.1) * wiggle))
       thumb.rotation.x = -curl * 0.6
@@ -152,6 +153,7 @@ export function createClean(scene, camera) {
     scene.add(arm, parts.hand)
     return { side, arm, ...parts, place: V(side * 0.35, 1, 0.8), sway: new Spring(0, 130, 11), lift: new Spring(0, 130, 11) }
   })
+  const cuffs = arms.map((arm) => dressGlove(arm, -arm.side))
   const rag = new Rag()
   const sprayBottle = createSprayBottle()
   const { bottle, trigger } = sprayBottle
@@ -323,7 +325,15 @@ export function createClean(scene, camera) {
     // Where the water comes out.
     nozzle: () => lance.localToWorld(tipOfIt.clone()),
     // Into the picture for a moment, so it's all ready once he needs it.
-    showAll: () => (lance.visible = buddy.visible = riders.plain.body.visible = riders.evil.body.visible = true),
+    showAll() {
+      lance.visible = buddy.visible = riders.plain.body.visible = riders.evil.body.visible = true
+      cuffs.forEach((cuff) => cuff.showAll())
+    },
+    // How holy and how weird he's getting: { holy, weird }. It shows on his gloves.
+    becomes(now, t, calm) {
+      cuffs.forEach((cuff) => cuff.update(now, t, calm))
+      dyeSkin(skin, now)
+    },
     cheer: () => (cheer = 2.4),
     get cheering() { return cheer > 0 },
     jab: () => (jab = 1),

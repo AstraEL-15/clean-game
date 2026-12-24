@@ -87,6 +87,7 @@ const paid = [
 ]
 
 export const SEPTIC_FRIENDSHIP = {
+  side: 'kind',
   power: { name: 'Blessing', blesses: true }, // a finished job he blesses stays finished, whoever comes by
   chats: { small, paid },
   boils: {

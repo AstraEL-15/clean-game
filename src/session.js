@@ -580,6 +580,16 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
     // How somebody feels about Clean: { points, most, upset: { over }, best }, or null for a stranger. upset: null if they're fine.
     // best: 'ready' when they'd like to share their power with him, and 'yes' once they have.
     friend: friendship.look,
+    // They see what he's holding. Says how they take it: { kind, minds, feels }, or null if it's nothing special.
+    sees(id, tool) {
+      return jobs[id] ? friendship.sees(id, this.kind(tool), day) : null
+    },
+    // Whether a kind of tool would shock them, whether they've had a look at one like that today, and whether that was a shock.
+    minds: friendship.minds,
+    looked: (id, kind) => friendship.looked(id, kind, day),
+    shocked: (id) => friendship.shocked(id, day),
+    // Who he's becoming: { side: 'holy', 'weirdo' or 'balanced', much }. See friendship.js.
+    path: friendship.path,
     // They share it: { name, lasts }, or null if they're not that close. Clean keeps it, whatever he says next.
     befriend: friendship.befriend,
     powers: friendship.powers,
@@ -594,7 +604,7 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
     blessed: () => [...blessed],
     // What they'd like to hear from him: { id, ask, replies }, or null. kind: 'small' talk once a day, or 'paid' once after a job.
     chat: (id, kind) => (jobs[id] ? friendship.chat(id, kind, day) : null),
-    // He says one of those things. Says what came of it: { back, feels, tip, gives, upset }. Whatever it is, he keeps his pay.
+    // He says one of those things. Says what came of it: { back, feels, tip, kept, gives, upset }. kept: the tip they won't give him today, after what they saw. Whatever it is, he keeps his pay.
     reply(id, kind, index) {
       const came = jobs[id] ? friendship.reply(id, kind, index, day) : null
       if (!came) return null

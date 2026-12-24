@@ -4,6 +4,8 @@ import { createSession } from './session.js'
 import { DREAMS, MORNINGS, POSTER, RANKS } from './content.js'
 import { createPointer } from './bin.js'
 import { memory } from './memory.js'
+import { createLean } from './aura.js'
+import { BECOMES } from './glancelines.js'
 import { FOLKS, HOUSES, JOBS, PROBLEMS } from './jobs.js'
 import { FLOUNDER_FRIENDSHIP } from './flounderchats.js'
 import { GOSSIP } from './gossip.js'
@@ -153,6 +155,7 @@ const add = (who, kind) => screen.add(who, nextLine(who, kind))
 
 // What every place needs from the game.
 const mouthAt = new THREE.Vector3()
+const between = new THREE.Ray()
 const game = {
   add, camera, cash, clean, particles, screen, sound, say, world,
   session: () => session,
@@ -195,6 +198,14 @@ const game = {
   },
   choose: (next) => choose(next),
   waterer: () => waterer(),
+  // What he's holding, and whether there's a wall or a closed door between two spots.
+  tool: () => tool,
+  wallBetween(from, to) {
+    between.origin.copy(from)
+    const far = between.direction.copy(to).sub(from).length()
+    between.direction.divideScalar(far)
+    return sight(between) < far
+  },
   wearArm: () => spare.wear(true),
   // Clean can hold something else again.
   handsFree: () => clean.hold(tool),
@@ -233,6 +244,22 @@ function roomAhead() {
 const haul = createHaul(game, crew, roomAhead)
 // What people gave him for later.
 const blessing = (game.blessing = createBlessing(game))
+// Who he's turning into, a little at a time.
+const lean = (game.lean = createLean(() => session.path()))
+let settled = 0 // seconds he has been here, with nothing else going on
+function becoming(dt) {
+  lean.update(dt)
+  clean.becomes(lean.now, time, world.calm)
+  settled = !free() || screen.busy || screen.talking || session.emergency(session.chosen())?.underway ? 0 : settled + dt
+  if (settled < 6) return
+  settled = 0
+  const { side, stage } = session.path()
+  if (!stage || !game.firstTime(`becomes ${side} ${stage}`)) return
+  sound[side === 'weirdo' ? 'cackle' : 'chime']()
+  particles.stars(camera.localToWorld(new THREE.Vector3(0, 0.12, -0.8)), 18, 0.5)
+  screen.hint(`${BECOMES[side][stage - 1]}. The big mirror in your room at home shows all of it`, 11)
+  save()
+}
 const highNote = (game.highNote = createHighNote(game, (reach) => {
   const hit = lookedAt(gazeRay(), reach)
   return hit && { id: hit.id, place: home.places[hit.id], at: home.places[hit.id].toWorld(hit.spot) }
@@ -284,6 +311,8 @@ function enter(name, { through = false, pockets } = {}) {
   clean.enter({ bounds: home.plan.bounds, colliders: home.colliders, blocks: home.blocks, ground: home.plan.ground, within: home.within, water: home.water, highest: home.plan.top, at: through ? home.arriveFrom?.(from) ?? home.arrive : home.startsAt?.(records[name]) ?? home.start })
   sound.dive(Boolean(home.water))
   begin({ mess: messOf(records[name]), saved: records[name].room, pockets })
+  settled = 0
+  lean.jump()
   warmUp()
 }
 // Draws everything there is in a place, in one tiny dot, so nothing stutters when it's first seen.
@@ -1601,6 +1630,7 @@ function tick(dt) {
   treats.update(dt, { calm, lookAt: camera.position })
   blessing.update(dt)
   highNote.update(dt)
+  becoming(dt)
   spare.update(dt, { calm, time, cheers: clean.cheering, busy: Boolean(ride) || Boolean(clean.sliding) || scrub.on })
   camera.getWorldDirection(world.gaze)
   world.lookAt.copy(wipe ? wipe.at : running ? clean.tip : camera.position)
@@ -1663,7 +1693,7 @@ screen.ready()
 // A test helper that only exists while making the game.
 if (['localhost', '127.0.0.1'].includes(location.hostname)) {
   window.testing = {
-    clean, particles, choose, squirts, screen, settings, save, renderer, camera, scrub, cursor,
+    clean, lean, particles, choose, squirts, screen, settings, save, renderer, camera, scrub, cursor,
     session: () => session,
     get home() { return home },
     get at() { return at },

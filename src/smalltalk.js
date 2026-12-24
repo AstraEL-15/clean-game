@@ -2,6 +2,7 @@
 import * as THREE from 'three'
 import { mesh, painting } from './look.js'
 import { CLEAN_SINGING, SONGS } from './herchats.js'
+import { createSpotted } from './spotted.js'
 
 const EARSHOT = 3.6 // walk further than this from where you were asked, and you've left it unanswered
 
@@ -51,13 +52,14 @@ export function createMark() {
   return { sign, looks }
 }
 
-// id: whose house. who: how they talk, with lines for all of this. body: { center, radius, lid(out), heat, bump(hard), boiling, sing }.
+// id: whose house. who: how they talk, with lines for all of this. body: { center, radius, yaw, lid(out), heat, bump(hard), boiling, sing }.
 // out: where things they give him come from. best(ask): what happens on the day they're best friends, as steps for a conversation.
 export function createSmallTalk(game, { id, who, body, scene, best, out = () => body.center }) {
   const { camera, clean, particles, screen, sound, treats } = game
   const session = () => game.session()
   const { sign, looks } = createMark()
   scene.add(sign)
+  const spotted = createSpotted(game, { id, who, body, scene })
   const turns = {}
   // Everything they can say about something, one after the other.
   const next = (kind) => who[kind][(turns[kind] = (turns[kind] ?? -1) + 1) % who[kind].length]
@@ -105,8 +107,9 @@ export function createSmallTalk(game, { id, who, body, scene, best, out = () => 
         particles.hearts(body.center, came.feels > 0 ? 12 : 0)
         return Math.max(0.7, came.tip && game.pocket(out(), came.tip), came.gives ? treats.give(came.gives, out()) : 0)
       }
-      const { gives } = chat.replies[i]
-      return feels < 0 ? [react, line(back)] : [line(back), react, ...(gives ? [treats.line(gives)] : [])]
+      const { gives, tip } = chat.replies[i]
+      const keeps = tip ? spotted.keeps() : null
+      return feels < 0 ? [react, line(back)] : [line(back), react, ...(gives ? [treats.line(gives)] : []), ...(keeps ? [line(keeps)] : [])]
     }))
   }
 
@@ -207,7 +210,8 @@ export function createSmallTalk(game, { id, who, body, scene, best, out = () => 
         particles.notes(camera.position.clone().addScaledVector(away, 0.7).add(steamAt.set(0, -0.2, 0)), away.multiplyScalar(1.3), 1)
       }
       if (seen && body.heat > 0.3 && Math.random() < dt * 26 * body.heat) particles.steam(body.lid(steamAt), 1, 0.7)
-      sign.visible = seen && free && !cold && !screen.talking && (boiling || close() || Boolean(session().chat(id, 'paid') ?? session().chat(id, 'small')))
+      spotted.update(dt, { seen: seen && !cold && !boiling, calm })
+      sign.visible = seen && free && !cold && !spotted.on && !screen.talking && (boiling || close() || Boolean(session().chat(id, 'paid') ?? session().chat(id, 'small')))
       if (!sign.visible) return
       sign.material = looks[boiling ? 1 : close() ? 2 : 0]
       sign.position.copy(body.center)
@@ -215,7 +219,14 @@ export function createSmallTalk(game, { id, who, body, scene, best, out = () => 
       sign.quaternion.copy(camera.quaternion)
       if (!calm) sign.rotateZ(boiling ? Math.sin(time * 21) * 0.07 : Math.sin(time * 1.9) * 0.05)
     },
-    showAll: () => (sign.visible = true),
-    hide: () => (sign.visible = false),
+    showAll() {
+      sign.visible = true
+      spotted.showAll()
+    },
+    hide() {
+      sign.visible = false
+      spotted.reset()
+    },
+    spotted,
   }
 }

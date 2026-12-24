@@ -83,7 +83,7 @@ export function createTreehousePlace(game) {
   scene.add(man.root, man.rope)
   const { body } = man
   const figure = {
-    get center() { return man.center }, radius: 0.6, tall: 1.42, heat: 0, boiling: false,
+    get center() { return man.center }, get yaw() { return body.rotation.y }, radius: 0.6, tall: 1.42, heat: 0, boiling: false,
     lid: (out) => out.copy(body.position).setY(body.position.y + 2.4),
     bump: (hard) => body.kick(hard * 1.4),
   }
@@ -483,7 +483,7 @@ export function createTreehousePlace(game) {
       const talks = screen.talking && mouth.speaker === MR_SLASHER
       const news = man.update(dt, t, {
         loud: near, world, mouth, visitor: clean.body, stay: staying(),
-        held: !greets && (chatted > 0 || talks || (fuming > 0 && (talk.boils || talk.close))),
+        held: !greets && (chatted > 0 || talks || talk.spotted.staring || (fuming > 0 && (talk.boils || talk.close))),
         pinned: encore.pinned ?? concert.pinned ?? (greets ? edge : null),
       })
       rooms.sat = man.doing === 'rock' && !man.flying

@@ -189,6 +189,7 @@ export function createGermaphobe({ x, y, z, yaw }) {
     germs,
     radius: R,
     get center() { return ball.getWorldPosition(new THREE.Vector3()) },
+    get yaw() { return root.rotation.y },
     // For whoever gives her something to do: her hands, and what they're up to.
     // act: { left, right, leftTurn, rightTurn: where her hands go. look: what she looks at. sleepy: 0 to 1. bigEye: how much bigger. nod. firm: even when she's delighted }
     hands: arms.map(({ hand }) => hand),
