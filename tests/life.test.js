@@ -306,3 +306,25 @@ test('some things are only for the night: nobody ever does them by day', () => {
   assert.equal(her.doing, 'nap')
   assert.ok(her.there)
 })
+
+test('with friends around, somebody else\'s computer says what she does next, and she never picks for herself', () => {
+  const [one, two] = [atHome(1), atHome(2)]
+  let same = 0
+  let steps = 0
+  for (let t = 0; t < 400; t += STEP) {
+    one.update(STEP, { visitor: NOBODY })
+    two.update(STEP, { visitor: NOBODY, told: one.doing })
+    if (t < 40) continue // one of them was somewhere else when this began
+    steps++
+    if (one.doing === two.doing && flat(one.at, two.at) < 0.3) same++
+  }
+  assert.ok(same / steps > 0.95, `only together ${same / steps} of the time`)
+})
+
+test('what has to happen where he is goes before what somebody else says', () => {
+  const life = atHome()
+  live(life, 60, NOBODY, () => {}, { told: 'cook', stay: 'mist' })
+  assert.equal(life.doing, 'mist')
+  live(life, 1, NOBODY, () => {}, { told: 'no such thing' })
+  assert.ok(life.doing)
+})

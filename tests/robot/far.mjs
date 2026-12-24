@@ -57,7 +57,7 @@ if (role === 'host') {
   if (!came) process.exit(1)
   await wipe('desk', 0.05, 0.3)
   log('looks at the others, times a second:', JSON.stringify(await moves(5)))
-  await wait(22)
+  await wait(30)
   log('the dirt', await dirt())
   await wait(8)
   log('still here after one of them left:', await me.do(() => testing.together.friends.length))
@@ -77,6 +77,13 @@ if (role === 'host') {
   const nth = { linux: 1, windows: 2, second: 3 }[name] ?? 1
   await wipe('desk', nth * 0.3, nth * 0.3 + 0.2)
   log('looks at the others, times a second:', JSON.stringify(await moves(5)))
+  // One of them goes for a walk on his own, and comes back.
+  if (name === 'second') for (const to of ['town', 'room']) {
+    await me.do((there) => testing.setOff(there), to)
+    await me.until((there) => testing.at === there && !testing.trip, to, 60000).catch(() => {})
+    await wait(2)
+    log('went to', await me.do(() => testing.at), '- the others are in', JSON.stringify(await me.do(() => testing.together.friends.map(({ place }) => place))))
+  }
   for (let i = 0; i < 4; i++) {
     await wait(4)
     log('the dirt', await dirt())

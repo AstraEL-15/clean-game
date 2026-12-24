@@ -87,7 +87,7 @@ export function createResident({ who, body, size, house, habits, paths, holds = 
     // Says what happened, like life.js does. loud: he's close enough to hear it. held: they're talking with him. dozes: they're asleep, or on their way there, and nothing he does changes that.
     update(dt, t, { loud, world, mouth, visitor, held: talks, stay, avoid, pinned = null, extra = 0, fury = 0, dozes = false }) {
       const held = talks && !dozes
-      const events = pinned ? [] : life.update(dt, { visitor, held, stay, avoid, asleep: dozes })
+      const events = pinned ? [] : life.update(dt, { visitor, held, stay, avoid, asleep: dozes, told: world.told(who, stay ? null : life.doing) })
       const { at, speed, lift } = life
       const id = !pinned && life.arrived && life.there ? life.doing : null
       if (id !== showing) show(id)

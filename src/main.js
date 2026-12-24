@@ -134,6 +134,7 @@ const cash = createCash(crew, (worth) => {
 const world = {
   camera, particles, sound, calm, lookAt: new THREE.Vector3(), gaze: new THREE.Vector3(), session: () => session,
   near: (spot, within = 2.8) => Math.hypot(clean.body.x - spot.x, clean.body.z - spot.z) < within,
+  told: (who, doing) => together.told(who.name, doing), // what they're doing on a friend's computer, if that one decides
 }
 
 // --- Who is in bed ---

@@ -292,7 +292,7 @@ export function createGermaphobePlace(game) {
       held: !ready() || (!dozes() && (screen.talking || chatted > 0 || wiping || talk.listening || talk.spotted.staring)),
       // Once her bubble is the last thing with germs on it, she waits where he can find her.
       stay: untidy() === 'bubble' && session().cleanliness('laundry') === 1 ? 'count' : fire.urgent ? 'mist' : pool.stay ?? bigDay.stay ?? (dozes() ? 'nap' : undefined),
-      avoid: taken(), asleep: dozes(),
+      avoid: taken(), asleep: dozes(), told: world.told(GERMAPHOBE, life.doing),
     })
     if (life.lift > 0.3 && lifted <= 0.3) {
       sound.bloop()

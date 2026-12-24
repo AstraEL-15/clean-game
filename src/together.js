@@ -46,6 +46,9 @@ export function createTogether({ game, scene, records, wordsFor, begin, packs, h
   const aside = new Vector3()
   let shown = '[]' // of who is where
   const waved = new Map() // by name, when they last waved, his own too
+  let folk = {} // by name: what whoever lives here is doing, according to the computer that decides
+  let folkTold = '' // and what the others heard about that last
+  let retell = 0
 
   const nameFor = (friend) => {
     if (!names.has(friend)) names.set(friend, called(crew?.friends().find((each) => each.id === friend)?.card.look, [nameOf(look), ...names.values()]))
@@ -179,6 +182,7 @@ export function createTogether({ game, scene, records, wordsFor, begin, packs, h
       waved.set(who, time)
       fives(who)
     }
+    if (what === 'folk' && more?.at === game.at() && more.all && typeof more.all === 'object') folk = more.all
     if (what === 'point' && Array.isArray(more) && more.length === 3 && more.every(Number.isFinite)) {
       friends.point(who, more)
       sound.pop()
@@ -234,6 +238,7 @@ export function createTogether({ game, scene, records, wordsFor, begin, packs, h
     body: (who) => friends.get(who),
     // He's somewhere else now, with a fresh session.
     entered(session, place) {
+      folk = {}
       if (crew && !crew.over()) crew.enter(session, place)
     },
     goes(to) {
@@ -253,6 +258,13 @@ export function createTogether({ game, scene, records, wordsFor, begin, packs, h
       return came && !hosting ? { ...theirs, ...came.town } : null
     },
     bed: (on) => crew?.bed(on),
+    // What somebody who lives here should be doing now, or null if this computer may decide.
+    told(name, doing) {
+      if (!crew?.here().length) return null
+      if (!crew.runs()) return folk[name] ?? null
+      if (doing) folk[name] = doing
+      return null
+    },
     wave() {
       if (!crew?.friends().length) return screen.hint('Nobody to wave at. Invite a friend from the menu', 4)
       crew.show('wave')
@@ -276,6 +288,12 @@ export function createTogether({ game, scene, records, wordsFor, begin, packs, h
     pass(dt, what) {
       if (!crew) return
       crew.pass(dt, pose(what))
+      if ((retell -= dt) < 0 && crew.runs() && crew.here().length) {
+        const now = JSON.stringify(folk)
+        if (now !== '{}') crew.show('folk', { at: game.at(), all: folk })
+        retell = now === folkTold ? 3 : 0.4
+        folkTold = now
+      }
       hear()
     },
     draw(dt, { camera, calm, mouth }) {

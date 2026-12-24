@@ -418,7 +418,7 @@ export function createParents(game, { scene, here, use }) {
       both.forEach((one, i) => {
         const { life, who } = one
         const lifted = life.lift
-        const events = life.update(dt, { visitor: clean.body, held: held[i] || hugs.on, stay: looking[i], seated: one.seated, asleep: dozes })
+        const events = life.update(dt, { visitor: clean.body, held: held[i] || hugs.on, stay: looking[i], seated: one.seated, asleep: dozes, told: world.told(who, looking[i] ? null : life.doing) })
         if (life.lift > 0.3 && lifted <= 0.3) {
           sound.boing()
           if (!screen.busy) say(who, 'floating', false)

@@ -153,7 +153,8 @@ export function createLife(house, { habits, random, paths }) {
     // avoid: the habits she can't get to, because somebody else is in the middle of it.
     // Says what happened: 'leaves', 'starts', 'meets' and 'goes on', each with the habit she's in the middle of.
     // seated: she's up on something, next to where she'd stand, so nobody is in her way. asleep: she doesn't notice a thing.
-    update(dt, { visitor, held = false, stay, avoid = [], seated = false, asleep = false }) {
+    // told: what she's doing according to somebody else's computer, if that's the one that decides. Then she never picks anything herself.
+    update(dt, { visitor, held = false, stay, avoid = [], seated = false, asleep = false, told = null }) {
       const events = []
       const tell = (type) => events.push({ type, habit: doing.id })
       moving = 0
@@ -189,7 +190,11 @@ export function createLife(house, { habits, random, paths }) {
         tell('leaves')
         doing = find(stay)
         arrived = false
-      } else if (!stay && avoid.includes(doing.id)) {
+      } else if (!stay && told && doing.id !== told && find(told)) {
+        tell('leaves')
+        doing = find(told)
+        arrived = false
+      } else if (!stay && !told && avoid.includes(doing.id)) {
         tell('leaves')
         doing = pick(doing, avoid)
         arrived = false
@@ -204,7 +209,7 @@ export function createLife(house, { habits, random, paths }) {
       yaw = doing.turn
       if (away > PERSONAL_SPACE + 0.5) go(dt, visitor) // back to her spot, if she was shoved
       spent += dt
-      if (stay || (left -= dt) > 0) return events
+      if (stay || (left -= dt) > 0 || told) return events
       tell('leaves')
       doing = pick(doing, avoid)
       arrived = false
