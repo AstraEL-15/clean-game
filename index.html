@@ -371,6 +371,8 @@ input[type=range] { width: 130px; height: 28px; accent-color: var(--glove); }
 @media (max-height: 520px) { #tools { gap: 9px; bottom: 96px; } #tools li { width: 42px; height: 42px; border-radius: 13px; } #tools svg { width: 28px; height: 28px; } #soap .badge { display: none; } }
 @media (max-height: 520px) { #list li:not(.task)::before { width: 15px; height: 15px; border-width: 2px; border-radius: 5px; } #list li:not(.picked, .task) { padding-left: 24px; min-height: 18px; } }
 @media (max-height: 420px) { #road { display: none !important; } #list h2 { display: none; } #list { padding-top: 24px; } #list li:nth-child(n+5):not(.picked, .task, .new) { display: none; } #list strong { margin-top: 5px; } }
+/* No room for him in the middle, next to the money. */
+@media (max-width: 760px) { #boss { left: 20px; width: calc(100 * var(--vw) - 262px); transform: none; animation: none; } #boss p { white-space: normal; } }
 /* How big the words are, and everything around them. A piece of the window stays a piece of the window. */
 :root { --text: 1; --vw: calc(1vw / var(--text)); --vh: calc(1vh / var(--text)); }
 #says, #replies, #hint, #verb, #aside, #tools, #soap, #wheel, #phone, #list, #money, #road, #boss, #promotion, #story p, #friend, #trip b, #trip span, #menu { zoom: var(--text); }

@@ -1,4 +1,4 @@
-// The settings page: keys, bigger text, dirt that stands out, less motion, a save code for another computer, and a phone. node tests/robot/settings.mjs keys|looks|code|phone [folder for pictures]
+// The settings page: keys, bigger text, dirt that stands out, less motion, a save code for another computer, and a phone. node tests/robot/settings.mjs keys|looks|more|code|phone [folder for pictures]
 import { launch, serve, sitDown } from './player.mjs'
 const start = Date.now()
 const log = (...a) => console.log(((Date.now() - start) / 1000).toFixed(1) + 's', ...a)
@@ -14,7 +14,7 @@ const shot = (who, name) => pics && who.shot(`${pics}/${name}.png`)
 const caps = (who) => who.do(() => ({ tools: [...document.querySelectorAll('#tools kbd')].map((each) => each.textContent).join(''), hint: document.getElementById('hint').textContent, verb: document.getElementById('verb').textContent }))
 // Whether anything on the screen sticks out of the window, or lies on top of something else.
 const mess = (who) => who.do(() => {
-  const boxes = ['says', 'hint', 'verb', 'aside', 'tools', 'soap', 'list', 'money', 'road'].map((id) => document.getElementById(id)).filter((el) => el && el.checkVisibility({ opacityProperty: true })).map((el) => [el.id, el.getBoundingClientRect()]).filter(([, box]) => box.width)
+  const boxes = ['says', 'hint', 'verb', 'aside', 'tools', 'soap', 'list', 'money', 'road', 'boss'].map((id) => document.getElementById(id)).filter((el) => el && el.checkVisibility({ opacityProperty: true })).map((el) => [el.id, el.getBoundingClientRect()]).filter(([, box]) => box.width)
   const out = boxes.filter(([, box]) => box.left < -3 || box.top < -14 || box.right > innerWidth + 3 || box.bottom > innerHeight + 3).map(([id, box]) => `${id} sticks out: ${[box.left, box.top, box.right, box.bottom].map(Math.round)}`)
   for (const [i, [a, p]] of boxes.entries()) for (const [b, q] of boxes.slice(i + 1)) {
     const [w, h] = [Math.min(p.right, q.right) - Math.max(p.left, q.left), Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top)]
@@ -98,6 +98,69 @@ if (what === 'looks') {
   await sets(sam, 'calm', true)
   await wait(0.2)
   log('less motion:', await sam.do(() => [document.body.classList.contains('calm'), testing.settings.calm]))
+}
+// Every kind of dirt with its pattern, and big letters on the screens that only show up now and then.
+if (what === 'more') {
+  const look = async (who, name, x, z, pitch, yaw) => {
+    await who.do(([x, z, pitch, yaw]) => { const { clean } = testing; Object.assign(clean.body, { x, z }); clean.look.pitch = pitch; clean.look.yaw = yaw }, [x, z, pitch, yaw])
+    await wait(0.6)
+    await shot(who, name)
+  }
+  const yard = await sit('sam', { ...late, jobs: { family: 'done', germaphobe: 'done', slasher: 'yes' } })
+  await yard.play()
+  await yard.do(() => testing.setOff('slasher'))
+  await yard.until(() => testing.at === 'slasher' && !testing.trip)
+  await yard.page.mouse.move(450, 280)
+  await sets(yard, 'plain', true)
+  log('at', await yard.do(() => [testing.at, testing.clean.body.x, testing.clean.body.z, testing.clean.look.yaw]))
+  await look(yard, 'plain-yard-slabs', 0, 3.4, -0.5, 0)
+  await look(yard, 'plain-yard-lid', 3.5, -1.4, -0.1, 0)
+  await look(yard, 'plain-yard-shed', 0.6, -2.1, -0.1, 1.57)
+  const room = await sit('sam', { version: 1, at: 'room', story: true, practice: 40, money: 300, told: [['first night', 0]], jobs: {}, kept: ['spray', 'vacuum'], day: 2 })
+  await room.play()
+  await room.page.mouse.move(450, 280)
+  await sets(room, 'plain', true)
+  await look(room, 'plain-desk', 0, -0.6, -0.75, 0)
+  for (const [wide, tall] of [[1280, 720], [900, 560], [640, 400]]) {
+    const sam = await sit('sam', late, { wide, tall })
+    await sam.play()
+    await sam.page.mouse.move(wide / 2, tall / 2)
+    await sets(sam, 'text', 1.6)
+    const inside = () => sam.do(() => ['says', 'replies', 'wheel', 'phone', 'boss', 'friend', 'promotion', 'money', 'list', 'hint'].map((id) => document.getElementById(id)).filter((el) => el && (!['phone', 'friend', 'promotion'].includes(el.id) || el.classList.contains('on')) && el.checkVisibility({ opacityProperty: true })).flatMap((el) => {
+      const all = [el, ...el.querySelectorAll('*')].map((each) => each.getBoundingClientRect()).filter((box) => box.width && box.height)
+      const [left, top, right, bottom] = [Math.min(...all.map((b) => b.left)), Math.min(...all.map((b) => b.top)), Math.max(...all.map((b) => b.right)), Math.max(...all.map((b) => b.bottom))].map(Math.round)
+      return left < -4 || top < -16 || right > innerWidth + 4 || bottom > innerHeight + 4 ? [`${el.id} sticks out: ${[left, top, right, bottom]}`] : [el.id]
+    }).join(', '))
+    await sam.do(() => {
+      testing.screen.converse([{ speaker: { name: 'Ms. Germaphobe', color: '#ff5f93', pitch: 1, voice: 1 }, text: 'I have counted every germ in this house, twice, and one of them winked at me. What are you going to do about it?', replies: [{ say: 'I will find the one that winked and have a serious word with it' }, { say: 'Winking is a sign of friendship. Maybe you could wink back?' }, { say: 'Can I have a towel?', off: true, note: 'All the towels are in quarantine' }], pick: () => [] }])
+    })
+    await wait(0.3)
+    await sam.do(() => testing.screen.hurry())
+    await sam.until(() => testing.screen.asking, null, 9000).catch(() => log('nobody asked'))
+    await wait(0.6)
+    log(wide, 'conversation:', await inside())
+    await shot(sam, `big-${wide}-talk`)
+    const over = await sam.do(() => { const [a, b] = ['says', 'replies'].map((id) => document.getElementById(id).getBoundingClientRect()); return Math.round(a.bottom - b.top) })
+    log(wide, 'the words reach', over, 'pixels into the answers')
+    await sam.page.keyboard.press('Digit1')
+    await wait(0.5)
+    await sam.do(() => testing.screen.choosing(['mint', 'popcorn', 'can', 'holey donut', 'plaster'].map((kind, i) => ({ kind, amount: i + 1, helps: i < 3, best: !i, food: 2, pep: 1, after: { food: 0.9, pep: 0.9 } }))))
+    await wait(0.4)
+    log(wide, 'wheel:', await inside())
+    await shot(sam, `big-${wide}-wheel`)
+    await sam.do(() => testing.screen.choosing(null))
+    // Nobody is really calling, so the game would hang up right away.
+    await sam.do(() => { const phone = document.getElementById('phone'); phone.querySelector('b').textContent = 'Mr. Floorunder'; phone.classList.add('on', 'ringing') })
+    await wait(0.8)
+    log(wide, 'phone:', await inside())
+    await shot(sam, `big-${wide}-phone`)
+    await sam.do(() => document.getElementById('phone').classList.remove('on', 'ringing'))
+    await wait(0.5)
+    await sam.do(() => void (window.pretend = setInterval(() => testing.screen.boss({ name: 'Pulp Friction', health: 0.6, fruit: 0.4, look: '', words: 'sees stars! Cleaning counts DOUBLE' }), 5)))
+    await wait(0.6)
+    log(wide, 'boss:', await inside(), 'and it lies on:', (await mess(sam)).join(', ') || 'nothing')
+    await shot(sam, `big-${wide}-boss`)
+  }
 }
 if (what === 'code') {
   const [ellie, sam] = [await sit('ellie', late), await sit('sam', { ...late, at: 'room', jobs: {}, money: 7, day: 2 })]
