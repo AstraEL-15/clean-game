@@ -72,7 +72,7 @@ export function createSlasherPlace(game) {
   const accepted = () => Boolean(session().jobs()[JOB.id])
   const done = () => session().jobs()[JOB.id] === 'done'
   // Whether there's something to do up in the tree.
-  const inside = () => done() && wantedBy(session(), JOB.id) && (session().perfect(JOB.id) || !session().doneForToday())
+  const inside = () => done() && wantedBy(session(), JOB.id)
   const equipped = () => game.equipped(JOB.id)
   const dug = () => session().specials().includes(JOB.hides)
   const spotless = (id) => session().cleanliness(id) === 1
@@ -299,7 +299,6 @@ export function createSlasherPlace(game) {
     },
     inside: 'There is a <b>rope ladder</b> now, on the left side of the tree. Look at it and press <kbd>E</kbd>',
     get pick() { return inside() ? words.inside : 'Everything is done here. For now' },
-    tomorrow: 'That is enough for one day. Go home and get some sleep',
     get nothing() { return this.allDone },
     get allDone() { return inside() ? words.inside : dug() ? 'Not one drop of red. Follow the arrow to the gate, or press <kbd>R</kbd> to get everything dirty again for fun' : 'Not one drop of red. You could go home... but something behind the tree is GIGGLING' },
     full: { rag: 'Your rag is FILTHY. Rinse it in <b>Bert Bath</b>, the one with the ducks', vacuum: 'The vacuum is STUFFED. Empty it at the next house', duster: 'The duster is all cobweb. Shake it out at the next house' },
@@ -405,7 +404,6 @@ export function createSlasherPlace(game) {
     },
     notYet: () => screen.hint(words.meet, 7),
     picked: () => screen.hint(words.pick, 6),
-    tomorrow: () => screen.hint(words.tomorrow, 7),
     crossedOff(id) {
       screen.add(MR_SLASHER, MR_SLASHER.taskDone[id][0])
       man.body.kick(3)

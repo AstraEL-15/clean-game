@@ -335,7 +335,7 @@ export function createSound() {
     },
 
     // One note each time the rag changes direction. The tune climbs as the desk gets cleaner.
-    squeak(height) {
+    squeak(height = 1) {
       if (!audio || audio.currentTime - last < 0.085) return
       last = audio.currentTime
       step = Math.max(0, Math.min(4, step + [-1, 1, 1, 2, -2][Math.floor(Math.random() * 5)]))

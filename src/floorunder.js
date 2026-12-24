@@ -171,7 +171,7 @@ export function createFloorunderPlace(game) {
   const done = () => session().jobs()[JOB.id] === 'done'
   const equipped = () => game.equipped(JOB.id)
   // Whether he needs Clean indoors: a problem, a party or a present.
-  const inside = () => done() && wantedBy(session(), JOB.id) && (session().perfect(JOB.id) || !session().doneForToday())
+  const inside = () => done() && wantedBy(session(), JOB.id)
   const ready = accepted
   const line = (text, speaker = FLOORUNDER) => ({ speaker, text })
   const distance = () => Math.hypot(clean.body.x - fish.at.x, clean.body.z - fish.at.z)
@@ -322,7 +322,6 @@ export function createFloorunderPlace(game) {
     },
     get pick() { return inside() ? words.inside : 'Everything is done here. For now' },
     inside: 'Something is wrong INSIDE the house. Follow the arrow to the <b>red hatch</b> and press <kbd>E</kbd> to swim in',
-    tomorrow: 'That is enough for one day. Go home and get some sleep',
     get nothing() { return this.allDone },
     get allDone() { return inside() ? words.inside : 'You can see his spot from SPACE. Follow the arrow to the gate, or press <kbd>R</kbd> to get everything dirty again for fun' },
     full: { rag: 'Your rag is FILTHY. Wash it at the next house', vacuum: 'The vacuum is STUFFED. Empty it at the next house', duster: 'The duster is all cobweb. Shake it out at the next house' },
@@ -542,7 +541,6 @@ export function createFloorunderPlace(game) {
       if (!screen.talking) screen.hint(words.meet, 7)
     },
     picked: () => screen.hint(words.pick, 6),
-    tomorrow: () => screen.hint(words.tomorrow, 7),
     crossedOff(id) {
       screen.add(FLOORUNDER, FLOORUNDER.taskDone[id][0])
       if (id === 'drive') game.add(game.waterer(), 'done')

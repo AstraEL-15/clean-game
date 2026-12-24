@@ -139,13 +139,12 @@ test('nothing else can be started in the middle of it', () => {
   assert.equal(session.choose('hall'), true)
 })
 
-test('it does not begin twice, after today, or before the first job is done', () => {
+test('it does not begin twice, or before the first job is done', () => {
   const session = at()
   session.begin('kitchen')
   wait(session, 5)
   assert.equal(session.begin('kitchen'), false)
   assert.ok(session.emergency('kitchen').size > 0.2)
-  assert.equal(at({ pockets: { ...pockets, today: { problem: null, over: true } } }).begin('kitchen'), false)
   assert.equal(at({ pockets: { ...pockets, jobs: { corner: 'accepted' } } }).begin('kitchen'), false)
   assert.equal(at().begin('hall'), false)
 })

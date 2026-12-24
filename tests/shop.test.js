@@ -148,12 +148,12 @@ test('the shop opens once he has earned something, and Gee P.S. goes there when 
   assert.equal(letsIn('shop', PAID.jobs), true)
   assert.equal(nextStop(shop(), { shopping: true }), 'shop')
   assert.equal(nextStop(needed(), { shopping: true }), 'germaphobe')
-  assert.equal(nextStop(shop(), { tired: true, shopping: true }), 'family')
+  assert.equal(nextStop(shop(), { awaited: true, shopping: true }), 'family')
 })
 
-test('the first time there is something to buy, he looks at the shop before he goes to work, but never instead of going to bed', () => {
+test('the first time there is something to buy, he looks at the shop before he goes to work, but never before he has told his parents', () => {
   assert.equal(nextStop(needed(), { shopping: true, curious: true }), 'shop')
-  assert.equal(nextStop(needed(), { tired: true, shopping: true, curious: true }), 'family')
+  assert.equal(nextStop(needed(), { awaited: true, shopping: true, curious: true }), 'family')
   assert.equal(nextStop(needed(), { curious: true }), 'germaphobe')
 })
 

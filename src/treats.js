@@ -200,7 +200,8 @@ export function createTreats(game, { crew, holding, take }) {
           sound.crinkle()
         }
       }
-      if (introduces && !screen.busy && !coming.length) {
+      // Where he's needed next comes first.
+      if (introduces && !screen.busy && !coming.length && !screen.hinting) {
         game.firstTime(`met ${introduces}`)
         screen.say(WHO[introduces], WHO[introduces].given[0], false)
         screen.hint(`<b>${WHO[introduces].name}</b> is in your pocket. <kbd>F</kbd> takes what fits, <kbd>hold F</kbd> lets you choose`, 9)

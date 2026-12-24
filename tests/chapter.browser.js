@@ -3,6 +3,8 @@
 import * as H from './helpers.browser.js'
 import * as M from './town.browser.js'
 import { SPOILS } from '/src/glitter.js'
+import { letterFor } from '/src/homes.js'
+import { STANDS } from '/src/townmap.js'
 
 const T = window.testing
 const s = () => T.session()
@@ -88,6 +90,8 @@ export async function onward({ run = true, skip = false } = {}) {
   }
   H.step(20)
   hearOut(40)
+  // Nobody lives there, but somebody wants something.
+  if (goal === 'board') return { left, goal, walk, notes: takeNotes(), then: await onward({ run, skip }), now: T.at }
   let went = M.goIn(goal)
   H.step(60)
   // Cleaner took this customer: the painting has to be cleaner than his.
@@ -109,6 +113,19 @@ export async function onward({ run = true, skip = false } = {}) {
     }
   }
   return { left, goal, tame, ride, soaped, won, walk, went, now: T.at }
+}
+// Every note on Corky, from the first to the last. Says what E said.
+export function takeNotes() {
+  const took = []
+  for (const side of [-0.6, 0.6]) for (const pitch of [0.2, -0.05]) {
+    const { x, z, turn } = STANDS.board
+    M.pose(x + Math.sin(turn) * 2.6 + Math.cos(turn) * side, z + Math.cos(turn) * 2.6 - Math.sin(turn) * side, turn, pitch)
+    if (!/note/.test(H.verb())) continue
+    took.push(H.verb())
+    H.tap('KeyE')
+    H.step(60)
+  }
+  return took
 }
 // The night, in whichever bed is his.
 export async function night() {
@@ -336,21 +353,28 @@ export async function calm() {
   if (!s().friend(house)?.upset || T.at !== 'germaphobe') return null
   return (await robot('friends')).chat().after.friend
 }
-// From the bed to the bed. most: how many places he goes to before he sleeps.
-export async function day(out = {}, most = 5) {
+// Straight home, without looking where the arrow goes.
+function home() {
+  out()
+  if (T.home.riding) M.hopOff()
+  M.poseAt('family')
+  M.goIn('family')
+}
+// From the bed to the bed. most: how many places he goes to before he has had enough and goes home.
+export async function day(told = {}, most = 5) {
   const F = await robot('family')
-  if (T.at === 'family') out.ate = F.eat().verbs.length
-  out.stops = []
+  if (T.at === 'family') told.ate = F.eat().verbs.length
+  told.stops = []
   for (let i = 0; i < most; i++) {
     const on = await onward()
     const stop = { goal: on.goal, now: on.now, ...(on.rock && { rock: on.rock }), ...(on.soaped && { soaped: on.soaped }), ...(on.won && { won: on.won }), ...(on.ride && { rode: on.ride.meters }), ...(on.walk?.stuck && { stuck: on.walk.at }), ...(on.went?.now?.startsWith('still') && { went: on.went }) }
-    out.stops.push(stop)
+    told.stops.push(stop)
     if (on.won) continue
     if (!on.goal || on.now === 'town') break
     if (on.now === 'family') {
-      if (/letter|mail/i.test(text('hint') + H.log.slice(-6).join())) (stop.letter = atArrow(), hearOut(60), note('letter', { jobs: Object.keys(s().jobs()).join() }))
-      out.night = await night()
-      break
+      stop.hint = text('hint')
+      if (letterFor(s().jobs())) (stop.letter = atArrow(), hearOut(60), note('letter', { jobs: Object.keys(s().jobs()).join() }))
+      continue
     }
     if (!WORK[on.now]) break
     stop.calm = (await calm()) ?? undefined
@@ -359,6 +383,13 @@ export async function day(out = {}, most = 5) {
     hearOut(30)
     note(on.now, { did: stop.did?.id ?? stop.did?.tool })
   }
+  if (!told.night) {
+    told.left = [...Object.keys(s().jobs()).flatMap(open), ...s().board().map(({ house }) => `a note from ${house}`)]
+    told.done = s().doneToday()
+    hearOut(60)
+    if (T.at !== 'family') (home(), H.step(60), hearOut(40))
+    told.night = await night()
+  }
   note('morning')
-  return out
+  return told
 }

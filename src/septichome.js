@@ -26,7 +26,11 @@ export const SEPTIC_ROOMS = {
   // One a day.
   homeMorning: ['Good morning, child. The hall is clean. So now I can finally see everything ELSE.', 'There are four doors, dear, and something is wrong behind every one. Pick one. Do not let the others HEAR.', 'A fresh day, dear. Nobody has touched it yet. Shall we get FINGERPRINTS on it?'],
   morningAgain: ['It has come back, child. Dirt is like that. I admire its COMMITMENT.', 'One little thing, dear. I would do it myself, but I am very busy being SERENE.'],
-  enough: 'And that is plenty for one day, child. Go home. Be horizontal.',
+  more: [
+    'There is more, child. There is always more. Choose the next one, or choose a nap.',
+    'The rest will wait for you, dear. Dirt is very patient. It is the only thing it is good at.',
+    'Another one already? You are like a little river, child. A river with a BUCKET.',
+  ],
   // The hiccups.
   tastes: ['Only one drop, dear. How hot can it... BE. ...Oh. Oh DEAR. Oh my LID. ...HIC!'],
   hic: ['HIC!', 'HIC! Pardon me!', 'HIC! That one had a CORNER!', 'HIC! Not the good BOWLS!', 'HIC! I am fine, dear! I am only LEAVING the floor!'],
@@ -41,6 +45,7 @@ export const SEPTIC_ROOMS = {
   // Once it has all been perfect.
   perfect: ['Ten thousand, dear. And I feel every single ONE of them. In the elbow.', 'It is all perfect, child. I keep walking into rooms just to be IMPRESSED.', 'I took the scroll down to dust behind it. It was already DUSTED. I had to have a mint.'],
   callsAgain: ['Hello, child? This is Auntie Septic. I am using the TELEPHONE. It smells of EARS.', 'It is me, dear. I wiped the phone first. I may have wiped off your NUMBER. Who IS this?', 'Hello? Is it on? ...Peace be upon this DIAL TONE.'],
+  onTheBoard: ['There is a note on the board on the square, child. I blessed the PIN.', 'I have written it all down, dear. It hangs on the job board. It is mostly SPOTS of tea.'],
   callEnds: ['Fifteen dollars, dear. And a mint. The mint is not guaranteed.', 'It pays fifteen dollars, child. Come when you are ready. Be ready SOON.'],
   solvedAgain: [
     ['As if nothing ever HAPPENED, dear. I will tell people nothing ever happened.', 'pay', 'Fifteen dollars. Freshly forgiven.'],

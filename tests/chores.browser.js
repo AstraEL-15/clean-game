@@ -175,7 +175,7 @@ export async function mishaps() {
   return out
 }
 // Her first job is done, and Clean is home for the night. Like wipeSave, only before the game was started.
-export const PAID = { ...FRESH, practice: 10, money: 45, kept: ['spray', 'vacuum'], jobs: { germaphobe: 'done' }, day: 1, today: { problem: null, over: true } }
+export const PAID = { ...FRESH, practice: 10, money: 45, kept: ['spray', 'vacuum'], jobs: { germaphobe: 'done' }, day: 1, today: { problem: null, done: 1 } }
 export function skipAhead(pockets = {}) {
   wipeSave({ ...PAID, ...pockets })
   const surfaces = Object.fromEntries(['table', 'rug', 'bubble'].map((id) => [id, { finished: true }]))

@@ -143,7 +143,7 @@ export function createTempleTower(root, { world, clean, particles, sound }) {
     return { ...one, x, flaps: 0 }
   })
   const [, speaks] = bats
-  const startled = { who: BATRICK, center: V(speaks.x, HANGS - 0.3, -6.8), radius: 0.85, react(now) { bats.forEach((each) => (each.flaps = 1.6)); now.sound.squeak(); now.sound.squeak() } }
+  const startled = { who: BATRICK, center: V(speaks.x, HANGS - 0.3, -6.8), radius: 0.85, react(now) { bats.forEach((each) => (each.flaps = 1.6)); now.sound.squeak() } }
   const film = frames().map((map) => new THREE.MeshBasicMaterial({ map }))
   const screen = moving(mesh(new THREE.PlaneGeometry(1.7, 1.06).rotateZ(Math.PI), film[0], [2.9, webs.y - 0.75, minZ + 0.05], [0, 0, 0], plain))
   root.add(screen, melt(group(mesh(box(1.86, 0.06, 0.05, 0.02), wood, [2.9, webs.y - 0.19, minZ + 0.05]), mesh(box(1.86, 0.06, 0.05, 0.02), wood, [2.9, webs.y - 1.31, minZ + 0.05]))))

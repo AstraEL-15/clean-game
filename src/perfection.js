@@ -1,23 +1,27 @@
-// What happens to a house once everything in it is solved: one party, one treasure, and after that the odd call about new trouble. No graphics.
+// What happens to a house once everything in it is solved: one party, one treasure, and after that a note on the board now and then. No graphics.
 
 const plain = (value) => (value && typeof value === 'object' && !Array.isArray(value) ? value : {})
 const among = (list, allowed) => (Array.isArray(list) ? list.filter((id) => allowed.includes(id)) : [])
 
 // houses: { house: { bonus, treasure } }. problems: [{ id, house }]. jobs, solved: how far Clean is, as it changes.
-// was: what save() gave last time.
-export function createPerfection({ houses, problems, jobs, solved }, was) {
+// today(): which day it is. was: what save() gave last time.
+export function createPerfection({ houses, problems, jobs, solved, today }, was) {
   const { parties, treasures, again } = plain(was)
   const partied = new Set(among(parties, Object.keys(houses)))
   const owned = new Set(among(treasures, Object.values(houses).map(({ treasure }) => treasure)))
   const inside = (house) => problems.filter((problem) => problem.house === house).map(({ id }) => id)
-  // By house: which of its problems she last called about, how many calls that makes, and whether that one is still open.
-  const calls = new Map()
+  // By house: which of its problems was last on a note, how many notes that makes, and whether he's still busy with that one.
+  const notes = new Map()
+  // And the day the party was, or the day he solved the last one. Older saves don't know that, only whether he was done for the day.
+  const rested = new Map()
   for (const house of partied) {
-    const { problem, round, open } = plain(plain(again)[house])
-    if (inside(house).includes(problem) && Number.isInteger(round) && round > 0) calls.set(house, { problem, round, open: open === true })
+    const { problem, round, open, day } = plain(plain(again)[house])
+    if (inside(house).includes(problem) && Number.isInteger(round) && round > 0) notes.set(house, { problem, round, open: open === true })
+    rested.set(house, Number.isInteger(day) ? Math.min(day, today()) : plain(plain(was).today).over === true ? today() : 0)
   }
   const perfect = (house) => Object.hasOwn(houses, house) && jobs[house] === 'done' && inside(house).length > 0 && inside(house).every((id) => solved.has(id))
-  const open = (house) => (calls.get(house)?.open ? calls.get(house) : null)
+  const open = (house) => (notes.get(house)?.open ? notes.get(house) : null)
+  const next = (house) => inside(house)[(inside(house).indexOf(notes.get(house)?.problem) + 1) % inside(house).length]
 
   return {
     perfect,
@@ -26,6 +30,7 @@ export function createPerfection({ houses, problems, jobs, solved }, was) {
     celebrate(house) {
       if (!perfect(house) || partied.has(house)) return 0
       partied.add(house)
+      rested.set(house, today())
       return houses[house].bonus
     },
     // 'locked' until the party, then 'open', and 'taken' once Clean has it.
@@ -38,30 +43,29 @@ export function createPerfection({ houses, problems, jobs, solved }, was) {
     treasures: () => [...owned],
     owns: (treasure) => owned.has(treasure),
 
-    // Whoever would call about new trouble now: the one who has waited the longest. Nobody does while there still is some.
-    caller(phones) {
-      if ([...calls.values()].some((call) => call.open)) return null
-      return phones.filter((house) => partied.has(house)).sort((a, b) => (calls.get(a)?.round ?? 0) - (calls.get(b)?.round ?? 0))[0] ?? null
-    },
-    // One of the problems there is back, and it's the next one's turn every time.
+    // Which problem it says on their note on the board, or null if there is none: a new one only comes on a new day, and never while he's busy with the last one.
+    note: (house) => (partied.has(house) && perfect(house) && !open(house) && rested.get(house) < today() ? next(house) : null),
+    // He takes that note, and then it's back. It's the next one's turn every time.
     reopen(house) {
-      const all = inside(house)
-      const last = calls.get(house)
-      const problem = all[(all.indexOf(last?.problem) + 1) % all.length]
-      calls.set(house, { problem, round: (last?.round ?? 0) + 1, open: true })
+      const problem = this.note(house)
+      if (problem) notes.set(house, { problem, round: (notes.get(house)?.round ?? 0) + 1, open: true })
       return problem
     },
     // { problem, round } if there's new trouble there, or null.
     trouble: (house) => open(house) && { problem: open(house).problem, round: open(house).round },
-    isBack: (problem) => [...calls.values()].some((call) => call.open && call.problem === problem),
+    isBack: (problem) => [...notes.values()].some((note) => note.open && note.problem === problem),
     settle(problem) {
-      for (const call of calls.values()) if (call.problem === problem) call.open = false
+      for (const [house, note] of notes) {
+        if (!note.open || note.problem !== problem) continue
+        note.open = false
+        rested.set(house, today())
+      }
     },
     // Whether something that was written down is about the trouble there is now, and not about some earlier time.
     sameAs(before, house) {
       const then = plain(plain(plain(before).again)[house])
       return then.open === true && then.round === open(house)?.round
     },
-    save: () => ({ parties: [...partied], treasures: [...owned], again: Object.fromEntries([...calls].map(([house, call]) => [house, { ...call }])) }),
+    save: () => ({ parties: [...partied], treasures: [...owned], again: Object.fromEntries([...rested].map(([house, day]) => [house, { ...notes.get(house), day }])) }),
   }
 }

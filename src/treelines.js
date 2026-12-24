@@ -30,9 +30,12 @@ export const SLASHER_AT_HOME = {
   // One a day.
   homeMorning: ['...Good morning. ...I heard you come up. ...I heard you go down. ...I heard you come up.', '...Every room has something. ...I made a list. ...It is a short scarf with words on it.', '...You came back. ...That makes TWO people who came back. ...The other one is Keith. ...He lives here.'],
   morningAgain: ['...It happened again. ...I was only standing near it.', '...There is a mess. ...It is small. ...It is as big as me.'],
-  enough: '...That is enough for one day. ...Go home. ...Go DOWN. ...You know how.',
+  more: [
+    '...There is more. ...You do not have to. ...I made a list. ...It has a flower on it.',
+    '...Another one? ...Already? ...I will hold the ladder. ...With my FEET.',
+    '...You can stay. ...Or you can go. ...I will wave either way. ...I am already waving.',
+  ],
   nothingLeft: ['...There is nothing left to clean. ...I looked. ...I even looked at the back of the owls.'],
-  tomorrow: ['...No more today. ...You are all wet. ...That is MY job. ...Come back tomorrow.'],
   nag: ['...Take your time. ...The tree has been here for 300 years.', '...I could help. ...Last time I helped, we needed a new wall.'],
   firstThings: ['...HELP. ...FIRST. ...PLEASE. ...PLUGS.'],
   greets: ['...My friend. ...My FRIEND is here. ...I am saying it to everybody. ...Keith. ...My FRIEND is here.', '...I saved you a cookie. ...It is a bat. ...He is smiling. ...I made him smile for you.'],
@@ -56,6 +59,7 @@ export const SLASHER_AT_HOME = {
   // Once it has all been perfect.
   perfect: ['...Everything is perfect. ...I do not know where to put my HANDS.', '...People came up. ...PEOPLE. ...One of them sat in my chair. ...I did not wash the chair.', '...I wake up and it is clean. ...I lie there. ...I smile. ...Keith can hear me smile.'],
   callsAgain: ['...Hello. ...This is not a rock. ...This is a PHONE. ...I am holding it very gently.', '...It is me. ...I practiced this. ...I had a note. ...I ate the note. ...There is a mess.', '...Hi. ...Do not hang up. ...I am breathing like this because I am SHY.'],
+  onTheBoard: ['...I pinned a note on the job board. ...On the square. ...I said sorry to the board.', '...There is a note. ...On the square. ...I drew a flower on it. ...In case you get scared.'],
   callEnds: ['...Fifteen dollars. ...And a cookie. ...The cookie has eyes. ...Bye. ...Bye. ...You hang up first.', '...It pays fifteen dollars. ...Thank you for not screaming. ...Bye.'],
   solvedAgain: [
     ['...It is gone. ...You make it look easy. ...I made it look like a CRIME.', 'pay', '...Fifteen dollars. ...I ironed it. ...With a waffle iron.'],

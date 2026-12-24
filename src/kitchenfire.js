@@ -37,7 +37,6 @@ export const CORNELIUS = {
     'Aw, shucks. That is not modesty. That is what my jacket is called.',
     'I was popcorn once. You had to be there. You WERE there!',
   ],
-  tomorrow: ['Tomorrow I cook something BIG! Today the pan is still in its wrapper.'],
   foamed: ['FOAM! In my SILK!', 'I am a CREAM corn! I swore I would NEVER be cream corn!'],
   wiped: ['Ooh. Do the kernels in the back. Nobody EVER does the back.'],
   sprayed: ['Is that BUTTER? Tell me that is not BUTTER!'],

@@ -231,7 +231,7 @@ test('the whole hall done pays $60, with a duster that was in there all along', 
   clean(game, 'rafters', 'duster', WEBS)
   assert.equal(game.jobs().septic, 'done')
   assert.equal(game.money() - before, 60)
-  assert.equal(game.doneForToday(), true)
+  assert.equal(game.doneToday(), 1)
 })
 
 test('every hall has the same chores but its own mess, and the same one twice for the same visit', () => {

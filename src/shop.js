@@ -205,7 +205,6 @@ export function createShopPlace(game) {
       greeting = 0.5
       if (welcomed) screen.hint(advice(), 9)
     },
-    tomorrow: () => screen.hint('One problem a day. Go home to bed first', 7),
     picked: () => screen.hint('Good choice. Go out of the red door and into town', 8),
     tired: () => false,
     eating: false,

@@ -90,6 +90,7 @@ export function createFamilyPlace(game) {
 
   const jobs = () => session().jobs()
   const caller = () => worksFor(session(), game.equipped) // whoever needs him most, or nobody
+  const pooped = () => session().soap().left < 0.35 // they can tell, just by looking at him
   const waiting = () => session().problems(caller()).filter(({ solved }) => !solved)
   // Somebody's house is perfect, and there's still a party to go to or something to take.
   const invited = () => {
@@ -136,13 +137,13 @@ export function createFamilyPlace(game) {
     if (welcomed && post()) return 'You have MAIL! Real mail! <b>Bill</b>, the blue mailbox by the front gate, can not stop hopping. Look at him and press <kbd>E</kbd>'
     if (!welcomed) return 'HOME! Go inside. Somebody has been standing at the window since you left'
     if (invited()) return `Something is waiting for you in the living room at ${JOBS[caller()].place}! Go out of the front gate and into town`
-    if (session().doneForToday()) return 'What a day. Your bed is up the stairs. Follow the arrow, and press <kbd>E</kbd> on <b>Vroomhilda</b> to go to sleep'
     const id = caller()
     if (jobs()[id] === 'accepted') return `You have a job at ${JOBS[id].place}! Go out of the front gate and into town`
     const left = waiting().length
     if (left) return `${left} ${left === 1 ? 'problem' : 'problems'} left at ${JOBS[id].place}. ${session().chosen() ? 'Go' : 'Press <kbd>Tab</kbd> to pick one, then go'} out of the front gate`
     if (thrownBy(jobs())) return 'Nobody needs you right now. Go for a <b>walk in town</b>! It is lovely out. Mind your head'
-    return 'Nobody needs you right now. Enjoy it! Somebody always calls'
+    if (session().board().length) return 'There is a note for you on the <b>job board</b>, on the square! Go out of the front gate and into town'
+    return 'Nobody needs you right now. Enjoy it! There is a whole town out there, and <b>Vroomhilda</b> is up the stairs if you feel like a nap'
   }
 
   function eat(item) {
@@ -166,7 +167,7 @@ export function createFamilyPlace(game) {
     screen.hint('There is a DOOR behind the drawing!', 6)
   }
   function goToBed() {
-    const early = !session().doneForToday() && !invited() && Boolean(caller()) && wantedBy(session(), caller())
+    const early = !session().doneToday() && !invited() && Boolean(caller()) && wantedBy(session(), caller())
     if (early && sure <= 0) {
       sure = 12
       say(VROOMHILDA, 'sleepy')
@@ -185,7 +186,7 @@ export function createFamilyPlace(game) {
     body.kick(2)
     chatted[i] = 5
     if (!welcomed) return welcome()
-    say(who, session().doneForToday() && Math.random() < 0.4 ? 'bedtime' : 'chat')
+    say(who, pooped() && Math.random() < 0.4 ? 'bedtime' : 'chat')
   }
   // The day he comes home with his first pay.
   function welcome() {
@@ -208,10 +209,9 @@ export function createFamilyPlace(game) {
   }
   function greet() {
     greeted = true
-    const tired = session().doneForToday()
     const [one, other] = Math.random() < 0.5 ? [LEMOM, SODA_POP] : [SODA_POP, LEMOM]
     say(one, cameFrom === 'room' ? 'back' : 'home')
-    if (tired) game.add(other, 'bedtime')
+    if (pooped()) game.add(other, 'bedtime')
     news()
   }
   // It gets nicer as he earns.
@@ -314,7 +314,6 @@ export function createFamilyPlace(game) {
       morning = 90
       screen.hint('Good morning! Breakfast is on the table. Follow the arrow down to the kitchen', 14)
     },
-    tomorrow: () => screen.hint('One problem a day. Go to bed first: up the stairs, and press <kbd>E</kbd> on <b>Vroomhilda</b>', 7),
     picked() {
       upAndAbout = 10
       screen.hint('Good choice. Go out of the front gate and into town', 8)
@@ -333,9 +332,8 @@ export function createFamilyPlace(game) {
       if (morning && session().snacks().length) return breakfast.top
       if (invited()) return gate
       if (post()) return mail.top
-      if (session().doneForToday()) return bedTop
       if (Math.hypot(clean.body.x - gate.x, clean.body.z - gate.z) < 2.2) upAndAbout = 0
-      return upAndAbout > 0 ? gate : null
+      return upAndAbout > 0 ? (caller() || session().board().length || thrownBy(jobs()) ? gate : bedTop) : null
     },
 
     // far: how far he can see before there's a wall.

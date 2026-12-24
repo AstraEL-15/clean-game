@@ -58,6 +58,7 @@ export async function jump(over = {}) {
   finished('septic', ['tablet', 'mat', 'rafters'], ['tablet', 'mat', 'laundry', 'rafters'], [1, 2, 3, 4, 5].map((n) => `crumpled wish ${n}`))
   for (const place of ['aquarium', 'slasher', 'treehouse']) localStorage.removeItem(`clean-game ${place}`)
   if (rest.jobs?.slasher === 'done') finished('slasher', ['slabs', 'shed', 'lid'], ['slabs', 'shed', 'lid', 'laundry'], ['striped sleeve', 'skull sock', 'woolly leg'].flatMap((name) => [`${name} 1`, `${name} 2`]))
+  if (rest.jobs?.germaphobe !== 'accepted') localStorage.setItem('clean-game family', JSON.stringify({ ...FINISHED, done: [], room: { surfaces: {} } })) // he has been home
   setTimeout(() => location.reload(), 50)
 }
 // Straight into Mr. Slasher's tree. solved: how many of his four problems are done. more: like jump().

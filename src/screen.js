@@ -3,6 +3,7 @@ import { LETTERS, linger } from './talk.js'
 import { createSoapShow } from './soapshow.js'
 import { KINDS, iconOf, titleOf } from './treaticons.js'
 import { createWheel } from './wheel.js'
+import { FACES } from './callers.js'
 
 const find = (id) => document.getElementById(id)
 const IN_VIEW = 4 // how many things from his pocket there's room for next to the soap
@@ -43,6 +44,7 @@ export function createScreen({ settings, calm, onStart, onStartOver, onSetting, 
   let pocketed = ''
   let calling = '' // what the phone and the list show now, so they only change when they have to
   let listed = ''
+  let hers // who's on the phone in the page itself: Ms. Germaphobe, who always calls first
   let purse = { shown: 0, real: 0 }
 
   find('go').addEventListener('click', onStart)
@@ -350,16 +352,20 @@ export function createScreen({ settings, calm, onStart, onStartOver, onSetting, 
       pocket.replaceChildren(pocket.firstElementChild, ...slots)
     },
 
-    // The phone. call: { name, ringing, talking }, or null to put it away.
+    // The phone. call: { name, ringing, talking, missed }, or null to put it away.
     phone(call) {
-      const now = call ? `${call.name} ${call.ringing}` : ''
+      const now = call ? `${call.name} ${call.ringing} ${call.missed}` : ''
       if (now !== calling) {
         calling = now
         phone.classList.toggle('on', Boolean(call))
         phone.classList.toggle('ringing', Boolean(call?.ringing))
+        phone.classList.toggle('missed', Boolean(call?.missed))
         if (call) {
           find('caller').textContent = call.name
-          find('press').innerHTML = `<kbd>P</kbd> ${call.ringing ? 'answer' : 'go on'}`
+          const face = phone.querySelector('svg')
+          hers ??= face.innerHTML
+          face.innerHTML = FACES[call.name] ?? hers
+          find('press').innerHTML = `<kbd>P</kbd> ${call.ringing ? 'answer' : call.missed ? 'call back' : 'go on'}`
         }
       }
       phone.classList.toggle('talking', Boolean(call?.talking))
@@ -436,6 +442,7 @@ export function createScreen({ settings, calm, onStart, onStartOver, onSetting, 
       hint.classList.add('on')
       hintTime = seconds
     },
+    get hinting() { return hintTime > 0 },
     dismissHint: () => hintTime > 0.2 && (hintTime = 0.2),
     aim(near, cleanliness, [x, y] = []) {
       aim.classList.toggle('near', near)

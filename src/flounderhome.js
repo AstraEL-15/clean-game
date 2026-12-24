@@ -29,8 +29,11 @@ export const FLOORUNDER_AT_HOME = {
   running: ['Easy! EASY! You are making a CURRENT! I am very easy to BLOW AWAY!'],
   // One a day.
   homeMorning: ['Good morning! Something went WRONG! Something ALWAYS goes wrong! Pick one! I will be on the FLOOR!', 'You are back! With your FEET! And they are not even TOUCHING anything! I LOVE it when you float!', 'I made a list of what is wrong. I am not ON it this time! I CHECKED!'],
-  tomorrow: ['Not today! I can only be brave ONCE a day, and I used it on the MAIL!', 'Tomorrow! Go HOME! Breathe some AIR! Breathe some for ME!', 'One a day! I do not want you to get PRUNEY!'],
-  enough: 'And that is enough for one day! Go UP! Have some AIR!',
+  more: [
+    'There is MORE wrong! If you have BREATH left! If not, please go UP and get some!',
+    'Something ELSE is dripping! In an AQUARIUM! Do not ask me how I can TELL!',
+    'You could do ANOTHER one! Or you could leave me ALONE with it! Please do not do the SECOND one!',
+  ],
   nothingLeft: ['There is nothing wrong. I looked TWICE. Now I am worried about THAT.'],
   // The leak.
   plugs: ['A LEAK! I found the leak! I PLUGGED it! With ME! Flat is PERFECT for this! ...Why am I TINGLING?'],
@@ -48,6 +51,7 @@ export const FLOORUNDER_AT_HOME = {
   // Repeat visits, once it's all been perfect.
   perfect: ['Everything is perfect. I keep WAITING for something to land on me.', 'I won the LIMBO, you know. I told the mailman. He already KNEW. I told him YESTERDAY.', 'I lie here and I am not worried about ANYTHING. It is very STRANGE. I do not CARE for it.'],
   callsAgain: ['AAAAAH! ...Sorry. The phone RANG. I am the one who CALLED. I scared MYSELF.', 'Hello? It is me. Mr. Floorunder. I am whispering. Something is WRONG and I do not want it to HEAR.', 'Is this the boy who FLOATS? It happened AGAIN. I am UNDER something.'],
+  onTheBoard: ['I put a note on the BOARD! On the SQUARE! I had to reach UP! I have never reached UP before!', 'It is all in the note! On the job board! It is a very FLAT note! I am PROUD of it!'],
   callEnds: ['Fifteen dollars! And mind the driveway! I might be ON it!', 'It pays fifteen dollars. Bring your BREATH. All of it.'],
   morningAgain: ['You came BACK! It is only ONE thing! I counted it TWICE and it was still ONE!', 'There you are! It went wrong AGAIN! At least it is CONSISTENT!'],
   solvedAgain: [

@@ -135,11 +135,10 @@ test('only his best friend can clean a floor with his belly, whatever is on it',
   assert.deepEqual([friend.fullness('rag'), friend.fullness('vacuum'), friend.soap().left], [0, 0, 1], 'for free')
 })
 
-test('a belly does not get jam off, or reach a shelf, or work overtime', () => {
-  const game = kitchen(BEST, { today: { over: true } })
-  for (const id of ['jam', 'shelf', 'later', 'nowhere']) assert.equal(slideOver(game, id), false, id)
-  assert.equal(game.cleanliness('later'), 0)
-  assert.equal(slideOver(kitchen(BEST), 'later'), true)
+test('a belly does not get jam off, or or reach a shelf', () => {
+  const game = kitchen(BEST)
+  for (const id of ['jam', 'shelf', 'nowhere']) assert.equal(slideOver(game, id), false, id)
+  assert.equal(slideOver(game, 'later'), true)
 })
 
 test('sliding back and forth finishes a floor like any other way of cleaning', () => {

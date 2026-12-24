@@ -109,6 +109,7 @@ export function createAquariumPlace(game) {
   const again = () => session().trouble(JOB.id)
   const pickLine = ({ id, pick, picks }) => (again()?.problem === id ? picks[(again().round - 1) % picks.length] : pick)
   const stillOpen = () => session().problems(JOB.id).filter(({ solved }) => !solved)
+  const nextOf = (lines) => lines[session().doneToday() % lines.length]
   const nextTask = () => problem(session().chosen())?.tasks.find(({ id }) => session().cleanliness(id) < 1)?.id
   const middleOf = (id) => (patches[id] ? patches[id].toWorld([patches[id].size.width / 2, patches[id].size.height / 2], 0.25) : fish.center.clone())
   const line = (text, speaker = FLOORUNDER) => ({ speaker, text })
@@ -180,7 +181,6 @@ export function createAquariumPlace(game) {
     if (talk.close && here() !== 'parlor') return (say(FLOORUNDER, 'closer'), invite())
     if (talk.start(whatNow)) return
     if (!stillOpen().length) return say(FLOORUNDER, session().celebrated(JOB.id) ? 'perfect' : 'nothingLeft')
-    if (session().doneForToday()) return say(FLOORUNDER, 'tomorrow')
     const chosen = problem(session().chosen())
     screen.say(FLOORUNDER, chosen ? pickLine(chosen) : again() ? FLOORUNDER.morningAgain[1] : FLOORUNDER.homeMorning[2])
     screen.hint(words.next[nextTask()] ?? words.pick, 9)
@@ -204,13 +204,12 @@ export function createAquariumPlace(game) {
       ...tasks('legend'),
     },
     pick: 'Something is wrong in every room. Press <kbd>Tab</kbd> to pick one, or just start cleaning',
-    tomorrow: 'One disaster a day is plenty. Swim out through the red hatch, go home and get some sleep',
-    get nothing() { return !stillOpen().length ? 'Nothing left to find. The whole tank is spotless.' : session().doneForToday() ? words.tomorrow : words.pick },
+    get nothing() { return !stillOpen().length ? 'Nothing left to find. The whole tank is spotless.' : words.pick },
     get allDone() {
       if (limbo.invited()) return limbo.words.invited
       if (session().treasure(JOB.id) === 'open') return limbo.words.opened
       if (!stillOpen().length) return 'Everything is perfect! Follow the arrow to the red hatch, and get some air'
-      return session().doneForToday() ? 'That is enough for one day! Follow the arrow to the red hatch, and go home. Your bed is waiting, and it is DRY' : words.pick
+      return words.pick
     },
     full: {
       rag: 'Your rag is FILTHY. Hold still for a moment: down here, it rinses itself',
@@ -276,10 +275,6 @@ export function createAquariumPlace(game) {
     toDo: () => (problem(session().chosen())?.tasks ?? []).map(({ id }) => id).filter((id) => !patches[id] || session().has(id)),
     party: (task) => (problemWith(task)?.tasks ?? []).map(({ id }) => id),
     keeps: () => session().keep(),
-    tomorrow() {
-      say(FLOORUNDER, 'tomorrow')
-      screen.hint(words.tomorrow, 8)
-    },
     urgent() {
       say(FLOORUNDER, 'firstThings')
       screen.hint(words.next.puff, 8)
@@ -326,8 +321,7 @@ export function createAquariumPlace(game) {
         return screen.hint('You can SWIM! You go wherever you look. <kbd>Space</kbd> takes you up, and <kbd>C</kbd> takes you down', 14)
       }
       if (!stillOpen().length) return say(FLOORUNDER, 'perfect')
-      if (session().doneForToday()) return this.tomorrow()
-      say(FLOORUNDER, again() ? 'morningAgain' : session().friend(JOB.id)?.best === 'yes' ? 'greets' : 'homeMorning')
+      say(FLOORUNDER, again() ? 'morningAgain' : session().doneToday() ? 'more' : session().friend(JOB.id)?.best === 'yes' ? 'greets' : 'homeMorning')
       screen.hint(words.next[nextTask()] ?? words.pick, 14)
       if (session().chosen()) seeking = 9
     },
@@ -357,7 +351,7 @@ export function createAquariumPlace(game) {
       const { solved, solvedLate = solved } = problem(id)
       const lines = session().emergency(id)?.turned ? solvedLate : solved
       if (session().celebrated(JOB.id)) return this.thank(FLOORUNDER.solvedAgain[repeats++ % FLOORUNDER.solvedAgain.length])
-      this.thank([...lines, ...(stillOpen().length ? [FLOORUNDER.enough] : LIMBO.news)])
+      this.thank([...lines, ...(stillOpen().length ? [nextOf(FLOORUNDER.more)] : LIMBO.news)])
     },
     calmed: () => (cooled = true),
     thank(steps) {
@@ -374,7 +368,7 @@ export function createAquariumPlace(game) {
         now: false,
         onEnd() {
           if (limbo.invited()) return limbo.invite()
-          leaving = true
+          leaving = !stillOpen().length
           if (talk.boils) return whatNow(true)
           if (talk.close) return invite()
           screen.hint(words.allDone, 14)

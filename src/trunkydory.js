@@ -103,6 +103,7 @@ export function createTreehousePlace(game) {
   const again = () => session().trouble(JOB.id)
   const pickLine = ({ id, pick, picks }) => (again()?.problem === id ? picks[(again().round - 1) % picks.length] : pick)
   const stillOpen = () => session().problems(JOB.id).filter(({ solved }) => !solved)
+  const nextOf = (lines) => lines[session().doneToday() % lines.length]
   // He stays where he is on a big day, so nobody has to run after him.
   const staying = () => encore.stay ?? concert.stay ?? (talk.close ? 'sorry' : undefined)
   const line = (text, speaker = MR_SLASHER) => ({ speaker, text })
@@ -176,7 +177,6 @@ export function createTreehousePlace(game) {
     if (concert.invited()) return (screen.say(MR_SLASHER, concert.still), concert.invite())
     if (talk.start(whatNow)) return
     if (!stillOpen().length) return say(MR_SLASHER, session().celebrated(JOB.id) ? 'perfect' : 'nothingLeft')
-    if (session().doneForToday()) return say(MR_SLASHER, 'tomorrow')
     const chosen = problem(session().chosen())
     screen.say(MR_SLASHER, chosen ? pickLine(chosen) : again() ? MR_SLASHER.morningAgain[1] : MR_SLASHER.homeMorning[1])
     screen.hint(chosen ? words.next[next()] : words.pick, 10)
@@ -201,13 +201,12 @@ export function createTreehousePlace(game) {
       encore: problem(ENCORE).tasks[0].legend,
     },
     pick: 'Something is wrong in every cabin. Press <kbd>Tab</kbd> to pick one, or just start cleaning',
-    tomorrow: 'That is enough for one day. Down through the red hatch in the net, home, and into bed',
-    get nothing() { return !stillOpen().length ? 'Nothing left to find. The owls checked.' : session().doneForToday() ? words.tomorrow : words.pick },
+    get nothing() { return !stillOpen().length ? 'Nothing left to find. The owls checked.' : words.pick },
     get allDone() {
       if (concert.invited()) return concert.words.invited
       if (session().treasure(JOB.id) === 'open') return concert.words.opened
       if (!stillOpen().length) return 'Everything is perfect! Follow the arrow to the red hatch in the net'
-      return session().doneForToday() ? 'That is plenty for one day! Jump into the net, follow the arrow to the red hatch, go home, and get some sleep' : words.pick
+      return words.pick
     },
     full: {
       rag: 'Your rag is FILTHY. Click on <b>Buck Etta</b>, the bucket on the rope, and she rinses it',
@@ -268,7 +267,6 @@ export function createTreehousePlace(game) {
     toDo: () => (problem(session().chosen())?.tasks ?? []).map(({ id }) => id).filter((id) => !patches[id] || session().has(id)),
     party: (task) => (problemWith(task)?.tasks ?? []).map(({ id }) => id),
     keeps: () => session().keep(),
-    tomorrow: () => (say(MR_SLASHER, 'tomorrow'), screen.hint(words.tomorrow, 8)),
     urgent() {
       say(MR_SLASHER, 'firstThings')
       screen.hint(words.next.encore, 8)
@@ -329,8 +327,7 @@ export function createTreehousePlace(game) {
       if (encore.urgent) return (say(MR_SLASHER, 'calls'), screen.hint(words.next.encore, 12))
       if (talk.close) return (say(MR_SLASHER, 'closer'), invite())
       if (!stillOpen().length) return say(MR_SLASHER, 'perfect')
-      if (session().doneForToday()) return this.tomorrow()
-      say(MR_SLASHER, again() ? 'morningAgain' : session().friend(JOB.id)?.best === 'yes' ? 'greets' : 'homeMorning')
+      say(MR_SLASHER, again() ? 'morningAgain' : session().doneToday() ? 'more' : session().friend(JOB.id)?.best === 'yes' ? 'greets' : 'homeMorning')
       screen.hint(session().chosen() ? words.next[next()] : words.pick, 14)
       if (session().chosen()) seeking = 9
     },
@@ -350,7 +347,7 @@ export function createTreehousePlace(game) {
       const { solved, solvedLate = solved } = problem(id)
       const lines = session().emergency(id)?.turned ? solvedLate : solved
       if (session().celebrated(JOB.id)) return this.thank(MR_SLASHER.solvedAgain[repeats++ % MR_SLASHER.solvedAgain.length])
-      this.thank([...lines, ...(stillOpen().length ? [MR_SLASHER.enough] : concert.news)])
+      this.thank([...lines, ...(stillOpen().length ? [nextOf(MR_SLASHER.more)] : concert.news)])
     },
     calmed: () => (cooled = true),
     // Whatever he says when something's done, with the pay somewhere in the middle. He brings it himself.
@@ -372,7 +369,7 @@ export function createTreehousePlace(game) {
         now: false,
         onEnd() {
           if (concert.invited()) return concert.invite()
-          leaving = true
+          leaving = !stillOpen().length
           if (talk.boils) return whatNow(true)
           if (talk.close) return invite()
           screen.hint(words.allDone, 14)

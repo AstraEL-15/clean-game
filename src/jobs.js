@@ -98,7 +98,12 @@ export const GERMAPHOBE = {
     "You're back! So are THEY! I made a list! I made it with GLOVES on!",
     'I did not sleep. I heard things. I made a list of the things. Pick one!',
   ],
-  enough: 'And that is enough sparkle for one day! Go home! SLEEP! Tomorrow there is MORE!',
+  // Once something is solved, and there's more where that came from.
+  more: [
+    'There is MORE! I made a list! It is ALPHABETICAL! It starts with AAAH!',
+    'One disaster down! The other ones are looking at me! Pick one! Or sit down! On the PLASTIC!',
+    'You are on a ROLL! Not a bread roll! I do not allow CRUMBS!',
+  ],
   // While something in her kitchen is on fire.
   fire: [
     'I smell WARM! WHY does the house smell WARM?!',
@@ -108,18 +113,12 @@ export const GERMAPHOBE = {
   ],
   // When he starts on something else in the meantime.
   firstThings: ['The DUST can wait! The kitchen is on FIRE!', 'One disaster at a TIME! The WARM one first!'],
-  // One a day is plenty.
-  tomorrow: [
-    'Not TODAY! One disaster a day! I have a very small heart! It is made of COTTON!',
-    'Tomorrow! Go to BED! Clean kids sleep in clean beds!',
-    'You already saved me once today! Pace yourself! Pace ME!',
-  ],
   // After the last thing on the list. Then she pays.
   paying: [
     "It's clean. It's REALLY clean. I would breathe in, but let's not rush things.",
     'pay',
     "Forty-five dollars. I washed it twice. That is NOT money laundering if you use real soap.",
-    'That is ONE. One a day! Germs need time to be sad. Now go home and SLEEP!',
+    'That was ONE. There is MORE. I did not want to say so before. You would have RUN.',
     '...Did you hear that? Upstairs. Something HOPPED.',
   ],
   wiped: ["That's my BUBBLE! Well. All right. Since you're here."],

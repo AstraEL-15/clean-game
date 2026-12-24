@@ -55,9 +55,9 @@ export function createAftermath(game, crew, line) {
     },
     // A note that's only about this, or null.
     note(house) {
-      if (stolen(house)) return { title: WARES.title, day: session().day(), tasks: this.list(house), pays: THANKS, note: session().doneForToday() || !worksFor(session()) ? '' : WARES.instead }
+      if (stolen(house)) return { title: WARES.title, day: session().day(), tasks: this.list(house), pays: THANKS, note: !worksFor(session()) ? '' : WARES.instead }
       const act = here(house)
-      return act && { title: LIST.title, day: session().day(), tasks: this.list(house), ...(act.tidy ? { sum: LIST.sum } : { pays: THANKS }), note: session().doneForToday() || session().problems(house).every(({ solved }) => solved) ? '' : LIST.instead }
+      return act && { title: LIST.title, day: session().day(), tasks: this.list(house), ...(act.tidy ? { sum: LIST.sum } : { pays: THANKS }), note: session().problems(house).every(({ solved }) => solved) ? '' : LIST.instead }
     },
   }
 }

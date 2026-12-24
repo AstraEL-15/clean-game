@@ -18,6 +18,8 @@ export const GEE_PS = {
   // The day the shutter went up.
   'shop open': ['NEWS! The shutter went UP! After five MINUTES! P.S. It was four YEARS. He cannot read a clock, and he owns ninety.', 'Recalculating! Sir Plus is OPEN! P.S. Do not spend it ALL. I have seen kids like you.'],
   'to market': ['To the market stall! P.S. The fruit is nervous. So am I.', 'Follow the arrow to the fruit. P.S. Do not say the word "smoothie".'],
+  'to board': ['To the square! Somebody pinned up a NOTE! P.S. It is not about me. I hoped.', 'Follow me to the job board. It has a face. P.S. Who does NOT, around here.', 'Fresh trouble on the job board! P.S. I love a board. It never moves and it never corrects me.'],
+  'at board': ['Here he is. Corky. He is covered in NOTES. P.S. Leave one up for me. Write that I am GREAT.', 'You have arrived at: a BOARD. P.S. We are not bored. That was my first joke.'],
   'to floorunder': ['Somewhere flat. Somewhere damp. P.S. Watch where you step when we get there.', 'To the driveway. P.S. If it screams, that is normal.'],
   'to septic': ['To the temple house. Walk softly. P.S. She blesses electronics.', 'Uphill for the soul, downhill for the feet. P.S. I made that up.'],
   'to slasher': ['To the woods at the end of the street. I will be whispering. P.S. I am brave. I am just quiet about it.', 'All the way to the end. P.S. If I go silent, it is the battery. It is NOT fear.'],

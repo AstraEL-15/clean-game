@@ -49,7 +49,7 @@ export function createPoolTrouble(game, { scene, her, life, day, basin, flowers,
   const state = () => session().emergency(ID)
   const solved = () => session().problems('germaphobe').some((each) => each.id === ID && each.solved)
   const picked = () => session().jobs().germaphobe === 'done' && session().chosen() === ID && !solved()
-  const mayStart = () => picked() && !state().over && !state().underway && !session().doneForToday()
+  const mayStart = () => picked() && !state().over && !state().underway
 
   let stage = 'free' // then 'slips', 'soaks', 'tugs', 'held' and 'dries', and then she's free again
   let since = 0

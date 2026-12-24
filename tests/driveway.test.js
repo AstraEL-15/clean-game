@@ -86,7 +86,7 @@ test('he never phones for it, however good Clean gets', () => {
 })
 
 test('a first job can start on a day when he already solved a problem somewhere else', () => {
-  const game = createSession({ ...JOBS.floorunder.open(0), problems: PROBLEMS, houses: HOUSES, folks: FOLKS, pockets: { ...PAID, ...WASHER, today: { over: true } } })
+  const game = createSession({ ...JOBS.floorunder.open(0), problems: PROBLEMS, houses: HOUSES, folks: FOLKS, pockets: { ...PAID, ...WASHER, today: { done: 1 } } })
   assert.ok(game.accept('floorunder'))
   assert.equal(game.stroke({ surface: 'drive', tool: 'washer', from: [1, 1], to: [2, 1], dt: 0.5 }).problem, null)
 })

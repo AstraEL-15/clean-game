@@ -144,7 +144,7 @@ function nextLine(who, kind) {
 // What everybody is talking about today, if something got out of hand. Each of them brings it up once.
 const heard = new Set()
 function gossip(who, kind) {
-  if (!['poked', 'waiting', 'chat', 'tomorrow'].includes(kind)) return null
+  if (!['poked', 'waiting', 'chat'].includes(kind)) return null
   const topic = GOSSIP[PROBLEMS.find(({ id, emergency }) => emergency && session.emergency(id).turned && session.emergency(id).over)?.emergency.gossip]
   const key = `${session.day()} ${who.name}`
   if (!topic || topic[who.name] === null || heard.has(key)) return null
@@ -226,6 +226,8 @@ const game = {
   },
   save: () => save(),
   visited: (name) => Boolean(records[name].room),
+  // Whether his parents have yet to hear about his first pay.
+  awaited: () => homeOf(session.jobs()) === 'family' && !records.family.room,
   // Whether he owns what it takes for a first job there.
   equipped: (id) => !JOBS[id].needs || session.tools().includes(JOBS[id].needs),
   sleep: () => goToBed(),
@@ -515,27 +517,36 @@ function answer() {
   if (!job) return
   onCall = job
   sound.pickup()
-  // Everything was perfect there, and now it isn't.
-  const back = session.trouble(id)
-  const { callsAgain, callEnds } = job.who
-  const call = back ? [pick(callsAgain, back.round - 1), pick(job.problems.find((problem) => problem.id === back.problem).picks, back.round - 1), pick(callEnds, back.round - 1)] : job.call
+  // Everything was perfect there, and now there's a note on the board.
+  const again = session.jobs()[id] === 'done'
+  const call = again ? [job.who.callsAgain, job.who.onTheBoard, job.who.callEnds].map((lines) => pick(lines, session.day())) : job.call
   screen.converse(call.map((text) => ({ speaker: job.who, text })), {
     onEnd() {
       onCall = null
       sound.hangup()
-      screen.hint(`${back ? `${job.who.name} needs you again` : 'Your first job'}! ${home.words.wayOut} and press <kbd>E</kbd>`, 12)
+      screen.hint(again ? `${job.who.name}'s note hangs on the <b>job board</b>, on the square in town` : `Your first job! ${home.words.wayOut} and press <kbd>E</kbd>`, 12)
     },
   })
   save()
 }
 
+// The same for the board on the square, when that's all there is to do.
+function boardList() {
+  const notes = session.board()
+  return {
+    title: 'The job board', day: session.day(), sum: notes.length > 1 ? `$${notes[0].pays} each` : `Pays $${notes[0].pays}`, note: 'On the square in town',
+    tasks: notes.map(({ house, problem }) => ({ words: JOBS[house].problems.find(({ id }) => id === problem).words, done: false, kind: 'problem' })),
+  }
+}
 // What the sticky note says: the job he's on, until he's paid and gone.
 let settling = false // whether they're still talking about the job he just did
 function jobList() {
   // The house he's in. Anywhere else, the one that needs him most.
   const jobs = session.jobs()
   const hit = !session.chosen() && !Object.values(jobs).includes('accepted') && session.mischief()?.house
-  const id = jobs[houseOf(at)] ? houseOf(at) : hit || (worksFor(session, game.equipped) ?? Object.keys(jobs).at(-1))
+  const needy = jobs[houseOf(at)] ? houseOf(at) : hit || worksFor(session, game.equipped)
+  if (!needy && !onCall && session.board().length) return boardList()
+  const id = needy ?? Object.keys(jobs).at(-1)
   const state = jobs[id]
   const job = JOBS[id]
   if (!job || onCall) return null
@@ -544,10 +555,9 @@ function jobList() {
   const paid = state === 'done'
   if (!screen.talking) settling = false
   if (paid && !wages && !owed && !(here && settling)) {
-    // Everything wrong in that house, with today's problem opened up.
+    // Everything wrong in that house, with the one he picked opened up.
     const problems = session.problems(id)
     const left = problems.filter(({ solved }) => !solved)
-    const over = session.doneForToday()
     const { party, prize, back, all } = job.perfect ?? {}
     // Something else comes first.
     const extra = aftermath.list(id).filter(({ done }) => !done)
@@ -558,7 +568,7 @@ function jobList() {
       const todo = !session.celebrated(id) ? party : session.treasure(id) === 'open' ? prize : null
       if (!todo && !here) return null
       const solved = [job, ...problems.map(({ id: each }) => job.problems.find((problem) => problem.id === each))].map(({ words }) => ({ words, done: true, kind: 'problem' }))
-      return { title: job.list, day: session.day(), tasks: [...solved, ...(todo ? [{ words: todo, done: false, kind: 'picked' }] : [])], sum: todo ? 'Pays a surprise' : all, paid: !todo }
+      return { title: job.list, day: session.day(), tasks: [...solved, ...(todo ? [{ words: todo, done: false, kind: 'picked' }] : [])], sum: todo ? 'Pays a surprise' : all, paid: !todo, note: todo ? '' : session.board().length ? 'Somebody left a note on the job board, on the square' : 'If something breaks again, it hangs on the job board' }
     }
     if (left.length) {
       return {
@@ -572,7 +582,7 @@ function jobList() {
           }),
         ],
         pays: left[0].pays,
-        note: over ? 'Bedtime. The rest can wait' : left.length > 1 ? `<kbd>Tab</kbd> ${session.chosen() ? 'pick another' : 'pick one'}` : session.chosen() ? '' : '<kbd>Tab</kbd> pick it',
+        note: left.length > 1 ? `<kbd>Tab</kbd> ${session.chosen() ? 'pick another' : 'pick one'}` : session.chosen() ? '' : '<kbd>Tab</kbd> pick it',
       }
     }
   }
@@ -624,8 +634,8 @@ function nextProblem() {
   // In a house, that's what is wrong there. Anywhere else, it's everybody's.
   const houses = session.jobs()[houseOf(at)] ? [houseOf(at)] : Object.keys(session.jobs())
   const left = houses.filter((house) => !session.stolen(house)).flatMap((house) => session.problems(house)).filter(({ solved }) => !solved)
-  if (!left.length || screen.talking) return
-  if (session.doneForToday()) return home.tomorrow()
+  if (screen.talking) return
+  if (!left.length) return session.board().length ? screen.hint('Nobody is waiting for you. There is something new on the <b>job board</b>, on the square in town', 8) : undefined
   const { id } = left[(left.findIndex(({ chosen }) => chosen) + 1) % left.length]
   if (!session.choose(id)) return home.urgent?.()
   sound.tick()
@@ -966,7 +976,6 @@ function refusal(id) {
 
 function complain(id) {
   if (!home.ready()) return home.notYet()
-  if (refusal(id) === 'tomorrow') return home.tomorrow()
   if (refusal(id) === 'emergency') return home.urgent()
   if (tool === 'rag' && session.bare()) return screen.hint(home.words.takeRag, 7)
   const place = home.places[id]
@@ -987,7 +996,7 @@ function squirt() {
   const nozzle = clean.squirt()
   sound.squirt()
   const place = home.places[hit?.id]
-  if (place && ['dust', 'fog'].includes(place.mess) && !someone && !['tomorrow', 'emergency'].includes(refusal(hit.id))) {
+  if (place && ['dust', 'fog'].includes(place.mess) && !someone && refusal(hit.id) !== 'emergency') {
     session.stroke({ surface: hit.id, tool: 'spray', from: hit.spot, to: hit.spot, dt: SQUIRT })
     place.show(session.dirtPicture(hit.id))
     const at = place.toWorld(hit.spot, 0.02)
@@ -1539,7 +1548,7 @@ function tick(dt) {
       continue
     }
     if (event.type === 'missed') {
-      screen.hint('Too late, they hung up. They will try again. They always try again', 5)
+      screen.hint(JOBS[event.call] && session.missed() === event.call ? 'Too late, they hung up. Press <kbd>P</kbd> whenever you like, and call them back' : 'Too late, they hung up. It was about the <b>job board</b>, on the square', 9)
       sound.hangup()
       continue
     }
@@ -1783,7 +1792,9 @@ function tick(dt) {
     sound.ring()
     ringIn = 2.1
   }
-  screen.phone(caller || onCall ? { name: (caller ?? onCall).who.name, ringing: Boolean(caller), talking: Boolean(onCall) && mouth.open > 0 } : null)
+  const missed = JOBS[session.missed()]
+  const line = caller ?? onCall ?? missed
+  screen.phone(line ? { name: line.who.name, ringing: Boolean(caller), missed: line === missed && !onCall, talking: Boolean(onCall) && mouth.open > 0 } : null)
   const note = jobList()
   screen.list(note && { ...note, blessed: session.blessed().includes(houseOf(at)) })
   const purse = session.money() || Object.keys(session.jobs()).length ? session.money() - owed - wages : null

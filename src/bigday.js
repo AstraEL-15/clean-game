@@ -71,6 +71,7 @@ export const AFTER = {
     'Hello? Is this the boy who makes things go AWAY? Something came BACK.',
     'Do not panic! I am already panicking for BOTH of us!',
   ],
+  onTheBoard: ['I wrote it all on a NOTE. It is on the BOARD, on the SQUARE. I wore three gloves to PIN it.', 'It is all on the note! On the job board! I wrote it in CAPITALS!'],
   callEnds: ['It pays FIFTEEN dollars. COME. Wear your GLOVES.', 'Fifteen dollars, and I will wave at you. With BOTH hands.'],
   morningAgain: ['You CAME! It is only ONE disaster! After the last week, that is a HOLIDAY!', 'Quickly! There is a GERM in my perfect house, and it is telling its FRIENDS!'],
   solvedAgain: [

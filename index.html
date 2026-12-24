@@ -168,10 +168,13 @@ kbd { font: inherit; font-weight: 900; background: var(--foam); color: var(--ink
 #phone { width: 186px; padding: 14px 14px 16px; display: grid; justify-items: center; gap: 9px; background: #ff9dc2; border-radius: 44px; box-shadow: inset 0 -11px 0 #e56c9b, inset 0 7px 0 rgba(255, 255, 255, .6), 0 8px 0 var(--ink); text-align: center; }
 #phone svg { width: 100%; background: #56c5ea; border-radius: 32px 32px 18px 18px; }
 #phone b { font: 400 22px/1 var(--loud); }
-#phone span { background: var(--ink); color: #fff; border-radius: 13px; padding: 5px 13px 6px; margin-bottom: 6px; }
+#phone span { white-space: nowrap; background: var(--ink); color: #fff; border-radius: 13px; padding: 5px 13px 6px; margin-bottom: 6px; }
 #phone span kbd { margin-right: 4px; padding: 0 8px 1px; box-shadow: none; }
 #phone.ringing { animation: ring .09s infinite alternate linear; }
-#phone.ringing span { background: var(--glove); color: var(--ink); }
+#phone.ringing span, #phone.missed span { background: var(--glove); color: var(--ink); }
+/* Somebody he never got back to. */
+#phone.missed::after { content: '1'; position: absolute; right: -9px; top: -9px; width: 40px; height: 40px; border-radius: 50%; border: 4px solid var(--ink); background: #ff3b4e; color: #fff; font: 400 23px/34px var(--loud); }
+#phone.on ~ #list.on { transform: translateX(-340px) rotate(-14deg); }
 #phone .mask { transform-origin: 80px 92px; }
 #phone.talking .mask { animation: blab .11s infinite alternate ease-in-out; }
 @keyframes ring { from { rotate: -3.5deg; } to { rotate: 3.5deg; } }
@@ -275,7 +278,7 @@ body.fighting #hint { left: 50%; right: auto; top: 128px; transform: translateX(
 /* No room under the ring there: his pocket is in the way. */
 @media (max-width: 1000px) and (max-height: 640px) { #verb { transform: translate(-50%, -76px); } }
 
-@media (max-height: 760px) { #phone { width: 150px; gap: 6px; } #phone b { font-size: 18px; } #list { padding: 12px 15px 11px; width: 236px; } #list h2 { font-size: 20px; margin-bottom: 7px; } #list ul { gap: 5px; } #list li { font-size: 14.5px; } #list strong { margin-top: 8px; font-size: 18px; } }
+@media (max-height: 760px) { #phone { width: 150px; gap: 6px; } #phone b { font-size: 18px; } #phone span { font-size: 15px; padding-inline: 9px; } #list { padding: 12px 15px 11px; width: 236px; } #list h2 { font-size: 20px; margin-bottom: 7px; } #list ul { gap: 5px; } #list li { font-size: 14.5px; } #list strong { margin-top: 8px; font-size: 18px; } }
 @media (min-width: 1001px) { .has-list #hint { max-width: calc(100vw - 620px); } }
 @media (max-width: 1000px) { .has-list #hint { left: 290px; right: 20px; top: 88px; transform: none; width: fit-content; max-width: none; margin: 0 auto; font-size: 15px; } #list { width: 216px; } #list li { font-size: 14px; } #list h2 { font-size: 19px; } #money { font-size: 25px; } #money svg { width: 30px; height: 30px; } }
 @media (max-width: 1000px) and (max-height: 720px) { .has-list #hint { right: 104px; } }

@@ -109,10 +109,10 @@ export const PLACES = {
   septic: plot({ x: -29, lane: 2, side: 'south', left: 7.5, right: 7.5, deep: 13 }),
   slasher: plot({ x: 50.4, z: 28, side: 'east', left: 9, right: 6, deep: 9 }),
 }
-// Where you end up when you come out of there, looking at the street.
+// Where you end up when you come out of there, looking at the street. For somebody on the square, it's the spot right in front of them.
 export function doorstep(id) {
-  const { x, z, side, turn } = PLACES[id]
-  const [dx, dz] = AHEAD[side]
+  const { x, z, side, turn } = PLACES[id] ?? STANDS[id]
+  const [dx, dz] = side ? AHEAD[side] : [-Math.sin(turn) * 1.4, -Math.cos(turn) * 1.4]
   return { x: x - dx * 1.25, z: z - dz * 1.25, yaw: turn + Math.PI }
 }
 
@@ -143,7 +143,7 @@ export const STANDS = {
   lights: { x: 6.2, z: -1.7, radius: 0.22 },
   signpost: { x: -9.4, z: -0.9, radius: 0.24 },
   bench: { x: 2.6, z: 14.2, radius: 0.62, turn: -2.3 },
-  board: { x: -7.4, z: 15.2, radius: 0.5, turn: 2.4 },
+  board: { x: -8, z: 14.6, radius: 0.5, turn: 2.4, wide: true },
   tree: { x: -40.6, z: 17.4, radius: 0.5 },
 }
 // Giant doorstops, for whoever sits in something with wheels. x, z: where they start going up. turn: which way you go up them.
@@ -201,7 +201,7 @@ const SOLIDS = [
   ...Object.values(PLACES).map(({ lot, y }) => ({ ...lot, bottom: y - 3, top: y + 0.9 })),
   ...FILLERS.map(({ lot, y }) => ({ ...lot, bottom: y - 3, top: y + 4 })),
   ...[[0.72, 1], [1, 0.72]].map(([a, b]) => ({ minX: FOUNTAIN.x - FOUNTAIN.radius * a, maxX: FOUNTAIN.x + FOUNTAIN.radius * a, minZ: FOUNTAIN.z - FOUNTAIN.radius * b, maxZ: FOUNTAIN.z + FOUNTAIN.radius * b, top: 5.6 })),
-  ...Object.values(STANDS).map((each) => around(each, each.radius, 14)),
+  ...Object.values(STANDS).flatMap((each) => (each.wide ? [-0.9, 0, 0.9].map((side) => around({ x: each.x + Math.cos(each.turn) * side, z: each.z - Math.sin(each.turn) * side }, 0.36, 14)) : [around(each, each.radius, 14)])),
   ...LAMPS.map((each) => around(each, 0.09, 16)),
   ...TREES.map((each) => around(each, 0.24 * each.size, 16)),
 ]

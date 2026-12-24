@@ -171,10 +171,6 @@ export function createBackRoom(game) {
       say(DESKMOND, 'welcome')
     },
     // Tab, from here.
-    tomorrow() {
-      showsDoor = 12
-      screen.hint('One problem a day. Go home and get some sleep first, through the purple door', 7)
-    },
     picked() {
       showsDoor = 10
       screen.hint('Good choice. Go through the purple door and into town', 8)
@@ -186,7 +182,7 @@ export function createBackRoom(game) {
     guide() {
       const [id, state] = lastJob()
       if (screen.talking) return null
-      return (movedOut() ? !game.visited('family') || session().doneForToday() : state === 'accepted' && !game.visited(id)) || showsDoor > 0 ? door.top : null
+      return (movedOut() ? game.awaited() : state === 'accepted' && !game.visited(id)) || showsDoor > 0 ? door.top : null
     },
 
     // A new mess: what the rules need to know, and how to show it.

@@ -252,7 +252,7 @@ test('nothing happens while the game is paused', () => {
 
 test('the arrow points at him when he opens, but not over somebody who is waiting for Clean', () => {
   assert.equal(nextStop(town()), 'market')
-  assert.equal(nextStop(town(), { tired: true }), 'family', 'first a good night')
+  assert.equal(nextStop(town(), { awaited: true }), 'family', 'his parents first')
   assert.equal(nextStop(town({ jobs: { ...yard, slasher: 'accepted' } })), 'slasher')
   // Somebody he already lost to can wait until everything else is done.
   const problems = [{ id: 'noise', house: 'slasher', pays: 30, again: 15, tasks: ['x'] }]

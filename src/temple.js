@@ -137,6 +137,14 @@ export function createTemplePlace(game) {
   const again = () => session().trouble(JOB.id)
   const pickLine = ({ id, pick, picks }) => (again()?.problem === id ? picks[(again().round - 1) % picks.length] : pick)
   const stillOpen = () => (done() ? session().problems(JOB.id).filter(({ solved }) => !solved) : [])
+  const nextOf = (lines) => lines[session().doneToday() % lines.length]
+  // After his first job there, everything that's wrong behind the doors comes out.
+  function shows() {
+    for (const id of Object.keys(messes)) if (session().has(id)) soil(id)
+    hics.show()
+    sound.reveal()
+    return 0.9
+  }
   // Everything up there needs somebody who weighs nothing.
   const HIGH = ['rafters', 'balcony']
   const line = (text, speaker = AUNTIE_SEPTIC) => ({ speaker, text })
@@ -222,7 +230,6 @@ export function createTemplePlace(game) {
       return
     }
     if (!stillOpen().length) return say(AUNTIE_SEPTIC, session().celebrated(JOB.id) ? 'perfect' : 'nothingLeft')
-    if (session().doneForToday()) return say(AUNTIE_SEPTIC, 'tomorrow')
     const chosen = problem(session().chosen())
     screen.say(AUNTIE_SEPTIC, chosen ? pickLine(chosen) : again() ? AUNTIE_SEPTIC.morningAgain[1] : AUNTIE_SEPTIC.homeMorning[1])
     screen.hint(chosen ? words.next[next()] : words.pick, 10)
@@ -271,14 +278,13 @@ export function createTemplePlace(game) {
       laundry: 'Wishes: into the well.', rafters: 'Cobwebs, way up: ring the gong, then the duster.',
     },
     pick: 'Something is wrong behind every door. Press <kbd>Tab</kbd> to pick one, or just start cleaning',
-    tomorrow: 'That is enough for one day. Out of the red doors, home, and into bed',
-    get nothing() { return !done() ? 'Nothing left to find in here.' : !stillOpen().length ? 'Nothing left to find. Even the echo is clean.' : session().doneForToday() ? words.tomorrow : words.pick },
+    get nothing() { return !done() ? 'Nothing left to find in here.' : !stillOpen().length ? 'Nothing left to find. Even the echo is clean.' : words.pick },
     get allDone() {
       if (!done()) return 'All done! Auntie Septic wants to say something'
       if (uplifting.invited()) return uplifting.words.invited
       if (session().treasure(JOB.id) === 'open') return uplifting.words.opened
       if (!stillOpen().length) return 'Everything is perfect! Follow the arrow to the red doors'
-      return session().doneForToday() ? 'That is plenty for one day! Follow the arrow to the red doors, go home, and get some sleep' : words.pick
+      return words.pick
     },
     full: {
       rag: 'Your rag is FILTHY. Click on <b>Wellington</b>, the well by the door, and he rinses it',
@@ -341,7 +347,6 @@ export function createTemplePlace(game) {
     toDo: () => [...(problem(session().chosen())?.tasks.map(({ id }) => id) ?? []), ...tasks].filter((id) => !patches[id] || session().has(id)),
     party: (task) => (problemWith(task) ?? JOB).tasks.map(({ id }) => id),
     keeps: () => session().keep(),
-    tomorrow: () => (say(AUNTIE_SEPTIC, 'tomorrow'), screen.hint(words.tomorrow, 8)),
     urgent() {
       say(AUNTIE_SEPTIC, 'firstThings')
       screen.hint(words.next.hics, 8)
@@ -404,8 +409,7 @@ export function createTemplePlace(game) {
         return
       }
       if (!stillOpen().length) return say(AUNTIE_SEPTIC, 'perfect')
-      if (session().doneForToday()) return this.tomorrow()
-      say(AUNTIE_SEPTIC, again() ? 'morningAgain' : session().friend(JOB.id)?.best === 'yes' && AUNTIE_SEPTIC.greets ? 'greets' : 'homeMorning')
+      say(AUNTIE_SEPTIC, again() ? 'morningAgain' : session().doneToday() ? 'more' : session().friend(JOB.id)?.best === 'yes' && AUNTIE_SEPTIC.greets ? 'greets' : 'homeMorning')
       screen.hint(session().chosen() ? words.next[next()] : words.pick, 14)
       if (session().chosen()) seeking = 9
     },
@@ -439,10 +443,10 @@ export function createTemplePlace(game) {
       steps.splice(steps.indexOf(pay) + 2, 0, ...talk.asking('paid'))
       if (cooled) steps.unshift(line(AUNTIE_SEPTIC.cooled[0]))
       cooled = false
-      screen.converse([() => 0.8, shine, ...steps, line(WATT_WHO.lit[0], WATT_WHO), line(AUNTIE_SEPTIC.paidRest[0])], {
+      screen.converse([() => 0.8, shine, ...steps, line(WATT_WHO.lit[0], WATT_WHO), shows, line(AUNTIE_SEPTIC.paidRest[0])], {
         now: false,
         onEnd() {
-          leaving = true
+          leaving = !stillOpen().length
           if (talk.boils) return whatNow(true)
           screen.hint(words.allDone, 14)
         },
@@ -453,7 +457,7 @@ export function createTemplePlace(game) {
       const { solved, solvedLate = solved } = problem(id)
       const lines = session().emergency(id)?.turned ? solvedLate : solved
       if (session().celebrated(JOB.id)) return this.thank(AUNTIE_SEPTIC.solvedAgain[repeats++ % AUNTIE_SEPTIC.solvedAgain.length])
-      this.thank([...lines, ...(stillOpen().length ? [AUNTIE_SEPTIC.enough] : UPLIFTING.news)])
+      this.thank([...lines, ...(stillOpen().length ? [nextOf(AUNTIE_SEPTIC.more)] : UPLIFTING.news)])
     },
     calmed: () => (cooled = true),
     // Whatever she says when something's done, with his pay somewhere in the middle.
@@ -471,7 +475,7 @@ export function createTemplePlace(game) {
         now: false,
         onEnd() {
           if (uplifting.invited()) return uplifting.invite()
-          leaving = true
+          leaving = !stillOpen().length
           if (talk.boils) return whatNow(true)
           if (talk.close) return invite()
           screen.hint(words.allDone, 14)

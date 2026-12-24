@@ -71,7 +71,23 @@ export const CORKY = who('Corky', 330, [
   'YARD SALE: selling the yard. Bring a shovel.',
   'Somebody pinned a pancake on me. It still talks at night.',
   'TOWN FAIR! That was years ago. I keep the poster up. There were two of them on the picture. They looked happy.',
-], { dusted: ['Mind the pins! And the feelings!'] })
+], {
+  dusted: ['Mind the pins! And the feelings!'],
+  // While somebody's note is up.
+  full: [
+    'Fresh trouble! Hot off the PIN! Take one along! I am getting HEAVY!',
+    'Somebody had a perfect house. HAD. It is all written down here.',
+    'HELP WANTED! That is not me. I am FINE. It is the notes. ...I am mostly fine.',
+    'Go on, pull one off. It only stings when I think about it.',
+  ],
+  // And while nobody's is.
+  bare: [
+    'No notes today! Everybody is happy! It is TERRIBLE for business.',
+    'When a perfect house goes wrong again, they pin it on me. I have the holes to PROVE it.',
+    'Quiet day. Sleep on it. Trouble likes to come in the NIGHT.',
+  ],
+  taken: ['OW. ...No, keep it! That was my favorite PIN.', 'And off it goes. They grow up so FAST.', 'Good choice! I read it out loud all morning. I do the VOICES.', 'Ooh. Drafty. That note was my SWEATER.'],
+})
 export const TREEVOR = who('Treevor', 120, [
   'I have been standing here for eighty years. In a bathtub. Nobody finds that strange.',
   'You want directions? Up. I only ever went up.',

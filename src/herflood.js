@@ -159,7 +159,7 @@ export function createFlood(game, { scene, root, room, here, soil }) {
   const state = () => session().emergency(ID)
   const mine = () => session().problems('germaphobe').find(({ id }) => id === ID)
   const invited = () => session().jobs().germaphobe === 'done'
-  const mayStart = () => invited() && !state().over && !session().doneForToday()
+  const mayStart = () => invited() && !state().over
 
   let stage = 'dry' // or 'still', 'pulls', 'pops', 'carried', 'given'
   let since = 0

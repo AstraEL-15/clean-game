@@ -165,17 +165,21 @@ export function createStreetfolk(root, words) {
     stand('busstop', BUSTER, body, { up: 2.1, radius: 0.8, look, faces: look, say: [lips], onPoke: (world) => world.sound.bong() })
   }
 
-  // --- Corky, who holds on to things ---
+  // --- Corky, who holds on to things. What people want done hangs on him too: see jobboard.js ---
+  let corky
   {
-    const look = eyes(0.11, 0xc98f55, [[-0.28, 1.98, 0.08], [0.28, 1.98, 0.08]])
-    const lips = mouth(0.075, [0, 0.76, 0.09])
+    const wood = paint(COLORS.woodDark)
+    const look = eyes(0.13, 0xc98f55, [[-0.36, 2.52, 0.12], [0.36, 2.52, 0.12]])
+    const lips = mouth(0.085, [0, 0.56, 0.1])
     const note = (x, y, tilt, w, h, lines, paper, ink) => words.board(w, h, lines, paper, ink).translateX(x).translateY(y).translateZ(0.075 + (x + 1) * 0.004).rotateZ(tilt)
-    const body = group(
-      mesh(box(1.9, 1.25, 0.1, 0.04), paint(COLORS.woodDark), [0, 1.35, 0]), mesh(box(1.74, 1.08, 0.05, 0.02), paint(0xe0ab6c, { grain: 0.5 }), [0, 1.35, 0.045]), ...[-0.8, 0.8].map((x) => mesh(box(0.1, 1.6, 0.1, 0.03), paint(COLORS.woodDark), [x, 0.4, -0.02])), mesh(box(0.9, 0.3, 0.08, 0.1), paint(COLORS.woodDark), [0, 1.96, -0.01]), mesh(box(0.7, 0.26, 0.09, 0.1), paint(COLORS.woodDark), [0, 0.76, 0]),
-      note(-0.45, 1.55, 0.06, 0.62, 0.42, [['TOWN FAIR', 90], ['years ago', 50]], '#ffd98a', '#7a4fd0'), note(0.42, 1.6, -0.05, 0.6, 0.36, [['LOST: BUS', 80], ['large. blue?', 56]], '#ffffff', '#2a78d6'), note(-0.42, 1.08, -0.04, 0.66, 0.34, [['BATH NIGHT', 80], ['cancelled', 60]], '#d9f6ff', '#12707c'), note(0.4, 1.12, 0.05, 0.56, 0.4, [['WANTED:', 70], ['clean socks', 64]], '#ffe3ef', '#d1286a'),
-      ...[[-0.45, 1.74], [0.42, 1.76], [-0.42, 1.23], [0.4, 1.29]].map(([x, y], i) => mesh(ball(0.026), paint([0xff4f5e, 0xffd21f, 0x37b6ff, 0x57d46a][i]), [x, y, 0.1])), ...look, lips,
+    const hat = (side) => mesh(box(1.55, 0.09, 0.62, 0.04), paint(0xff5f93, { rim: 0.5 }), [side * 0.7, 3.2, 0.04], [0, 0, side * -0.24])
+    corky = group(
+      mesh(box(2.74, 1.72, 0.1, 0.05), wood, [0, 1.55, 0]), mesh(box(2.54, 1.52, 0.05, 0.02), paint(0xe0ab6c, { grain: 0.5 }), [0, 1.55, 0.045]), ...[-1.2, 1.2].map((x) => mesh(box(0.13, 3.1, 0.13, 0.04), wood, [x, 1.5, -0.04])), mesh(box(1.2, 0.34, 0.1, 0.12), wood, [0, 2.46, 0]), mesh(box(0.8, 0.3, 0.11, 0.12), wood, [0, 0.58, 0]),
+      hat(-1), hat(1), mesh(box(1.9, 0.44, 0.08, 0.06), paint(0xffd21f, { rim: 0.5 }), [0, 2.95, 0.16], [0, 0, -0.03]), words.board(1.78, 0.35, [['HELP WANTED', 100]], '#ffd21f', '#3a2360').translateY(2.95).translateZ(0.207).rotateZ(-0.03),
+      note(-0.6, 1.86, 0.06, 0.8, 0.5, [['TOWN FAIR', 90], ['years ago', 50]], '#ffd98a', '#7a4fd0'), note(0.62, 1.88, -0.05, 0.76, 0.44, [['LOST: BUS', 80], ['large. blue?', 56]], '#ffffff', '#2a78d6'), note(-0.56, 1.2, -0.04, 0.8, 0.42, [['BATH NIGHT', 80], ['cancelled', 60]], '#d9f6ff', '#12707c'), note(0.6, 1.2, 0.05, 0.7, 0.48, [['WANTED:', 70], ['clean socks', 64]], '#ffe3ef', '#d1286a'),
+      ...[[-0.6, 2.06], [0.62, 2.04], [-0.56, 1.36], [0.6, 1.4]].map(([x, y], i) => mesh(ball(0.028), paint([0xff4f5e, 0xffd21f, 0x37b6ff, 0x57d46a][i]), [x, y, 0.1])), ...look, lips,
     )
-    stand('board', CORKY, body, { up: 1.3, radius: 0.85, look, faces: look, say: [lips] })
+    stand('board', CORKY, corky, { up: 1.6, radius: 1.15, look, faces: look, say: [lips], top: ground(STANDS.board.x, STANDS.board.z) + 3.75, onPoke: (world) => world.sound.creak() })
   }
 
   // --- Treevor ---
@@ -307,5 +311,5 @@ export function createStreetfolk(root, words) {
     root.add(pole, arch, head, bulb)
   }
 
-  return { ...home, pond }
+  return { ...home, pond, corky }
 }

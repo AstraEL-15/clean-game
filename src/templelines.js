@@ -17,7 +17,6 @@ export const SEPTIC_AT_HOME = {
   notYet: ['Hello first, child. Then the rag. We are not ANIMALS.'],
   running: ['We do not run in the temple, dear. We FLOW. Quickly, if we must.', 'Slowly, child. The dust is not going anywhere. That is what is WRONG with it.'],
   morning: ['A new day, dear. I have already forgiven it.', 'Good morning, child. I dreamed of you. You were a sponge. It was beautiful.'],
-  tomorrow: ['Enough for one day, child. Even soap needs to lie down in a dish.', 'Go home and rest, dear. The dirt will still be wrong tomorrow.'],
   nothingLeft: ['Look at it SHINE, dear. I can see my own halo in the floor. It is crooked.', 'There is nothing left to forgive in here. I may have to start on the garden.'],
   greets: ['My favorite pair of gloves!', 'There is my blessed child. I kept you a cushion. And a bucket.'],
   done: {
@@ -41,7 +40,7 @@ export const SEPTIC_AT_HOME = {
     'pay',
     'Sixty dollars, and every one of them washed. Behind the presidents\' ears.',
   ],
-  paidRest: ['There is more behind those walls, dear. But not today. Today you have done a good thing. Go and be INSUFFERABLE about it.'],
+  paidRest: ['There is more behind those doors, dear. I heard something go SPLAT. But first, be INSUFFERABLE about this one.'],
 }
 
 export const GONGRAD = who('Gong-rad', 92, ['GONG-RADULATIONS! ...For what? For COMING!', 'You rang? ...Well. I rang. You HIT me.', 'I am a very good listener. And then I tell EVERYBODY.'], {

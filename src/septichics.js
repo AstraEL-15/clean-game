@@ -26,7 +26,7 @@ export function createHiccups(game, { auntie, kitchen, here, soil, onJump }) {
   const state = () => session().emergency(HICCUPS)
   const solved = () => session().problems('septic').some((each) => each.id === HICCUPS && each.solved)
   const picked = () => session().chosen() === HICCUPS && !solved()
-  const mayStart = () => picked() && !state().over && !state().underway && !session().doneForToday()
+  const mayStart = () => picked() && !state().over && !state().underway
 
   let stage = 'free' // then 'tastes', 'hics', 'scared', 'stops', and then she's free again
   let since = 0

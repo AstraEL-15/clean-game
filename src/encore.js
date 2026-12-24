@@ -26,7 +26,7 @@ export function createEncore(game, { man, rooms, net, home, here, climbs, soil }
   // Walking onto the stage is as good as picking it. So is having nothing else left.
   const invited = () => !session().chosen() && (here() === 'stage' || session().problems('slasher').filter((each) => !each.solved).length === 1)
   const picked = () => !solved() && (session().chosen() === ENCORE || invited())
-  const mayStart = () => picked() && !state().over && !state().underway && !session().doneForToday()
+  const mayStart = () => picked() && !state().over && !state().underway
 
   let stage = 'free' // then 'tests', 'bangs', 'stops', and then he's free again
   let since = 0

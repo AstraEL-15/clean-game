@@ -35,7 +35,7 @@ export function createKitchenFire(game, { scene, roots, here, soil, heat }) {
   const { clean, particles, say, screen, sound, session, world } = game
   const state = () => session().emergency(ID)
   const invited = () => session().jobs().germaphobe === 'done'
-  const mayStart = () => invited() && !state().over && !state().underway && !session().doneForToday()
+  const mayStart = () => invited() && !state().over && !state().underway
   let lit = false
   let intro = 0
   let lingers = 0 // seconds he has been in the kitchen with nothing burning yet
@@ -50,7 +50,7 @@ export function createKitchenFire(game, { scene, roots, here, soil, heat }) {
   let later = [] // [seconds, what to do then]
 
   const CORN = moody(CORNELIUS, {
-    poked: () => (corn.light ? CORNELIUS.popcorn : lit ? CORNELIUS.scared : state().over ? CORNELIUS.visiting : session().doneForToday() ? CORNELIUS.tomorrow : CORNELIUS.poked),
+    poked: () => (corn.light ? CORNELIUS.popcorn : lit ? CORNELIUS.scared : state().over ? CORNELIUS.visiting : CORNELIUS.poked),
   })
   const FLAME = moody(FLAMBERT, { poked: () => (state().over ? FLAMBERT.spark : FLAMBERT.poked) })
   const HERO = moody(HOSEPH, { poked: () => (lit ? HOSEPH.ready : state().over ? HOSEPH.proud : HOSEPH.poked) })

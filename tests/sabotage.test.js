@@ -95,9 +95,9 @@ test('what he did is only there where he did it, and nothing Clean earned is gon
   assert.ok(game.tools().includes('spray'))
 })
 
-test('cleaning it up again earns a tip, once, and does not count as the one problem of the day', () => {
+test('cleaning it up again earns a tip, once, and is not one of his jobs', () => {
   const night = sleep({ ...both, money: 200 })
-  const game = aunt({ ...night.pockets(), today: { problem: null, over: true } })
+  const game = aunt({ ...night.pockets(), today: { problem: null, done: 1 } })
   scrub(game, 'table')
   game.pass(0.1)
   assert.equal(game.cleanliness('table'), 1)
@@ -107,7 +107,7 @@ test('cleaning it up again earns a tip, once, and does not count as the one prob
   const fresh = aunt({ ...night.pockets() })
   scrub(fresh, 'table')
   fresh.pass(0.1)
-  assert.equal(fresh.doneForToday(), false)
+  assert.equal(fresh.doneToday(), 0)
   const again = aunt(game.pockets(), { saved: game.save() })
   again.pass(0.1)
   assert.equal(again.cleanliness('table'), 1)
@@ -238,7 +238,7 @@ test('every house has one job he would touch, and it is part of the first one', 
 test('the arrow leads to the house he was at, unless Clean has something else to do', () => {
   const game = sleep({ ...both, solved: ['attic', 'roof'] })
   assert.equal(nextStop(game), 'aunt')
-  assert.equal(nextStop(game, { tired: true }), 'family', 'bed comes first')
+  assert.equal(nextStop(game, { awaited: true }), 'family', 'his parents first')
   const helping = sleep({ jobs: { aunt: 'done', uncle: 'done', cousin: 'accepted' }, solved: ['attic', 'roof'], day: 5 })
   assert.equal(nextStop(helping), 'cousin')
   const picked = sleep(both)

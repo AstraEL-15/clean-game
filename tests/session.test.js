@@ -835,6 +835,7 @@ test('a damaged part does not take the rest of the save with it', () => {
 
 const calls = [{ id: 'aunt', after: 3 }]
 const kinds = (game) => game.takeEvents().map(({ type }) => type)
+const calling = (game) => kinds(game).filter((type) => type !== 'trouble') // waiting makes him hungry
 
 test('the phone rings once Clean has finished three chores, and not before', () => {
   const beginner = openSession({ surfaces: [table], calls, practice: 2 })
@@ -858,19 +859,36 @@ test('nobody calls or hangs up while the game is paused', () => {
   assert.equal(session.phone(), 'aunt', 'she is still on the line')
 })
 
-test('an ignored call gives up and tries again later, as often as it takes', () => {
-  const game = openSession({ surfaces: [table], calls, practice: 3 })
-  let rang = 0
-  let missed = 0
-  for (let i = 0; i < 300; i++) {
-    game.pass(1)
-    for (const type of kinds(game)) {
-      if (type === 'ringing') rang++
-      if (type === 'missed') missed++
-    }
+test('an ignored call rings once, and he can call back whenever he likes, also after closing the game', () => {
+  let game = openSession({ surfaces: [table], calls, practice: 3 })
+  assert.equal(game.missed(), null)
+  wait(game, 6)
+  assert.equal(game.missed(), null, 'she is still on the line')
+  wait(game, 600, 5)
+  assert.deepEqual(calling(game), ['ringing', 'missed'])
+  assert.equal(game.missed(), 'aunt')
+  game = openSession({ surfaces: [table], calls, saved: game.save() })
+  wait(game, 600, 5)
+  assert.deepEqual(calling(game), [])
+  assert.equal(game.missed(), 'aunt')
+  assert.equal(game.answer(), 'aunt')
+  assert.equal(game.jobs().aunt, 'accepted')
+  assert.equal(game.missed(), null)
+  assert.equal(game.answer(), null)
+})
+
+test('who gets no answer tries again after two weeks, and not a day earlier', () => {
+  const rings = (day) => {
+    const game = openSession({ surfaces: [table], calls, practice: 3, pockets: { practice: 3, day, called: { aunt: 1 } } })
+    wait(game, 60)
+    return kinds(game).includes('ringing')
   }
-  assert.ok(rang >= 3 && rang <= 10, `rang ${rang} times in five minutes`)
-  assert.ok(missed >= rang - 1)
+  assert.deepEqual([1, 2, 14, 15, 40].map(rings), [false, false, false, true, true])
+  for (const called of [null, 7, 'soup', [], { aunt: 'soup' }, { aunt: 99 }, { nobody: 3 }]) {
+    const game = openSession({ surfaces: [table], calls, pockets: { practice: 3, day: 2, called } })
+    wait(game, 60)
+    assert.ok(game.missed() === 'aunt', JSON.stringify(called))
+  }
 })
 
 test('answering the phone takes the job, and then it stops ringing', () => {

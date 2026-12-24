@@ -43,11 +43,11 @@ export function worksFor(session, ready = () => true) {
   const needy = Object.keys(jobs).filter((id) => wantedBy(session, id) && (jobs[id] === 'done' || ready(id))).reverse()
   return needy.find((id) => session.problems(id).some(({ chosen }) => chosen)) ?? needy.find((id) => jobs[id] === 'accepted') ?? needy[0] ?? null
 }
-// Where he should be going, if anywhere. tired: he's done for today. shopping: there's a tool he can pay for. curious: he has never been in the shop.
-// stranger: somebody he hasn't met, who needs a tool he has.
-export function nextStop(session, { tired, shopping, curious, ready, stranger } = {}) {
+// Where he should be going, if anywhere. awaited: his parents have never seen him come home with money. shopping: there's a tool he can pay for. curious: he has never been in the shop.
+// stranger: somebody he hasn't met, who needs a tool he has. Once nobody needs him anymore, there's still the board on the square.
+export function nextStop(session, { awaited, shopping, curious, ready, stranger } = {}) {
   const jobs = session.jobs()
-  if (tired) return homeOf(jobs)
+  if (awaited) return homeOf(jobs)
   if (shopping && curious) return 'shop'
   const house = worksFor(session, ready)
   if (house && (session.chosen() || jobs[house] === 'accepted')) return house
@@ -56,7 +56,7 @@ export function nextStop(session, { tired, shopping, curious, ready, stranger } 
   if (shopping && Object.keys(jobs).some((id) => jobs[id] === 'accepted')) return 'shop' // the tool he said yes without
   const { state, tried } = session.boss?.() ?? {}
   if (state === 'waits' && !tried) return 'market'
-  return stranger ?? (letterFor(jobs) ? homeOf(jobs) : null) ?? house ?? (state === 'waits' ? 'market' : null) ?? (shopping ? 'shop' : null)
+  return stranger ?? (letterFor(jobs) ? homeOf(jobs) : null) ?? house ?? (state === 'waits' ? 'market' : null) ?? (shopping ? 'shop' : null) ?? (session.board?.().length ? 'board' : null)
 }
 
 // Where he carries on, if this is where he was. A damaged save could say anything.

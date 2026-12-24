@@ -39,11 +39,11 @@ test('after a mess it is a customer: somebody who still needs Clean, but never t
 test('when only one customer still needs Clean he takes that one, unless Clean is in the middle of something there', () => {
   const last = { ...both, solved: ['attic'] } // only the uncle has anything left
   assert.deepEqual([sleep(last).mischief().kind, sleep(last).mischief().house], ['steals', 'uncle'])
-  // Done for today, and the other one is for tomorrow.
-  const solved = { ...last, solved: ['attic', 'roof'], today: { problem: 'roof', over: true } }
+  // One done, one to go.
+  const solved = { ...last, solved: ['attic', 'roof'], today: { problem: null, done: 1 } }
   assert.deepEqual([sleep(solved).mischief().kind, sleep(solved).mischief().house], ['steals', 'uncle'])
   // Half-way through.
-  const halfway = { ...last, today: { problem: 'roof', over: false } }
+  const halfway = { ...last, today: { problem: 'roof' } }
   assert.deepEqual([sleep(halfway).mischief().kind, sleep(halfway).mischief().house], ['dirties', 'aunt'])
 })
 
@@ -54,7 +54,7 @@ test('a stolen customer has nothing for Clean to do, does not call, and everybod
   assert.equal(worksFor(sleep(both)), 'uncle')
   const only = sleep({ jobs: { aunt: 'done', uncle: 'done' }, solved: ['roof', 'cellar'], day: 9, rival: { ...both.rival, act: { kind: 'steals', house: 'aunt', since: 9 } } })
   assert.equal(worksFor(only), null)
-  // She would have phoned about something new by now.
+  // She would have phoned about her note on the board by now.
   const rings = (more) => {
     const game = createSession({ surfaces: [], things: [], room: { bounds, solids: [], basket }, problems, houses: { aunt: { bonus: 50, treasure: 'spoon' } }, calls: [{ id: 'aunt', after: 0 }], pockets: { jobs: { aunt: 'done', uncle: 'done' }, solved: ['attic', 'roof', 'cellar'], parties: ['aunt'], day: 9, ...more } })
     for (let i = 0; i < 90; i++) {
@@ -84,7 +84,7 @@ test('cleaning the portrait wins them back, with a tip and a few quiet mornings'
   assert.equal(game.stolen('aunt'), false)
   assert.equal(game.money(), 215)
   assert.deepEqual(game.takeEvents().filter(({ type }) => type === 'won'), [{ type: 'won', house: 'aunt', amount: 15 }])
-  assert.equal(game.doneForToday(), false, 'that was not the one problem of the day')
+  assert.equal(game.doneToday(), 0, 'that was not one of his jobs')
   assert.deepEqual(game.jobs(), { aunt: 'done', uncle: 'done' })
   assert.deepEqual(game.pockets().solved, ['roof'])
   assert.ok(game.tools().includes('spray'))

@@ -49,12 +49,12 @@ const town = (jobs, more = {}) => createSession({
 })
 const PERFECT = { solved: ['attic', 'cellar'], parties: ['germaphobe'], treasures: ['soap'] } // her house, party and all
 
-test('the next stop is whoever needs him, or his own bed once the day is done', () => {
+test('the next stop is whoever needs him, however much he has done already', () => {
   assert.equal(nextStop(town(HIRED)), 'germaphobe')
   assert.equal(nextStop(town({ ...PAID, floorunder: 'accepted' })), 'floorunder')
-  assert.equal(nextStop(town(PAID), { tired: true }), 'family')
-  assert.equal(nextStop(town(HIRED), { tired: true }), 'room')
-  assert.equal(nextStop(town(PAID, PERFECT)), null)
+  assert.equal(nextStop(town(PAID, { today: { done: 7 } })), 'germaphobe')
+  assert.equal(nextStop(town(PAID), { awaited: true }), 'family', 'but the first time, his parents are waiting')
+  assert.equal(nextStop(town(PAID, { ...PERFECT, day: 5, again: { germaphobe: { day: 5 } } })), null)
 })
 
 test('with several houses, he works where the problem is that he picked', () => {
@@ -74,13 +74,24 @@ test('a job he has no tool for yet waits, and he goes and buys the tool as soon 
   assert.equal(nextStop(town(jobs), { ready }), 'germaphobe', 'first he earns it')
   assert.equal(nextStop(town(jobs), { ready, shopping: true }), 'shop')
   assert.equal(nextStop(town(jobs, { today: { problem: 'cellar' } }), { ready, shopping: true }), 'germaphobe', 'one thing at a time')
-  assert.equal(nextStop(town(jobs, PERFECT), { ready }), null)
+  assert.equal(nextStop(town(jobs, { ...PERFECT, day: 5, again: { germaphobe: { day: 5 } } }), { ready }), null)
 })
 
 test('with a new tool in his hands, he meets whoever needs it before he goes back to anybody he knows', () => {
   assert.equal(nextStop(town(PAID), { stranger: 'floorunder' }), 'floorunder')
   assert.equal(nextStop(town(PAID, { today: { problem: 'attic' } }), { stranger: 'floorunder' }), 'germaphobe')
-  assert.equal(nextStop(town(PAID), { stranger: 'floorunder', tired: true }), 'family')
+  assert.equal(nextStop(town(PAID), { stranger: 'floorunder', awaited: true }), 'family')
+})
+
+test('the board on the square is for when nobody else needs him, and a note he took goes first again', () => {
+  const both = { germaphobe: 'done', floorunder: 'done', septic: 'done' } // whose letter came long ago
+  assert.equal(nextStop(town(PAID, PERFECT)), 'board')
+  assert.equal(nextStop(town(both, PERFECT)), 'floorunder')
+  assert.equal(nextStop(town(PAID, PERFECT), { stranger: 'floorunder' }), 'floorunder')
+  assert.equal(nextStop(town(PAID, PERFECT), { shopping: true }), 'shop')
+  const game = town(both, PERFECT)
+  game.takeNote('germaphobe')
+  assert.equal(nextStop(game), 'germaphobe')
 })
 
 test('somebody still wants him for a job, a problem, a party or a present, and not after that', () => {

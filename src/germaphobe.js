@@ -196,6 +196,8 @@ export function createGermaphobePlace(game) {
   const again = () => session().trouble(JOB.id)
   const pickLine = ({ id, pick, picks }) => (again()?.problem === id ? picks[(again().round - 1) % picks.length] : pick)
   const stillOpen = () => session().problems(JOB.id).filter(({ solved }) => !solved)
+  const firstPay = () => game.awaited() && session().doneToday() === 1 // somebody at home wants to hear about that
+  const nextOf = (lines) => lines[session().doneToday() % lines.length]
   const whereIs = (problemId) => { // the middle of a problem's room
     const { room, spot } = problem(problemId)
     return spot ? new THREE.Vector3(...spot) : inside.middle(room)
@@ -257,6 +259,14 @@ export function createGermaphobePlace(game) {
       line(VLAD.hello[0], VLAD),
     ]
   }
+  // After his first job there, everything else that's wrong comes out.
+  function shows() {
+    for (const { patches: list } of JOB.problems) for (const { id } of list) if (session().has(id)) soil(id)
+    for (const drama of Object.values(dramas)) drama.show()
+    rooms.garage.beach(patches.splats.there)
+    sound.reveal()
+    return 0.9
+  }
   function reveal() {
     sound.reveal()
     for (const place of Object.values(first)) place.reveal()
@@ -315,7 +325,6 @@ export function createGermaphobePlace(game) {
     else if (bigDay.invited()) (screen.say(GERMAPHOBE, BIG_DAY.still), bigDay.invite())
     else if (!raging() && talk.start(whatNow)) return
     else if (!done() || !stillOpen().length) say(GERMAPHOBE, !done() ? 'waiting' : session().celebrated(JOB.id) ? 'perfect' : 'chat')
-    else if (session().doneForToday()) say(GERMAPHOBE, 'tomorrow')
     else {
       const chosen = problem(session().chosen())
       screen.say(GERMAPHOBE, chosen ? pickLine(chosen) : again() ? GERMAPHOBE.morningAgain[1] : GERMAPHOBE.morning[2])
@@ -332,7 +341,7 @@ export function createGermaphobePlace(game) {
   // After a chat, back to business.
   function whatNow(boiling) {
     if (boiling) return screen.hint('Uh-oh. She is BOILING. Your pay is safe, but there are no extras until she cools down. Talk to her again', 11)
-    if (done() && !session().chosen()) return screen.hint(session().doneForToday() ? words.allDone : stillOpen().length ? words.pick : words.allDone, 9)
+    if (done() && !session().chosen()) return screen.hint(words.allDone, 9)
     const next = [...(problem(session().chosen())?.tasks ?? JOB.tasks)].find(({ id }) => session().cleanliness(id) < 1)
     if (next) screen.hint(words.next[next.id], 9)
   }
@@ -368,13 +377,12 @@ export function createGermaphobePlace(game) {
       ...tasks('legend'),
     },
     pick: 'So many disasters, so little time. Press <kbd>Tab</kbd> to pick one, or just start cleaning',
-    tomorrow: 'One disaster a day is plenty. Go home and get some sleep. Tomorrow you can pick the next one',
-    get nothing() { return !stillOpen().length ? 'Nothing left to find. The whole house is spotless.' : session().doneForToday() ? words.tomorrow : words.pick },
+    get nothing() { return !stillOpen().length ? 'Nothing left to find. The whole house is spotless.' : words.pick },
     get allDone() {
       if (bigDay.invited()) return bigDay.words.invited
       if (session().treasure(JOB.id) === 'open') return bigDay.words.opened
       if (!stillOpen().length) return 'Not one germ left! Follow the arrow to the garden gate and walk home, or press <kbd>R</kbd> to let the germs back in for fun'
-      return session().doneForToday() ? 'That is enough for one day! Follow the arrow to the garden gate and walk home. Your bed is waiting' : words.pick
+      return firstPay() ? 'Your FIRST pay! Follow the arrow to the garden gate and tell them at home. Or stay: there is plenty more to clean here' : words.pick
     },
     full: {
       rag: 'Your rag is FILTHY. Follow the arrow to <b>Lord Rinseworth</b>, in the laundry room, and click to toss it in',
@@ -452,18 +460,13 @@ export function createGermaphobePlace(game) {
     mutter: (who) => Object.values(dramas).some((drama) => drama.mutter(who)),
     // Whoever is close enough to be heard. She's always close enough.
     earshot: (who) => (here() === 'living' || Object.values(patches).some((patch) => patch.who === who && patch.root.parent === roots[here()]) ? who : GERMAPHOBE),
-    // What matters now: today's problem, and the first job for as long as it isn't finished.
+    // What matters now: the problem he picked, and the first job for as long as it isn't finished.
     toDo: () => [...(problem(session().chosen())?.tasks ?? []), ...JOB.tasks].map(({ id }) => id).filter((id) => !patches[id] || session().has(id)),
     // Everything that gets to celebrate when this was the last of it.
     party: (task) => (problemWith(task) ?? JOB).tasks.map(({ id }) => id),
     // The rest of the house stays the way it is when the living room is messed up again.
     keeps: () => session().keep(),
-    // One problem a day.
-    tomorrow() {
-      say(GERMAPHOBE, 'tomorrow')
-      screen.hint(words.tomorrow, 8)
-    },
-    // One emergency at a time, too.
+    // One emergency at a time.
     urgent() {
       const drama = raging()
       say(GERMAPHOBE, drama === pool ? 'firstWater' : 'firstThings')
@@ -514,8 +517,7 @@ export function createGermaphobePlace(game) {
         say(GERMAPHOBE, 'closer')
         invite()
       } else if (done() && stillOpen().length) {
-        if (session().doneForToday()) return this.tomorrow()
-        say(GERMAPHOBE, again() ? 'morningAgain' : session().friend(JOB.id).best === 'yes' ? 'greets' : 'morning')
+        say(GERMAPHOBE, again() ? 'morningAgain' : session().doneToday() ? 'more' : session().friend(JOB.id).best === 'yes' ? 'greets' : 'morning')
         screen.hint(session().chosen() ? words.next[this.toDo().find((id) => session().cleanliness(id) < 1)] : words.pick, 14)
         if (session().chosen()) seeking = 9
         raging()?.seek()
@@ -573,7 +575,7 @@ export function createGermaphobePlace(game) {
       if (GERMAPHOBE.taskDone[id]) screen.add(GERMAPHOBE, GERMAPHOBE.taskDone[id][0])
     },
     paid() {
-      this.thank(GERMAPHOBE.paying)
+      this.thank([...GERMAPHOBE.paying, 'the rest'])
     },
     solved(id) {
       if (id === 'her garage') rooms.garage.beach(false)
@@ -581,7 +583,7 @@ export function createGermaphobePlace(game) {
       const { solved, solvedLate = solved } = problem(id)
       const lines = session().emergency(id)?.turned ? solvedLate : solved
       if (session().celebrated(JOB.id)) return this.thank(GERMAPHOBE.solvedAgain[repeats++ % GERMAPHOBE.solvedAgain.length])
-      this.thank([...lines, ...(stillOpen().length ? [GERMAPHOBE.enough] : BIG_DAY.news)])
+      this.thank([...lines, ...(stillOpen().length ? [nextOf(GERMAPHOBE.more)] : BIG_DAY.news)])
     },
     // His good work did what no song could.
     calmed: () => (cooled = true),
@@ -594,7 +596,7 @@ export function createGermaphobePlace(game) {
         // Out in the garden, it comes flying out of the front door. If she's in another room, it comes around the corner.
         return game.payUp(handsOver())
       }
-      const all = steps.map((step) => (step === 'pay' ? pay : line(step)))
+      const all = steps.map((step) => (step === 'pay' ? pay : step === 'the rest' ? shows : line(step)))
       all.splice(steps.indexOf('pay') + 2, 0, ...talk.asking('paid'))
       if (cooled) all.unshift(line(GERMAPHOBE.cooled[0]))
       cooled = false
@@ -602,7 +604,7 @@ export function createGermaphobePlace(game) {
         now: false,
         onEnd() {
           if (bigDay.invited()) return bigDay.invite()
-          leaving = true
+          leaving = !stillOpen().length || firstPay()
           if (talk.boils) return whatNow(true)
           if (talk.close) return invite()
           screen.hint(words.allDone, 14)

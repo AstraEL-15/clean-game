@@ -27,7 +27,7 @@ export function createPuffUp(game, { id: ID, fish, day, bathroom, here, soil }) 
   const state = () => session().emergency(ID)
   const solved = () => session().problems('floorunder').some((each) => each.id === ID && each.solved)
   const picked = () => session().chosen() === ID && !solved()
-  const mayStart = () => picked() && !state().over && !state().underway && !session().doneForToday()
+  const mayStart = () => picked() && !state().over && !state().underway
 
   let stage = 'free' // then 'plugs', 'fills', 'tugs', 'held', 'flies' and 'lies', and then he's free again
   let since = 0

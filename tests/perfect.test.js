@@ -1,4 +1,4 @@
-// A house where everything is solved: the party, the treasure, and the phone calls after that.
+// A house where everything is solved: the party, the treasure, and the notes on the board after that.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createSession } from '../src/session.js'
@@ -63,11 +63,11 @@ const ring = (game) => {
   return game.phone()
 }
 const reopened = (game, house = 'aunt') => game.problems(house).filter(({ solved }) => !solved).map(({ id }) => id)
-// Home, to bed, and whoever calls in the morning.
-const called = (pockets) => {
+const notes = (game) => game.board().map(({ house }) => house)
+// Home, to bed, and off to the board on the square in the morning.
+const taken = (pockets) => {
   const game = home(sleep(pockets))
-  assert.equal(ring(game), 'aunt')
-  assert.equal(game.answer(), 'aunt')
+  assert.ok(game.takeNote('aunt'))
   return game
 }
 
@@ -129,19 +129,28 @@ test('with the golden soap, Clean lasts half as long again', () => {
   assert.ok(Math.abs(lasts(['golden soap']) - 95.6) < 0.5)
 })
 
-test('she only calls with new trouble after the party, and on another day', () => {
-  assert.equal(ring(home(sleep(perfect().pockets()))), null, 'the party comes first')
-  assert.equal(ring(home(partied())), null, 'that was enough for one day')
-  assert.equal(ring(home(sleep(partied()))), 'aunt')
+test('new trouble hangs on the board, but only after the party, and only from another day on', () => {
+  assert.deepEqual(notes(home(sleep(perfect().pockets()))), [], 'the party comes first')
+  assert.deepEqual(notes(home(partied())), [], 'not on the same day')
+  const morning = home(sleep(partied()))
+  assert.deepEqual(notes(morning), ['aunt'])
+  const [{ problem, pays }] = morning.board()
+  assert.ok(problems.some(({ id, house }) => id === problem && house === 'aunt'))
+  assert.equal(pays, 15)
+  assert.deepEqual(reopened(morning), [], 'her house is fine until he takes it')
+  assert.deepEqual(notes(home(sleep(sleep(morning.pockets())))), ['aunt'], 'and it never piles up')
 })
 
-test('answering opens one problem up again, with a new mess and a little extra pay, and the house stays perfect', () => {
-  const phone = called(partied())
-  const [problem] = reopened(phone)
-  assert.equal(reopened(phone).length, 1)
-  assert.equal(phone.trouble('aunt').problem, problem)
-  assert.equal(phone.perfect('aunt'), true)
-  const game = aunt(phone.pockets(), { saved: aunt(partied()).save() })
+test('taking a note opens that problem up again, with a new mess and a little extra pay, and the house stays perfect', () => {
+  const morning = taken(partied())
+  assert.equal(morning.takeNote('aunt'), null, 'he has that one already')
+  assert.equal(morning.takeNote('uncle'), null)
+  assert.equal(morning.chosen(), morning.trouble('aunt').problem)
+  const [problem] = reopened(morning)
+  assert.equal(reopened(morning).length, 1)
+  assert.equal(morning.trouble('aunt').problem, problem)
+  assert.equal(morning.perfect('aunt'), true)
+  const game = aunt(morning.pockets(), { saved: aunt(partied()).save() })
   const { tasks, pays, again } = game.problems('aunt').find(({ id }) => id === problem)
   assert.equal(pays, 15)
   assert.equal(again, true)
@@ -152,7 +161,8 @@ test('answering opens one problem up again, with a new mess and a little extra p
   assert.equal(game.money(), before + 15)
   assert.deepEqual(reopened(game), [])
   assert.equal(game.trouble('aunt'), null)
-  assert.equal(game.doneForToday(), true)
+  assert.deepEqual(notes(game), [], 'the next one comes on a new day')
+  assert.deepEqual(notes(home(sleep(game.pockets()))), ['aunt'])
   assert.equal(game.celebrate('aunt'), 0, 'one party is enough')
   assert.deepEqual(game.takeEvents().filter(({ type }) => type === 'perfect'), [])
   wait(game, 1)
@@ -160,9 +170,9 @@ test('answering opens one problem up again, with a new mess and a little extra p
 })
 
 test('half of it stays done when Clean leaves and comes back', () => {
-  let phone = called(partied())
-  while (phone.trouble('aunt').problem !== 'cellar') phone = called(finish(phone).pockets())
-  const game = aunt(phone.pockets())
+  let morning = taken(partied())
+  while (morning.trouble('aunt').problem !== 'cellar') morning = taken(finish(morning).pockets())
+  const game = aunt(morning.pockets())
   game.stroke({ surface: 'jam', tool: 'rag', from: [0, 0.2], to: [0.4, 0.2], dt: 0.1 })
   const half = game.cleanliness('jam')
   assert.ok(half > 0 && half < 0.9)
@@ -174,8 +184,8 @@ test('half of it stays done when Clean leaves and comes back', () => {
 })
 
 // Solves whatever she called about.
-function finish(phone, saved) {
-  const game = aunt(phone.pockets(), { saved })
+function finish(morning, saved) {
+  const game = aunt(morning.pockets(), { saved })
   const { problem } = game.trouble('aunt')
   if (game.emergency(problem)) {
     assert.ok(game.begin(problem), 'it starts from the beginning')
@@ -192,10 +202,10 @@ test('everything gets its turn, never the same thing twice in a row, and each ti
   const seen = []
   const rounds = []
   for (let i = 0; i < 7; i++) {
-    const phone = called(pockets)
-    seen.push(phone.trouble('aunt').problem)
-    rounds.push(phone.trouble('aunt').round)
-    const game = finish(phone, saved)
+    const morning = taken(pockets)
+    seen.push(morning.trouble('aunt').problem)
+    rounds.push(morning.trouble('aunt').round)
+    const game = finish(morning, saved)
     pockets = game.pockets()
     saved = game.save()
   }
@@ -204,15 +214,60 @@ test('everything gets its turn, never the same thing twice in a row, and each ti
   assert.equal(new Set(rounds).size, 7)
 })
 
-test('nobody calls about more trouble while there still is some', () => {
-  const phone = called(partied())
-  assert.equal(ring(phone), null)
-  assert.equal(ring(home(sleep(phone.pockets()))), null)
+test('somebody phones to say there is a note on the board, but nobody calls again within two weeks', () => {
+  assert.equal(ring(home(partied())), null, 'there is no note yet')
+  let pockets = sleep(partied())
+  const game = home(pockets)
+  assert.equal(ring(game), 'aunt')
+  assert.equal(game.answer(), 'aunt')
+  assert.deepEqual(reopened(game), [], 'taking the note is up to him')
+  assert.deepEqual(notes(game), ['aunt'])
+  pockets = game.pockets()
+  const days = []
+  for (let i = 0; i < 30; i++) {
+    pockets = sleep(pockets)
+    const next = home(pockets)
+    if (ring(next)) days.push(next.day())
+    pockets = next.pockets()
+  }
+  assert.deepEqual(days, [game.day() + 14, game.day() + 28])
 })
 
-test('somebody with a first job goes before somebody with new trouble', () => {
+test('two perfect houses do not phone twice as often', () => {
+  const both = { jobs: { aunt: 'done', uncle: 'done' }, solved: problems.map(({ id }) => id), parties: ['aunt', 'uncle'], day: 20, called: { aunt: 1 } }
+  const lines = [{ id: 'aunt', after: 0 }, { id: 'uncle', after: 0 }]
+  const game = home(both, { calls: lines })
+  assert.equal(ring(game), 'uncle', 'who has waited the longest')
+  game.answer()
+  assert.equal(ring(game), null)
+  assert.equal(ring(home(sleep(game.pockets()), { calls: lines })), null)
+})
+
+test('somebody with a first job goes before somebody with a note', () => {
   const game = home(sleep(partied()), { calls: [{ id: 'aunt', after: 0 }, { id: 'cousin', after: 0 }] })
   assert.equal(ring(game), 'cousin')
+})
+
+test('every perfect house has a note of its own, and never two', () => {
+  const both = { jobs: { aunt: 'done', uncle: 'done' }, solved: problems.map(({ id }) => id), parties: ['aunt', 'uncle'], day: 9 }
+  const game = home(both)
+  assert.deepEqual(notes(game).sort(), ['aunt', 'uncle'])
+  game.takeNote('uncle')
+  assert.deepEqual(notes(game), ['aunt'])
+  assert.deepEqual(notes(home(sleep(game.pockets()))), ['aunt'], 'he still has the other one to do')
+  assert.ok(game.takeNote('aunt'))
+  assert.deepEqual([reopened(game).length, reopened(game, 'uncle').length], [1, 1])
+})
+
+test('an older save finds its notes on the board: not on a day that was finished, and trouble she phoned about is still there', () => {
+  const older = { jobs: { aunt: 'done' }, solved: ['attic', 'cellar', 'chimney'], parties: ['aunt'], day: 20 }
+  assert.deepEqual(notes(home(older)), ['aunt'])
+  assert.deepEqual(notes(home({ ...older, today: { problem: null, over: true } })), [])
+  assert.deepEqual(notes(home(sleep({ ...older, today: { problem: null, over: true } }))), ['aunt'])
+  const phoned = home({ ...older, again: { aunt: { problem: 'cellar', round: 3, open: true } } })
+  assert.deepEqual(notes(home({ ...older, solved: ['attic'] })), [], 'first the rest of the house')
+  assert.deepEqual(notes(phoned), [])
+  assert.deepEqual(reopened(phoned), ['cellar'])
 })
 
 test('damaged parties, treasures or trouble never stop the game', () => {
