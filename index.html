@@ -38,19 +38,19 @@ kbd { font: inherit; font-weight: 900; background: var(--foam); color: var(--ink
 #aside { position: fixed; left: 50%; top: 50%; transform: translate(-50%, 78px); background: #7a4527; color: #fff; border-radius: 13px; padding: 3px 11px 4px; font-size: .86em; white-space: nowrap; pointer-events: none; }
 #aside kbd { margin-right: 5px; padding: 0 8px 1px; box-shadow: none; }
 #verb kbd { margin-right: 5px; padding: 0 8px 1px; box-shadow: none; }
-#says { position: fixed; left: 50%; bottom: 5vh; width: max-content; min-width: 230px; max-width: min(660px, 88vw); transform: translate(-50%, 16px) scale(.94); opacity: 0; transition: transform .22s cubic-bezier(.3, 1.8, .5, 1), opacity .12s; background: var(--foam); border-radius: 26px; padding: 20px 28px 18px; font-size: 22px; line-height: 1.3; font-weight: 900; box-shadow: 0 7px 0 var(--ink); pointer-events: none; }
+#says { position: fixed; left: 50%; bottom: calc(5 * var(--vh)); width: max-content; min-width: 230px; max-width: min(660px, calc(88 * var(--vw))); transform: translate(-50%, 16px) scale(.94); opacity: 0; transition: transform .22s cubic-bezier(.3, 1.8, .5, 1), opacity .12s; background: var(--foam); border-radius: 26px; padding: 20px 28px 18px; font-size: 22px; line-height: 1.3; font-weight: 900; box-shadow: 0 7px 0 var(--ink); pointer-events: none; }
 #says.on { transform: translate(-50%, 0); opacity: 1; }
 #says b { position: absolute; left: 22px; top: -19px; background: var(--pink); color: #fff; font: 400 21px/1 var(--loud); padding: 7px 15px 8px; border-radius: 14px; rotate: -2.5deg; white-space: nowrap; }
 
 /* What Clean could say back. The bubble of whoever asked moves up to make room. */
-#replies { position: fixed; left: 50%; bottom: 4vh; width: max-content; max-width: min(620px, 88vw); margin: 0; padding: 0; list-style: none; display: grid; gap: 11px; transform: translateX(-50%); }
+#replies { position: fixed; left: 50%; bottom: calc(4 * var(--vh)); width: max-content; max-width: min(620px, calc(88 * var(--vw))); margin: 0; padding: 0; list-style: none; display: grid; gap: 11px; transform: translateX(-50%); }
 #replies[hidden], #friend[hidden], #pocket[hidden], #pocket [hidden] { display: none; }
 #replies li { display: flex; align-items: center; gap: 13px; padding: 10px 22px 11px 12px; background: var(--glove); border-radius: 19px; box-shadow: 0 6px 0 var(--ink); font-size: 19px; line-height: 1.25; font-weight: 900; cursor: pointer; transform: rotate(calc((var(--turn) - 1) * .55deg)); transition: transform .14s cubic-bezier(.3, 1.8, .5, 1), background .1s; animation: speak-up .34s calc(var(--turn) * .07s) cubic-bezier(.3, 1.7, .5, 1) backwards; }
 #replies li.at { background: #fff; transform: translateX(10px) scale(1.035); }
 #replies li.off { background: #cfc3dd; color: #6d5a85; cursor: default; }
 #replies kbd { flex: none; background: var(--ink); color: #fff; box-shadow: none; }
 #replies small { margin-left: auto; padding-left: 8px; font-size: 14px; }
-.asking #says { bottom: calc(4vh + var(--replies) + 20px); }
+.asking #says { bottom: calc(calc(4 * var(--vh)) + var(--replies) + 20px); }
 .asking :is(#verb, #aside) { visibility: hidden; }
 @keyframes speak-up { from { opacity: 0; transform: translateY(46px) scale(.8); } }
 
@@ -65,7 +65,7 @@ kbd { font: inherit; font-weight: 900; background: var(--foam); color: var(--ink
 #friend.best b { background: #ffc21a; color: var(--ink); }
 #friend.upset b { background: #e02d1b; animation: ring .09s infinite alternate linear; }
 
-#hint { position: fixed; left: 50%; top: 26px; transform: translateX(-50%); width: max-content; max-width: 92vw; background: var(--ink); color: #fff; border-radius: 16px; padding: 10px 20px 11px; opacity: 0; transition: opacity .25s; pointer-events: none; text-align: center; }
+#hint { position: fixed; left: 50%; top: 26px; transform: translateX(-50%); width: max-content; max-width: calc(92 * var(--vw)); background: var(--ink); color: #fff; border-radius: 16px; padding: 10px 20px 11px; opacity: 0; transition: opacity .25s; pointer-events: none; text-align: center; }
 #hint.on { opacity: 1; }
 
 #tools { position: fixed; right: 26px; bottom: 30px; display: flex; flex-direction: column; gap: 22px; margin: 0; padding: 0; list-style: none; pointer-events: none; }
@@ -94,7 +94,7 @@ kbd { font: inherit; font-weight: 900; background: var(--foam); color: var(--ink
 /* One piece of soap for food, stamina and work. src/soapshow.js draws it. The dish is as big as a whole piece. */
 #soap { --color: var(--own, #c4f5de); --dark: var(--own-dark, #86d9ba); position: fixed; left: 26px; bottom: 34px; width: 250px; height: 66px; padding: 7px; background: rgba(43, 23, 69, .72); border-radius: 24px; pointer-events: none; }
 #soap[hidden] { display: none; }
-#crewside { position: absolute; left: 0; bottom: calc(100% + 74px); width: max-content; max-width: 92vw; display: grid; gap: 5px; justify-items: start; pointer-events: none; font-size: 15px; }
+#crewside { position: absolute; left: 0; bottom: calc(100% + 74px); width: max-content; max-width: calc(92 * var(--vw)); display: grid; gap: 5px; justify-items: start; pointer-events: none; font-size: 15px; }
 #mates { margin: 0; padding: 0; list-style: none; display: grid; gap: 5px; justify-items: start; }
 #mic { margin: 0; color: #fff; background: rgba(43, 23, 69, .78); border-radius: 12px; padding: 4px 12px 5px 10px; }
 #mic[hidden] { display: none; }
@@ -153,7 +153,7 @@ body.fighting #mates { display: none; }
 #wheel .does i.on { background: var(--glove); box-shadow: none; }
 .choosing :is(#aim, #verb, #aside, #pocket) { visibility: hidden; }
 @keyframes opens { from { transform: scale(.4); opacity: 0; } }
-@media (max-height: 640px) { #wheel { zoom: .86; } }
+@media (max-height: 640px) { #wheel { scale: .86; } }
 /* A sticky name badge: Clean's rank. The big one drops in when he gets promoted. */
 .badge { display: grid; background: #fff; color: var(--ink); border-radius: 13px; overflow: hidden; pointer-events: none; text-align: center; box-shadow: 0 4px 0 rgba(43, 23, 69, .55); }
 .badge small { background: var(--pink); color: #fff; font: 900 13px/1 Nunito, system-ui, sans-serif; padding: 5px 12px 6px; }
@@ -167,10 +167,10 @@ body.fighting #mates { display: none; }
 #pocket > b { align-self: center; color: #fff; font: 400 20px/1 var(--loud); }
 #pocket > div.ready { opacity: 1; animation: foam .5s infinite alternate ease-in-out; }
 #pocket > div::after { content: attr(data-amount); position: absolute; right: -5px; bottom: -7px; color: #fff; font: 400 19px/1 var(--loud); -webkit-text-stroke: 4px var(--ink); paint-order: stroke fill; }
-#promotion { position: fixed; left: 50%; top: 20vh; border-radius: 30px; box-shadow: 0 9px 0 var(--ink); transform: translate(-50%, -70vh) rotate(-14deg); opacity: 0; transition: transform .45s cubic-bezier(.3, 1.5, .5, 1), opacity .2s; }
+#promotion { position: fixed; left: 50%; top: calc(20 * var(--vh)); border-radius: 30px; box-shadow: 0 9px 0 var(--ink); transform: translate(-50%, -70vh) rotate(-14deg); opacity: 0; transition: transform .45s cubic-bezier(.3, 1.5, .5, 1), opacity .2s; }
 #promotion.on { transform: translate(-50%, 0) rotate(-3deg); opacity: 1; }
 #promotion small { font-size: 23px; padding: 11px 34px 12px; }
-#promotion b { font-size: clamp(34px, 5.4vw, 62px); padding: 16px 38px 24px; }
+#promotion b { font-size: clamp(34px, calc(5.4 * var(--vw)), 62px); padding: 16px 38px 24px; }
 @keyframes foam { to { transform: translateY(-5px) scale(1.2); } }
 
 /* The phone is a bar of soap. It slides in from the left, and the job's list takes its place. */
@@ -243,7 +243,7 @@ body.fighting #mates { display: none; }
 .asking #road, body:has(#friend.on) #road { visibility: hidden; }
 @media (max-width: 1000px) { #road { top: 38px; right: 240px; width: 146px; } #road i { height: 11px; margin-right: 28px; } #road b { font-size: 14px; margin-top: 6px; } }
 /* A boss, and how much juice is left in him. What he just lost stays white for a moment, so every hit shows. */
-#boss { position: fixed; left: 50%; top: 20px; width: min(470px, 47vw); transform: translateX(-50%); pointer-events: none; animation: drop-in .5s cubic-bezier(.3, 1.6, .5, 1); }
+#boss { position: fixed; left: 50%; top: 20px; width: min(470px, calc(47 * var(--vw))); transform: translateX(-50%); pointer-events: none; animation: drop-in .5s cubic-bezier(.3, 1.6, .5, 1); }
 #boss[hidden], #boss.away { display: none; }
 #boss b { position: relative; z-index: 2; display: table; margin: 0 auto -9px; background: #2f9d5b; color: #fff; font: 400 25px/1 var(--loud); padding: 7px 18px 9px; border-radius: 14px; rotate: -1.6deg; white-space: nowrap; }
 #boss .juice { position: relative; height: 40px; border: 5px solid var(--ink); border-radius: 22px; background: #5d4a78; box-shadow: 0 5px 0 rgba(43, 23, 69, .45); overflow: hidden; }
@@ -263,7 +263,7 @@ body.fighting #mates { display: none; }
 @keyframes ouch { 30% { transform: scale(1.05, .8) rotate(-1.5deg); } 65% { transform: scale(.98, 1.14) rotate(1deg); } }
 /* Everything else can wait until that's over. */
 body.fighting :is(#list, #road, #phone, #friend) { display: none; }
-body.fighting #hint { left: 50%; right: auto; top: 128px; transform: translateX(-50%); width: max-content; max-width: min(640px, calc(100vw - 250px)); margin: 0; }
+body.fighting #hint { left: 50%; right: auto; top: 128px; transform: translateX(-50%); width: max-content; max-width: min(640px, calc(calc(100 * var(--vw)) - 250px)); margin: 0; }
 .watching #boss { display: none; }
 @media (max-height: 720px) { #boss { top: 12px; } #boss b { font-size: 20px; padding: 6px 14px 8px; } #boss .juice { height: 32px; } #boss p { margin-top: 5px; font-size: 13.5px; } body.fighting #hint { top: 104px; } }
 @keyframes kaching { from { transform: scale(1.3) rotate(5deg); background: #1f8f4e; } }
@@ -274,12 +274,12 @@ body.fighting #hint { left: 50%; right: auto; top: 128px; transform: translateX(
 #story::before { top: 0; }
 #story::after { bottom: 0; }
 @keyframes bars { from { height: 0; } }
-#story p { position: absolute; z-index: 1; right: 22px; top: 0; height: 8.5vh; min-height: 40px; margin: 0; display: flex; align-items: center; gap: 20px; color: #fff; }
+#story p { position: absolute; z-index: 1; right: 22px; top: 0; height: calc(8.5 * var(--vh)); min-height: 40px; margin: 0; display: flex; align-items: center; gap: 20px; color: #fff; }
 #story kbd { box-shadow: none; padding: 0 8px 1px; margin-right: 3px; }
 #skip { pointer-events: auto; cursor: pointer; border: 0; background: none; color: inherit; padding: 5px 8px; border-radius: 11px; }
 #skip:hover { background: rgba(255, 255, 255, .18); }
 .watching :is(#aim, #tools, #soap, #verb, #aside, #hint, #promotion, #phone, #list, #money, #road, #replies, #friend) { display: none; }
-.watching #says { bottom: 5.5vh; }
+.watching #says { bottom: calc(5.5 * var(--vh)); }
 /* On the way somewhere: a wall of suds with a hole that closes. */
 #trip { position: fixed; inset: 0; display: grid; place-content: center; gap: 12px; padding: 24px; text-align: center; color: var(--ink); pointer-events: none; }
 #trip[hidden] { display: none; }
@@ -290,7 +290,7 @@ body.fighting #hint { left: 50%; right: auto; top: 128px; transform: translateX(
 #trip.night::before, #trip.morning::before { -webkit-mask: radial-gradient(ellipse 110vw calc((1 - var(--suds)) * 95vh + .01px) at center, transparent 92%, #000 100%); mask: radial-gradient(ellipse 110vw calc((1 - var(--suds)) * 95vh + .01px) at center, transparent 92%, #000 100%); }
 #trip.night { color: #fff; }
 #trip b, #trip span { position: relative; opacity: calc((var(--suds) - .82) * 6); }
-#trip b { font: 400 clamp(38px, 6vw, 76px)/1 var(--loud); }
+#trip b { font: 400 clamp(38px, calc(6 * var(--vw)), 76px)/1 var(--loud); }
 #trip span { font-size: 21px; font-weight: 900; }
 
 /* Lifted above the speech bubble when there's no room beside it. */
@@ -301,7 +301,7 @@ body.fighting #hint { left: 50%; right: auto; top: 128px; transform: translateX(
 @media (max-width: 1000px) and (max-height: 640px) { #verb { transform: translate(-50%, -76px); } #aside { transform: translate(-50%, -112px); } }
 
 @media (max-height: 760px) { #phone { width: 150px; gap: 6px; } #phone b { font-size: 18px; } #phone span { font-size: 15px; padding-inline: 9px; } #list { padding: 12px 15px 11px; width: 236px; } #list h2 { font-size: 20px; margin-bottom: 7px; } #list ul { gap: 5px; } #list li { font-size: 14.5px; } #list strong { margin-top: 8px; font-size: 18px; } }
-@media (min-width: 1001px) { .has-list #hint { max-width: calc(100vw - 620px); } }
+@media (min-width: 1001px) { .has-list #hint { max-width: calc(calc(100 * var(--vw)) - 620px); } }
 @media (max-width: 1000px) { .has-list #hint { left: 290px; right: 20px; top: 88px; transform: none; width: fit-content; max-width: none; margin: 0 auto; font-size: 15px; } #list { width: 216px; } #list li { font-size: 14px; } #list h2 { font-size: 19px; } #money { font-size: 25px; } #money svg { width: 30px; height: 30px; } }
 @media (max-width: 1000px) and (max-height: 720px) { .has-list #hint { right: 104px; } }
 /* And a long list has to stay off his soap: with a problem picked, the finished ones step aside, and in a really low window all the others. */
@@ -309,9 +309,9 @@ body.fighting #hint { left: 50%; right: auto; top: 128px; transform: translateX(
 @media (max-height: 660px) { #list:has(li.picked) li:not(.picked, .task, .new) { display: none; } }
 @media (max-height: 600px) { .has-list #soap .badge { display: none; } #list { top: 18px; padding: 10px 13px 9px; } #list h2 { font-size: 17px; margin-bottom: 5px; } #list ul { gap: 3px; } #list li { font-size: 13px; line-height: 1.2; } #list strong { margin-top: 6px; font-size: 16px; } }
 
-#menu { position: fixed; inset: 0; display: grid; align-content: safe end; justify-items: start; gap: 18px; padding: clamp(20px, 5vw, 64px); overflow: auto; }
+#menu { position: fixed; inset: 0; display: grid; align-content: safe end; justify-items: start; gap: 18px; padding: clamp(20px, calc(5 * var(--vw)), 64px); overflow: auto; }
 #menu[hidden] { display: none; }
-#menu h1 { margin: 0; color: #fff; font: 400 clamp(52px, 10.5vw, 132px)/.88 var(--loud); text-shadow: 0 .055em 0 var(--ink); rotate: -2deg; transform-origin: left bottom; max-width: 9em; }
+#menu h1 { margin: 0; color: #fff; font: 400 clamp(52px, calc(10.5 * var(--vw)), 132px)/.88 var(--loud); text-shadow: 0 .055em 0 var(--ink); rotate: -2deg; transform-origin: left bottom; max-width: 9em; }
 #menu p { margin: 0; max-width: 34em; font-size: 20px; color: #fff; background: var(--ink); border-radius: 16px; padding: 10px 18px 11px; }
 #go { border: 0; cursor: pointer; background: var(--glove); font: 400 34px/1 var(--loud); padding: 17px 32px 20px; border-radius: 24px; box-shadow: 0 8px 0 var(--ink); transition: transform .08s, box-shadow .08s; }
 #go:hover { transform: translateY(-3px); box-shadow: 0 11px 0 var(--ink); }
@@ -342,7 +342,7 @@ body.fighting #hint { left: 50%; right: auto; top: 128px; transform: translateX(
 #menu[data-invited] .row { order: 2; }
 #menu[data-invited] #go { background: var(--foam); font-size: 23px; padding: 13px 21px 16px; border-radius: 18px; box-shadow: 0 6px 0 var(--ink); }
 #menu[data-invited] #join button { background: var(--glove); font-size: 34px; padding: 13px 32px 16px; border-radius: 20px; box-shadow: 0 7px 0 var(--ink); }
-#thecode { font: 400 clamp(28px, 4.6vw, 44px)/1 var(--loud); user-select: all; background: var(--glove); border-radius: 14px; padding: 8px 16px 12px; }
+#thecode { font: 400 clamp(28px, calc(4.6 * var(--vw)), 44px)/1 var(--loud); user-select: all; background: var(--glove); border-radius: 14px; padding: 8px 16px 12px; }
 #thelink { user-select: all; overflow-wrap: anywhere; }
 #thelink:empty, #crewwords:empty, #who:empty { display: none; }
 #copy, #leave, #who button { justify-self: start; border: 0; cursor: pointer; background: var(--ink); color: #fff; border-radius: 11px; padding: 6px 14px 7px; font-weight: 800; }
@@ -362,8 +362,46 @@ body.fighting #hint { left: 50%; right: auto; top: 128px; transform: translateX(
 .row span { white-space: nowrap; }
 label { display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; }
 input[type=range] { width: 130px; height: 28px; accent-color: var(--glove); }
-@media (max-height: 700px) { #menu { gap: 10px; padding-block: 18px; } #menu h1 { font-size: clamp(38px, 11vh, 84px); } #menu p { font-size: 17px; padding-block: 7px 8px; } .row { padding-block: 8px 9px; gap: 7px 20px; } }
+@media (max-height: 700px) { #menu { gap: 10px; padding-block: 18px; } #menu h1 { font-size: clamp(38px, calc(11 * var(--vh)), 84px); } #menu p { font-size: 17px; padding-block: 7px 8px; } .row { padding-block: 8px 9px; gap: 7px 20px; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } #trip { opacity: var(--suds); } #trip::before { -webkit-mask: none; mask: none; } }
+#hint { max-width: min(calc(92 * var(--vw)), max(300px, calc(100 * var(--vw) - 390px))); }
+/* Really low windows, or really big words: only what's left to do, on one line each, and his soap right below it. */
+@media (max-height: 570px) { #list li.done:not(.task, .new) { display: none; } #soap { bottom: 118px; } }
+@media (max-height: 520px) { #list { width: 250px; } #list li:not(.picked, .task) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .has-list #hint { left: 300px; } #list h2 br { display: none; } #list li:nth-child(n+6):not(.picked, .task, .new) { display: none; } }
+@media (max-height: 520px) { #tools { gap: 9px; bottom: 96px; } #tools li { width: 42px; height: 42px; border-radius: 13px; } #tools svg { width: 28px; height: 28px; } #soap .badge { display: none; } }
+@media (max-height: 520px) { #list li:not(.task)::before { width: 15px; height: 15px; border-width: 2px; border-radius: 5px; } #list li:not(.picked, .task) { padding-left: 24px; min-height: 18px; } }
+@media (max-height: 420px) { #road { display: none !important; } #list h2 { display: none; } #list { padding-top: 24px; } #list li:nth-child(n+5):not(.picked, .task, .new) { display: none; } #list strong { margin-top: 5px; } }
+/* How big the words are, and everything around them. A piece of the window stays a piece of the window. */
+:root { --text: 1; --vw: calc(1vw / var(--text)); --vh: calc(1vh / var(--text)); }
+#says, #replies, #hint, #verb, #aside, #tools, #soap, #wheel, #phone, #list, #money, #road, #boss, #promotion, #story p, #friend, #trip b, #trip span, #menu { zoom: var(--text); }
+.calm * { transition: none !important; animation: none !important; }
+.calm #trip { opacity: var(--suds); }
+.calm #trip::before { -webkit-mask: none; mask: none; }
+#settle, #settings button { border: 0; cursor: pointer; }
+#settle { background: var(--foam); font: 400 23px/1 var(--loud); padding: 13px 21px 16px; border-radius: 18px; box-shadow: 0 6px 0 var(--ink); }
+#settings { display: grid; gap: 14px; background: #fff; color: var(--ink); border-radius: 22px; padding: 18px 22px 18px; max-width: 860px; box-shadow: 0 8px 0 var(--ink); font-size: 18px; }
+#settings[hidden], #settings [hidden] { display: none; }
+#settings h2 { margin: 0; font: 400 26px/1 var(--loud); }
+#settings .switches { display: flex; flex-wrap: wrap; gap: 10px 28px; }
+#settings label { display: flex; align-items: center; gap: 10px; font-weight: 800; }
+#settings input[type=checkbox] { width: 24px; height: 24px; accent-color: var(--pink); }
+#keylist { display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 7px 10px; }
+#keylist .key { text-align: left; background: #f1ecfa; color: var(--ink); border-radius: 12px; padding: 5px 10px 6px; font-weight: 700; }
+#keylist .key b { display: inline-block; min-width: 1.6em; text-align: center; background: var(--ink); color: #fff; border-radius: 8px; padding: 1px 8px 2px; margin-right: 4px; }
+#keylist .key.waits { background: var(--glove); }
+#settings .code { display: flex; flex-wrap: wrap; gap: 10px; }
+#settings .code button, #samekeys { justify-self: start; background: var(--ink); color: #fff; border-radius: 11px; padding: 7px 14px 8px; font-weight: 800; }
+#savecode { width: 100%; box-sizing: border-box; height: 4.6em; resize: vertical; border: 3px solid var(--ink); border-radius: 12px; padding: 7px 11px; font: 600 14px/1.3 ui-monospace, monospace; color: var(--ink); overflow-wrap: anywhere; }
+#menu #settings p { background: #e3f8ee; color: var(--ink); font-size: 17px; padding: 7px 13px 8px; border-radius: 12px; }
+#menu #settings p.bad { background: #ffe1ea; }
+#menu #settings p:empty { display: none; }
+#menu[data-invited] #settle { display: none; }
+#handheld { position: fixed; inset: 0; z-index: 9; display: grid; align-content: center; justify-items: start; gap: 18px; padding: 28px; background: #1f9c8f; color: #fff; }
+#handheld[hidden], .handheld #menu { display: none; }
+#handheld h1 { margin: 0; font: 400 clamp(44px, 14vw, 90px)/.9 var(--loud); text-shadow: 0 .055em 0 var(--ink); rotate: -2deg; }
+#handheld p { margin: 0; font-size: 20px; background: var(--ink); border-radius: 16px; padding: 12px 18px 13px; max-width: 32em; }
+#handheld button { border: 0; background: var(--glove); color: var(--ink); font: 400 27px/1 var(--loud); padding: 14px 24px 17px; border-radius: 20px; box-shadow: 0 7px 0 var(--ink); overflow-wrap: anywhere; }
+#handheld #anyway { background: none; box-shadow: none; color: #fff; font: inherit; font-size: 18px; font-weight: 700; padding: 6px 0; text-decoration: underline; }
 </style>
 <script type="importmap">
 { "imports": {
@@ -439,7 +477,7 @@ input[type=range] { width: 130px; height: 28px; accent-color: var(--glove); }
 <main id="menu">
   <h1 id="title">This room is filthy</h1>
   <p id="blurb">The desk is sticky, the rug is full of breakfast, the laundry has escaped, and somebody lives on the ceiling. Sort it all out.</p>
-  <div class="go"><button id="go" type="button" disabled>Loading</button><button id="watch" type="button" hidden>Watch the story</button><button id="friends" type="button">Play with friends</button></div>
+  <div class="go"><button id="go" type="button" disabled>Loading</button><button id="watch" type="button" hidden>Watch the story</button><button id="friends" type="button">Play with friends</button><button id="settle" type="button">Settings</button></div>
   <section id="crew" data-state="alone" aria-label="Playing with friends" hidden>
     <div class="looks"><div><b>Your soap</b><span data-pick="0"></span></div><div><b>Your foam</b><span data-pick="1"></span></div><div><b>You smell</b><span data-pick="2"></span></div></div>
     <div class="ways"><button id="invite" type="button">Invite friends</button><form id="join"><label for="code"><span class="or">or go to theirs</span> <input id="code" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="soapy-pink-duck-123"></label><button type="submit">Join</button></form></div>
@@ -449,6 +487,21 @@ input[type=range] { width: 130px; height: 28px; accent-color: var(--glove); }
     <label id="holds"><input id="hold" type="checkbox"> Only hear me while I hold <kbd>M</kbd></label>
     <button id="leave" type="button">Go home</button>
     <small>Computers in a crew talk straight to each other, so they can see each other's internet address. Voices go the same way, and nothing is recorded. Only play with people you know.</small>
+  </section>
+  <section id="settings" aria-label="Settings" hidden>
+    <div class="switches">
+      <label for="text">Text size <input id="text" type="range" min="1" max="1.6" step="0.1" value="1"></label>
+      <label for="plain"><input id="plain" type="checkbox"> Dirt that stands out</label>
+      <label for="calm"><input id="calm" type="checkbox"> Less motion</label>
+    </div>
+    <h2>Keys</h2>
+    <div id="keylist"></div>
+    <p id="keywords" role="status"></p>
+    <button id="samekeys" type="button" hidden>Put all keys back</button>
+    <h2>Take your game to another computer</h2>
+    <textarea id="savecode" spellcheck="false" autocomplete="off" aria-label="Save code" placeholder="Your save code goes here"></textarea>
+    <div class="code"><button id="makecode" type="button">Make a save code</button><button id="usecode" type="button">Use this code</button><button id="oldgame" type="button" hidden>Bring back the game that was here before</button></div>
+    <p id="codewords" role="status"></p>
   </section>
   <div class="row" id="keys">
     <span class="first"><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> walk</span>
@@ -482,6 +535,12 @@ input[type=range] { width: 130px; height: 28px; accent-color: var(--glove); }
   </div>
   <div class="row"><span id="saves">Your progress saves by itself, in this browser.</span> <button id="again" type="button" hidden>Start over</button></div>
 </main>
-<script type="module" src="src/main.js"></script>
+<section id="handheld" hidden>
+  <h1>Too slippery for a phone</h1>
+  <p id="handwords"></p>
+  <button id="sendlink" type="button">Send the link</button>
+  <button id="anyway" type="button">I have a mouse and a keyboard here</button>
+</section>
+<script type="module" src="src/start.js"></script>
 </body>
 </html>

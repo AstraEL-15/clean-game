@@ -69,10 +69,10 @@ export function createSoapShow(root, calm) {
       const fallen = drops.update(dt)
       const { left, most, hungry, dirty, cold, bruised, loaded } = now
       const squash = 1 - 0.36 * loaded
-      const wobble = calm ? 1 : clamp(jelly.update(dt), 0.7, 1.35)
+      const wobble = calm() ? 1 : clamp(jelly.update(dt), 0.7, 1.35)
       const height = high * (1 - 0.5 * hungry) * squash * wobble
       const width = (widthOf(left) + 7 * loaded) * (2 - wobble) ** 0.35
-      const shiver = calm || cold < 0.1 ? 0 : Math.sin(time * 55) * 1.6 * cold
+      const shiver = calm() || cold < 0.1 ? 0 : Math.sin(time * 55) * 1.6 * cold
       const chip = bruised > 0.03 ? 7 + 17 * bruised : 0
       const values = [width, height, chip, shiver, dirty, cold, fallen, loaded, widthOf(most), preview ? widthOf(preview.left) : 0, wide, high].map(round).join()
       if (values === drawn) return

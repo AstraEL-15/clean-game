@@ -374,7 +374,7 @@ export function createGermaphobePlace(game) {
     legend: {
       table: '<b style="color:#4df2ff">Blue</b>: rag. <b style="color:#ff7db0">Pink</b>: spray, then rag.',
       rug: '<b style="color:#ffd21f">Yellow</b>: vacuum.',
-      laundry: '<b style="color:#ff9d52">Orange</b>: press E.',
+      laundry: '<b style="color:#ff9d52">Orange</b>: press <kbd>E</kbd>.',
       curb: '<b style="color:#ffffff">Dustin Bin</b>: out to the curb.',
       bubble: '<b style="color:#4df2ff">Blue</b>: rag. <b style="color:#ff7db0">Pink</b>: spray, then rag.',
       ...each(({ mess }) => (mess === 'crumbs' ? '<b style="color:#ffd21f">Yellow</b>: vacuum.' : '<b style="color:#4df2ff">Blue</b>: rag. <b style="color:#ff7db0">Pink</b>: spray, then rag.')),

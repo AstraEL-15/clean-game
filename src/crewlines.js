@@ -13,7 +13,7 @@ export const HOME_TOO = 'That counts in your own town, too. You\'re welcome, you
 export const DREAMS = ['<b>NAME</b> smelled a lemon and is having a FLASHBACK. Keep rubbing', '<b>NAME</b> is staring into the distance. There\'s a whole film going on in there']
 export const ANSWERED = '<b>NAME</b> picked up the phone'
 export const BED = ['<b>NAME</b> is in bed. As soon as everybody is, it\'s morning', '<b>NAME</b> is up again']
-export const WAITING = ['Good night', 'Waiting until everybody is in bed. Press E to get up again']
+export const WAITING = ['Good night', 'Waiting until everybody is in bed. Press <kbd>E</kbd> to get up again']
 // How it ends, for whoever came along. Everything they earned is already in their own pocket.
 export const OVER = {
   home: 'Whoever invited you went home, so you did too. Everything you earned came along',

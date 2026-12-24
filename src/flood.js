@@ -178,7 +178,7 @@ export const LAUNDRY_FLOOD = {
     {
       id: 'sock', words: 'Unplug Dwain',
       next: 'The laundry room is a LAKE! Something stripy is stuck in <b>Dwain</b>, the drain. Press <kbd>E</kbd> on it',
-      legend: '<b style="color:#ff5f93">The stripy thing</b>: it sticks out of the drain, in the laundry room. Press E.',
+      legend: '<b style="color:#ff5f93">The stripy thing</b>: it sticks out of the drain, in the laundry room. Press <kbd>E</kbd>.',
     },
     { id: 'whirl', words: 'Vacuum up the lint' },
     { id: 'tide', words: 'Scrub off the tide mark' },

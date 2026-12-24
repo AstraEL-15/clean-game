@@ -323,7 +323,7 @@ export function createFloorunderPlace(game) {
     legend: {
       drive: '<b style="color:#4df2ff">Blue</b>: power washer.',
       glass: '<b style="color:#4df2ff">Blue</b>: power washer.',
-      laundry: '<b style="color:#ff9d52">Orange</b>: press E.',
+      laundry: '<b style="color:#ff9d52">Orange</b>: press <kbd>E</kbd>.',
     },
     get pick() { return inside() ? words.inside : 'Everything is done here. For now' },
     inside: 'Something is wrong INSIDE the house. Follow the arrow to the <b>red hatch</b> and press <kbd>E</kbd> to swim in',

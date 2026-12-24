@@ -149,8 +149,8 @@ export function createBackRoom(game) {
         desk: '<b style="color:#4df2ff">Blue</b>: rag. <b style="color:#ff7db0">Pink</b>: spray, then rag.',
         rug: '<b style="color:#ffd21f">Yellow</b>: vacuum.',
         ceiling: '<b style="color:#6dff7a">Green</b>: duster.',
-        laundry: '<b style="color:#ff9d52">Orange</b>: press E.',
-        bed: '<b style="color:#ff9d52">Orange</b>: press E.',
+        laundry: '<b style="color:#ff9d52">Orange</b>: press <kbd>E</kbd>.',
+        bed: '<b style="color:#ff9d52">Orange</b>: press <kbd>E</kbd>.',
       },
       allDone: 'The WHOLE ROOM is spotless! Press <kbd>R</kbd> and Cleaner will mess it all up again.',
       full: {

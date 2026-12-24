@@ -296,7 +296,7 @@ export function createSlasherPlace(game) {
     },
     legend: {
       slabs: '<b style="color:#4df2ff">Blue</b>: power washer.', shed: '<b style="color:#4df2ff">Blue</b>: power washer.',
-      lid: '<b style="color:#4df2ff">Blue</b>: rag.', laundry: '<b style="color:#ff9d52">Orange</b>: press E.',
+      lid: '<b style="color:#4df2ff">Blue</b>: rag.', laundry: '<b style="color:#ff9d52">Orange</b>: press <kbd>E</kbd>.',
     },
     inside: 'There is a <b>rope ladder</b> now, on the left side of the tree. Look at it and press <kbd>E</kbd>',
     get pick() { return inside() ? words.inside : 'Everything is done here. For now' },

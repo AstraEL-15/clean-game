@@ -22,7 +22,7 @@ export function createScreen({ settings, calm, onStart, onStartOver, onSetting, 
   const verb = find('verb')
   const second = find('aside')
   const soap = find('soap')
-  const bar = createSoapShow(soap, calm)
+  const bar = createSoapShow(soap, () => settings.calm > 0)
   const wheel = createWheel(find('wheel'))
   let shownSoap = -1
   const promotion = find('promotion')
@@ -54,9 +54,12 @@ export function createScreen({ settings, calm, onStart, onStartOver, onSetting, 
   find('skip').addEventListener('click', onSkip)
   for (const [name, value] of Object.entries(settings)) {
     const slider = find(name)
-    slider.value = value // the slider itself keeps this in range
-    onSetting(name, +slider.value)
-    slider.addEventListener('input', () => onSetting(name, +slider.value, true))
+    const box = slider.type === 'checkbox'
+    const now = () => (box ? Number(slider.checked) : +slider.value)
+    if (box) slider.checked = value > 0
+    else slider.value = value // the slider itself keeps this in range
+    onSetting(name, now())
+    slider.addEventListener('input', () => onSetting(name, now(), true))
   }
   // Starting over takes two clicks, so nobody loses a spotless room by accident.
   const again = find('again')
@@ -122,6 +125,8 @@ export function createScreen({ settings, calm, onStart, onStartOver, onSetting, 
     return true
   }
   let aside = null // what was being said when the story came on
+  let aided = '' // what the second line under the crosshair says
+  let trippy = null // and the small words on the suds
 
   return {
     ready() {
@@ -240,7 +245,7 @@ export function createScreen({ settings, calm, onStart, onStartOver, onSetting, 
     },
     // The same, for somebody who can be sent to do it.
     sends(html = '') {
-      if (html && second.innerHTML !== html) second.innerHTML = html
+      if (html && html !== aided) second.innerHTML = aided = html
       second.hidden = !html || paused
     },
     // Shows a line, typed out letter by letter. Urgent lines interrupt; others wait for the current one to end.
@@ -461,7 +466,7 @@ export function createScreen({ settings, calm, onStart, onStartOver, onSetting, 
       trip.style.setProperty('--suds', suds)
       if (title === undefined) return
       trip.children[0].textContent = title
-      trip.children[1].textContent = aside
+      if (aside !== trippy) trip.children[1].innerHTML = trippy = aside ?? ''
     },
     hint(html, seconds = 5) {
       hint.innerHTML = html

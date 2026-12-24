@@ -43,6 +43,9 @@ import { createSound } from './sound.js'
 import { createScreen } from './screen.js'
 import { createCinema } from './cinema.js'
 import { DAYDREAM, INVITED, LESSONS, THE_END } from './story.js'
+import { STANDS_OUT } from './filth.js'
+import { createKeys } from './keys.js'
+import { createSettingsPage, sizeText } from './settings-page.js'
 import { createLessons, createOpening, tooSoon } from './opening.js'
 import { knowsNow } from './souvenirs.js'
 import { TOWN } from './townmap.js'
@@ -51,7 +54,7 @@ import { TROUBLES } from './munchlines.js'
 import { WAITING } from './crewlines.js'
 import { createTogether } from './together.js'
 
-const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
+let calm = matchMedia('(prefers-reduced-motion: reduce)').matches // less motion, see onSetting()
 const sound = createSound()
 const pick = (lines, count) => lines[count % lines.length]
 
@@ -88,11 +91,13 @@ const scrub = { on: false, latched: false, since: 0, useful: false }
 const squirts = { on: false, owed: false, wait: 0 } // owed: even the quickest tap gets one squirt
 let tool = 'rag'
 
-const settings = { speed: 1, volume: 0.7, wobble: calm ? 0 : 1 }
+const settings = { speed: 1, volume: 0.7, wobble: calm ? 0 : 1, text: 1, plain: 0, calm: Number(calm) }
 const wanted = memory.read('settings')
 for (const name of Object.keys(settings)) if (Number.isFinite(wanted[name])) settings[name] = wanted[name]
+let still = null // the world, as soon as there is one
+const keyboard = createKeys(memory.read('keys'))
 const screen = createScreen({
-  settings, calm,
+  settings,
   onStart: () => play(),
   onWatch: () => watch(),
   onSkip: () => endStory(),
@@ -100,6 +105,13 @@ const screen = createScreen({
   onSetting(name, value, changed) {
     settings[name] = value
     if (name === 'volume') sound.setVolume(value)
+    if (name === 'text') sizeText(value)
+    if (name === 'plain') STANDS_OUT.value = value
+    if (name === 'calm') {
+      calm = value > 0
+      if (still) still.calm = calm
+      document.body.classList.toggle('calm', calm)
+    }
     if (changed) memory.write('settings', settings)
   },
   onLetter: (speaker) => speaker.pitch && sound.babble(speaker.pitch), // no babbling while he sings
@@ -135,11 +147,11 @@ const cash = createCash(crew, (worth) => {
   owed = Math.max(0, owed - worth)
   sound.coin(worth)
 })
-const world = {
+const world = (still = {
   camera, particles, sound, calm, lookAt: new THREE.Vector3(), gaze: new THREE.Vector3(), session: () => session,
   near: (spot, within = 2.8) => Math.hypot(clean.body.x - spot.x, clean.body.z - spot.z) < within,
   told: (who, doing) => together.told(who.name, doing), // what they're doing on a friend's computer, if that one decides
-}
+})
 
 // --- Who is in bed ---
 
@@ -487,8 +499,10 @@ function keepOwn() {
 }
 const untouched = () => at === 'room' && !mess && !session.practice() && !told.size
 
+const page = createSettingsPage({ keys: keyboard, onKeys: () => keys.clear(), keep: () => started && save() })
 function describe() {
   screen.novice(!session.knowsStory())
+  page.novice(!session.knowsStory())
   if (together.invited && !together.on && !started) return screen.menuWords({ ...INVITED, invited: true, saves: memory.works, fresh: untouched() })
   const rank = `Clean is ${RANKS[session.rank()]}.`
   const more = session.untilPromoted()
@@ -626,6 +640,7 @@ function firstSteps(dt, { walk, wiping }) {
 }
 // Friends share their tools, so what he can use changes as they come and go.
 let toolbox = ''
+const PATTERNS = '<b>Stripes</b>: rag. <b>Checks</b>: spray, then rag. <b>Dots</b>: vacuum. <b>Zigzag</b>: duster. <b>Waves</b>: power washer.'
 function sorts() {
   const now = session.tools()
   if (toolbox === (toolbox = now.join())) return
@@ -1352,51 +1367,52 @@ addEventListener('wheel', (event) => {
 }, { passive: true })
 addEventListener('contextmenu', (event) => event.preventDefault())
 addEventListener('keydown', (event) => {
+  const code = keyboard.means(event.code)
   if (show?.on === 'playing') return watching(event)
   if (!playing || event.metaKey || event.ctrlKey || event.altKey) return
-  if (event.code === 'Escape') return pause()
+  if (code === 'Escape') return pause()
   if (event.code === 'Tab') event.preventDefault()
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.code)) event.preventDefault()
-  if (event.code === 'KeyM' && !event.repeat) together.talkKey(true)
-  if (trip?.waits && !trip.there && event.code === 'KeyE') return getUp()
-  if (event.repeat || trip) return
-  keys.add(event.code)
-  if (event.code === 'Space') {
+  if (code === 'KeyM' && !event.repeat) together.talkKey(true)
+  if (trip?.waits && !trip.there && code === 'KeyE') return getUp()
+  if (event.repeat || trip || !code) return
+  keys.add(code)
+  if (code === 'Space') {
     const how = flop.down ? flop.hop() : home.riding ? home.leap() : clean.hop()
     if (how) sound[how === 'flap' ? 'flap' : 'boing']()
   }
-  if (screen.wheel.open && /^Digit[1-9]$/.test(event.code)) return screen.wheel.pick(event.code.at(-1) - 1) && treats.choose()
-  if (screen.asking && /^Digit[1-9]$/.test(event.code)) return screen.reply(event.code.at(-1) - 1)
-  if (/^Digit[1-5]$/.test(event.code)) {
+  if (screen.wheel.open && /^Digit[1-9]$/.test(code)) return screen.wheel.pick(code.at(-1) - 1) && treats.choose()
+  if (screen.asking && /^Digit[1-9]$/.test(code)) return screen.reply(code.at(-1) - 1)
+  if (/^Digit[1-5]$/.test(code)) {
     if (home.armful?.holding) home.armful.leave()
-    choose(TOOLS[event.code.at(-1) - 1])
+    choose(TOOLS[code.at(-1) - 1])
   }
-  if (event.code === 'KeyC' && !flop.down) bellySlide()
-  if (event.code === 'KeyL') lieDown()
-  if (event.code === 'KeyE') useHand()
-  if (event.code === 'KeyF') treats.press()
-  if (event.code === 'KeyH' && !home.riding) highNote.use()
-  if (event.code === 'KeyG') serenade.sing()
-  if (event.code === 'KeyT') nose.tickle()
-  if (event.code === 'KeyV' && together.wave()) clean.cheer()
-  if (event.code === 'KeyX') pointOut()
-  if (event.code === 'KeyZ' && free() && !screen.talking) sidekick.call(gazeRay())
-  if (event.code === 'KeyB' && !screen.talking) blessing.use(houseOf(at), JOBS[houseOf(at)]?.place)
-  if (event.code === 'Tab') nextProblem()
-  if (event.code === 'KeyP') screen.talking && !onCall ? screen.hurry() : answer()
-  if (event.code === 'KeyQ' && home.ask) home.ask()
-  else if (event.code === 'KeyQ' && !home.ready()) screen.hint(home.words.meet, 6)
-  else if (event.code === 'KeyQ') {
+  if (code === 'KeyC' && !flop.down) bellySlide()
+  if (code === 'KeyL') lieDown()
+  if (code === 'KeyE') useHand()
+  if (code === 'KeyF') treats.press()
+  if (code === 'KeyH' && !home.riding) highNote.use()
+  if (code === 'KeyG') serenade.sing()
+  if (code === 'KeyT') nose.tickle()
+  if (code === 'KeyV' && together.wave()) clean.cheer()
+  if (code === 'KeyX') pointOut()
+  if (code === 'KeyZ' && free() && !screen.talking) sidekick.call(gazeRay())
+  if (code === 'KeyB' && !screen.talking) blessing.use(houseOf(at), JOBS[houseOf(at)]?.place)
+  if (code === 'Tab') nextProblem()
+  if (code === 'KeyP') screen.talking && !onCall ? screen.hurry() : answer()
+  if (code === 'KeyQ' && home.ask) home.ask()
+  else if (code === 'KeyQ' && !home.ready()) screen.hint(home.words.meet, 6)
+  else if (code === 'KeyQ') {
     const left = unfinished()
     if (left.length) {
       for (const id of left) home.chores[id].find()
       home.seek?.()
       sound.chime()
-      screen.hint([...new Set(left.map((id) => home.words.legend[id]))].join(' '), 6)
+      screen.hint([...new Set(left.map((id) => home.words.legend[id]))].join(' ') + (settings.plain ? `<br>${PATTERNS}` : ''), settings.plain ? 10 : 6)
     } else screen.hint(home.words.nothing ?? 'Nothing left to find. The whole room is spotless.', 6)
   }
-  if (event.code === 'KeyR' && together.friends.length) screen.hint('Messing it all up again? Not while your friends are cleaning it', 4)
-  else if (event.code === 'KeyR' && !screen.talking && home.mayMess()) {
+  if (code === 'KeyR' && together.friends.length) screen.hint('Messing it all up again? Not while your friends are cleaning it', 4)
+  else if (code === 'KeyR' && !screen.talking && home.mayMess()) {
     stopScrubbing()
     messUp()
     save()
@@ -1411,18 +1427,20 @@ function pointOut() {
   if (!together.point(ray.origin.clone().addScaledVector(ray.direction, far - 0.06))) screen.hint('Nobody to show it to. Invite a friend from the menu', 4)
 }
 function watching(event) {
-  if (event.code === 'Escape') return endStory()
+  const code = keyboard.means(event.code)
+  if (code === 'Escape') return endStory()
   const pressing = event.target.closest?.('button') // the Skip button takes its own keys
   if (event.repeat || pressing || event.metaKey || event.ctrlKey || event.altKey) return
-  if (!['KeyE', 'Space', 'Enter', 'ArrowRight'].includes(event.code)) return
+  if (!['KeyE', 'Space', 'Enter', 'ArrowRight'].includes(code)) return
   event.preventDefault()
   show.film.next()
 }
 addEventListener('keyup', (event) => {
-  keys.delete(event.code)
-  if (event.code === 'KeyM') together.talkKey(false)
-  if (event.code === 'KeyE') flop.release()
-  if (event.code === 'KeyF' && free()) treats.up()
+  const code = keyboard.means(event.code)
+  keys.delete(code)
+  if (code === 'KeyM') together.talkKey(false)
+  if (code === 'KeyE') flop.release()
+  if (code === 'KeyF' && free()) treats.up()
 })
 
 let lastWheel = 0
@@ -2185,7 +2203,7 @@ if (['localhost', '127.0.0.1'].includes(location.hostname)) {
         else if (curtain) reveal(1 / fps)
       }
     },
-    records, answer, together, sidekick, flop, setOff, goToBed, cash, haul, treats, jet, water, nose, serenade,
+    keyboard, memory, records, answer, together, sidekick, flop, setOff, goToBed, cash, haul, treats, jet, water, nose, serenade,
     // What the crosshair is on right now.
     aimed() {
       const ray = gazeRay()

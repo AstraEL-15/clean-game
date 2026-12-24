@@ -1,4 +1,5 @@
 // A living rug. Real fluffy pile that bends the way it was vacuumed, with something spilled all over it.
+import { MARKS, STANDS_OUT } from './filth.js'
 import * as THREE from 'three'
 import { GooglyEye, clamp, ease, group, lumpy, mesh, mix, smooth, toon } from './look.js'
 import { createBits } from './bits.js'
@@ -87,6 +88,7 @@ export function createRug({ who, size, at, colors, bits }) {
     uInk: { value: new THREE.Color(colors.ink) },
     uDust: { value: new THREE.Color(0x8d7a72) },
     uFind: { value: 0 },
+    uPlain: STANDS_OUT,
     uTime: { value: 0 },
     uMouth: { value: 0 },
     uWriggle: { value: 0 },
@@ -111,7 +113,7 @@ export function createRug({ who, size, at, colors, bits }) {
           uniform sampler2D tRug, tFuzz;
           uniform vec2 uSize, uEye, uSweepFrom;
           uniform vec3 uPink, uCream, uInk, uDust;
-          uniform float uFind, uTime, uMouth, uSweep, uReveal;
+          uniform float uFind, uTime, uMouth, uSweep, uReveal, uPlain;
           varying float vSlice;
           varying vec2 vRug;
           void main() {`)
@@ -161,10 +163,13 @@ export function createRug({ who, size, at, colors, bits }) {
           diffuseColor.rgb *= wool;
 
           float found = smoothstep(.06, .3, dust) * uFind * (.55 + .45 * vSlice);
+          vec2 q = at * 13.;
+          float marked = smoothstep(.06, .3, dust) * uPlain * (1. - found);
+          vec3 mark = mix(vec3(.05, .02, .1), vec3(1., .98, .92), ${MARKS.crumbs});
           vec3 findColor = vec3(1., .82, .06) * (.92 + .2 * sin(uTime * 9. - (at.x + at.y) * 14.));
           float ring = uSweep < 0. ? 0. : smoothstep(.16, 0., abs(distance(at, uSweepFrom) - uSweep));
           float front = uReveal > 50. || uReveal <= 0. ? 0. : smoothstep(.13, 0., abs(outward - uReveal));`)
-        .replace('#include <opaque_fragment>', 'outgoingLight = mix(mix(outgoingLight, findColor, found * .85), vec3(1., 1., .86), ring * .8);\noutgoingLight = mix(outgoingLight, vec3(.6, 1., .3), front * .85);\n#include <opaque_fragment>')
+        .replace('#include <opaque_fragment>', 'outgoingLight = mix(mix(mix(outgoingLight, mark, marked * .85), findColor, found * .85), vec3(1., 1., .86), ring * .8);\noutgoingLight = mix(outgoingLight, vec3(.6, 1., .3), front * .85);\n#include <opaque_fragment>')
     },
   })
   const fluff = mesh(pileGeometry(size), pile, [0, FLOOR, 0], [0, 0, 0], { cast: false })

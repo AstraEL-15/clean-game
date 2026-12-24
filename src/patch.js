@@ -19,7 +19,7 @@ export function createPatch({ who, size, at, faces, mess = 'dust', bits, critter
   if (faces === 'down') root.rotation.x = Math.PI
   else if (faces !== 'up') root.rotation.set(Math.PI / 2, faces, 0, 'YXZ')
   root.visible = false
-  const filth = createFilth(size, new THREE.PlaneGeometry(width, height).rotateX(-Math.PI / 2), { crumbs: mess === 'crumbs', wet: mess === 'grime' })
+  const filth = createFilth(size, new THREE.PlaneGeometry(width, height).rotateX(-Math.PI / 2), { crumbs: mess === 'crumbs', wet: mess === 'grime', mark: mess === 'fog' ? 'dust' : mess })
   const loose = bits && createBits(root, bits, size, 0.008)
   const folk = critters?.(root, size)
   if (extras) {

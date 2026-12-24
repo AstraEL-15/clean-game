@@ -43,3 +43,7 @@ The town took 4.8 ms, measured four times, and the version before all of this to
 ## With the first minutes (ticket 55)
 
 The town took 4.6 ms and the room 3.3 to 4.3. The version before all of this, measured right after that: 4.7 and 4.4. A new game also starts without building the film first.
+
+## With settings (ticket 51, without quality)
+
+Town 4.6 ms, room 3.4 to 5.6, germaphobe 3.1, family 3.2: the same as before. With the patterns on dirt switched on: room 3.1 to 3.4, germaphobe 3.0 to 3.6, family 3.0, so they cost nothing you can measure.

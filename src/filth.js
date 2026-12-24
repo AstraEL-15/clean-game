@@ -2,12 +2,21 @@
 import * as THREE from 'three'
 import { mesh, smooth, toon } from './look.js'
 
+// 1 for whoever can't tell colors apart, or just wants to see it better: every kind of dirt gets a black and white pattern of its own.
+export const STANDS_OUT = { value: 0 }
+// q: where, in pieces of 6 centimeters. glue: whether it needs spray first.
+export const MARKS = {
+  dust: 'mix(step(.5, fract((q.x + q.y) * .5)), mod(floor(q.x) + floor(q.y), 2.), step(.45, glue))',
+  crumbs: '1. - step(.34, length(fract(q) - .5))',
+  grime: 'step(.5, fract(q.y * .5 + .2 * sin(q.x * 1.5)))',
+  cobwebs: 'step(.5, fract(q.y * .5 + abs(fract(q.x * .5) - .5)))',
+}
 const EVERYWHERE = 99 // farther than any surface is wide
 const DRIES = 9 // seconds
 
 // geometry: the surface itself, with its picture's top left corner at the top left. fog: see-through mist instead of dust.
-// crumbs: it takes a vacuum. fine: dots of color for every cell of dirt. wet: it gets hosed down, and dries again.
-export function createFilth({ width, height }, geometry, { fog = false, crumbs = false, fine = 2, wet = false } = {}) {
+// crumbs: it takes a vacuum. fine: dots of color for every cell of dirt. wet: it gets hosed down, and dries again. mark: whose pattern it gets, see MARKS.
+export function createFilth({ width, height }, geometry, { fog = false, crumbs = false, fine = 2, wet = false, mark = crumbs ? 'crumbs' : wet ? 'grime' : 'dust' } = {}) {
   const across = Math.hypot(width, height)
   const farthest = across > 5 ? across : 2.6 // how far the last shiny ring has to go
   const uniforms = {
@@ -20,6 +29,7 @@ export function createFilth({ width, height }, geometry, { fog = false, crumbs =
     uReveal: { value: EVERYWHERE },
     uFind: { value: 0 },
     uTime: { value: 0 },
+    uPlain: STANDS_OUT,
   }
   const material = toon(0xffffff, {
     transparent: true,
@@ -39,7 +49,7 @@ export function createFilth({ width, height }, geometry, { fog = false, crumbs =
           uniform vec2 uTexel, uSize, uSweepFrom;
           uniform float uSweep, uReveal;
           varying vec2 vDesk;
-          uniform float uFind, uTime;
+          uniform float uFind, uTime, uPlain;
           float thick(vec2 at) { return texture2D(tDirt, at).r * 3.; }
           // Round soap bubbles: distance from the nearest bubble's middle, and which side faces the light.
           vec2 suds(vec2 p) {
@@ -101,12 +111,16 @@ export function createFilth({ width, height }, geometry, { fog = false, crumbs =
           vec3 findColor = mix(vec3(${crumbs ? '1., .82, .06' : '.12, .95, 1.'}), vec3(1., .2, .62), smoothstep(.3, .6, glue));
           findColor *= .86 + .2 * sin(uTime * 9. - (at.x + at.y) * 14.);
           diffuseColor.a = max(diffuseColor.a, found * .95);
+          vec2 q = at * 16.;
+          float marked = smoothstep(.03, .16, near) * uPlain * (uSweep < 0. ? 1. : 0.) * (1. - found);
+          vec3 mark = mix(vec3(.05, .02, .1), vec3(1., .98, .92), ${MARKS[mark]});
+          diffuseColor.a = max(diffuseColor.a, marked * .92);
           // Dirt you couldn't see until a moment ago, spreading out from the middle.
           float outward = distance(at, uSize * .5);
           float front = uReveal > 50. || uReveal <= 0. ? 0. : smoothstep(.13, .0, abs(outward - uReveal));
           diffuseColor.a = max(diffuseColor.a * (1. - smoothstep(uReveal - .03, uReveal, outward)), front * .9);
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.6, 1., .3), front);`)
-        .replace('#include <opaque_fragment>', 'outgoingLight = mix(outgoingLight, findColor, found * .82);\n#include <opaque_fragment>')
+        .replace('#include <opaque_fragment>', 'outgoingLight = mix(mix(outgoingLight, mark, marked * .8), findColor, found * .82);\n#include <opaque_fragment>')
     },
   })
   const layer = mesh(geometry, material, [0, 0, 0], [0, 0, 0], { cast: false })

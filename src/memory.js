@@ -4,6 +4,8 @@ const nameOf = (what) => `clean-game ${what}`
 
 // Ask before promising anything.
 let works = false
+let frozen = false // another game was just put in here, and this page has to go first
+const OLD = 'clean-game-before' // the whole game that was here before that, in one piece
 try {
   localStorage.setItem('clean-game check', '1')
   localStorage.removeItem('clean-game check')
@@ -23,6 +25,7 @@ export const memory = {
     }
   },
   write(what, data) {
+    if (frozen) return
     try {
       localStorage.setItem(nameOf(what), JSON.stringify(data))
       works = true
@@ -31,8 +34,60 @@ export const memory = {
     }
   },
   forget(what) {
+    if (frozen) return
     try {
       localStorage.removeItem(nameOf(what))
     } catch { /* nothing was remembered anyway */ }
   },
+  // Everything that's remembered, by name.
+  all() {
+    try {
+      return Object.fromEntries(named().map((what) => [what, memory.read(what)]))
+    } catch {
+      return {}
+    }
+  },
+  // Puts a whole other game in here, and keeps the one that was. Until the page is loaded again, nothing else is written.
+  // False if it doesn't fit. Then everything is still the way it was.
+  replace(all) {
+    const was = memory.all()
+    if (!put(all, JSON.stringify(was))) return false
+    return (frozen = true)
+  },
+  // Whether there's a game from before that, and getting it back. They trade places.
+  get hasOld() {
+    try {
+      return Boolean(localStorage.getItem(OLD))
+    } catch {
+      return false
+    }
+  },
+  back() {
+    try {
+      return memory.replace(JSON.parse(localStorage.getItem(OLD)))
+    } catch {
+      return false
+    }
+  },
+  thaw: () => void (frozen = false),
+}
+const named = () => {
+  const all = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i))
+  return all.filter((name) => name?.startsWith(nameOf(''))).map((name) => name.slice(nameOf('').length)).filter((what) => /^[a-z]{2,24}$/.test(what))
+}
+function put(all, old) {
+  const before = new Map([...named().map(nameOf), OLD].map((name) => [name, localStorage.getItem(name)]))
+  try {
+    for (const what of named()) localStorage.removeItem(nameOf(what))
+    localStorage.setItem(OLD, old)
+    for (const [what, data] of Object.entries(all)) localStorage.setItem(nameOf(what), JSON.stringify(data))
+    return true
+  } catch {
+    try {
+      for (const what of named()) localStorage.removeItem(nameOf(what))
+      localStorage.removeItem(OLD)
+      for (const [name, text] of before) if (text !== null) localStorage.setItem(name, text)
+    } catch { /* it was all in here a moment ago, so it fits */ }
+    return false
+  }
 }
