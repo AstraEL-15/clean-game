@@ -110,6 +110,19 @@ export function wishes() {
   }
   return tries
 }
+// The one on the first cloud.
+export function cloudWish() {
+  const up = T.session().things().find(({ y, state }) => state !== 'away' && y > 1)
+  if (!up) return null
+  if (!T.clean.light.on) ring()
+  fly(CLOUDS[0].x, CLOUDS[0].y, CLOUDS[0].z)
+  lookAt(up.x, up.y, up.z)
+  tap('KeyE')
+  step(14)
+  const offered = throwAt(WELL.x, WELL.rim, WELL.z, [WELL.x + 1.5, WELL.z + 0.3])
+  step(90)
+  return offered
+}
 
 // --- Behind the four doors ---
 const LANES = { leaves: 0.24, moss: 0.17, steam: 0.13, fizz: 0.22, rice: 0.24, tea: 0.13, popcorn: 0.24 }

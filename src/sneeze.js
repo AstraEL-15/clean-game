@@ -25,3 +25,14 @@ export function createSneezes({ random = Math.random } = {}) {
     tickle: () => sore === 0 && sneezes(),
   }
 }
+
+// Everybody in the way of a sneeze, the nearest one first. crowd: things with a center. from: his nose. way: where it points, one meter long. reach: meters. wide: radians to either side.
+// Only looks: a center can be the very spot somebody stands on.
+export function inTheWayOf(crowd, { from, way, reach, wide }) {
+  const told = crowd.map((one) => {
+    const [x, y, z] = [one.center.x - from.x, one.center.y - from.y, one.center.z - from.z]
+    const far = Math.hypot(x, y, z)
+    return { one, far, ahead: far ? (x * way.x + y * way.y + z * way.z) / far : 1 }
+  })
+  return told.filter(({ far, ahead }) => far < reach && ahead > Math.cos(wide)).sort((a, b) => a.far - b.far).map(({ one }) => one)
+}

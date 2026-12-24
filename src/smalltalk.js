@@ -239,7 +239,7 @@ export function createSmallTalk(game, { id, who, body, scene, best, out = () => 
         screen.leaveIt()
       }
       if (singing > 0 && (singing -= dt) > 0 && Math.random() < dt * 6) {
-        const away = body.center.sub(camera.position).setY(0).normalize()
+        const away = body.center.clone().sub(camera.position).setY(0).normalize()
         particles.notes(camera.position.clone().addScaledVector(away, 0.7).add(steamAt.set(0, -0.2, 0)), away.multiplyScalar(1.3), 1)
       }
       if (seen && body.heat > 0.3 && Math.random() < dt * 26 * body.heat) particles.steam(body.lid(steamAt), 1, 0.7)

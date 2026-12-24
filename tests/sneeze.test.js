@@ -2,7 +2,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createSession } from '../src/session.js'
-import { createSneezes } from '../src/sneeze.js'
+import { createSneezes, inTheWayOf } from '../src/sneeze.js'
 import { randomFrom } from '../src/messes.js'
 
 // Plays for a while and says when he had to sneeze, in seconds.
@@ -84,4 +84,19 @@ test('under water, a sneeze goes on scrubbing by itself', () => {
   for (let i = 0; i < 240; i++) session.pass(1 / 60)
   assert.ok(session.dirtAt('table', 1, 1) < 0.6, `${session.dirtAt('table', 1, 1)}`)
   assert.equal(session.dirtAt('table', 0.1, 0.1), 1)
+})
+
+// Who's in the way of a sneeze. Clean stands at 0, looks along -z, and his nose is at 1.4.
+const NOSE = { from: { x: 0, y: 1.4, z: 0 }, way: { x: 0, y: 0, z: -1 }, reach: 4, wide: 0.6 }
+const at = (name, x, y, z) => ({ name, center: { x, y, z } })
+
+test('a sneeze gets whoever is in front of him and near enough, the nearest one first', () => {
+  const crowd = [at('far', 0, 1, -9), at('second', 0.5, 1, -3), at('behind', 0, 1, 2), at('first', 0, 1.2, -1.5), at('beside', 3, 1.4, -0.5)]
+  assert.deepEqual(inTheWayOf(crowd, NOSE).map(({ name }) => name), ['first', 'second'])
+})
+
+test('nobody has moved after a sneeze: a bin he sneezed at can still be emptied into', () => {
+  const crowd = [at('bin', 2, 0.52, -0.8), at('behind', 0, 1, 2)]
+  inTheWayOf(crowd, NOSE)
+  assert.deepEqual(crowd, [at('bin', 2, 0.52, -0.8), at('behind', 0, 1, 2)])
 })

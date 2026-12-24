@@ -4,7 +4,7 @@ import { bubbleMaterial } from './particles.js'
 import { clamp, group, mesh, smooth, toon } from './look.js'
 import { Heap } from './stage.js'
 import { moving } from './melt.js'
-import { createSneezes } from './sneeze.js'
+import { createSneezes, inTheWayOf } from './sneeze.js'
 import { ANYBODY, CLEAN_SNEEZING, NEIGHBORS, SNEEZE } from './noselines.js'
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
@@ -112,17 +112,14 @@ export function createNose(game, { crew, holding, aimed, able, idle }) {
   // Everybody who got some of it, and what the nearest one thinks of that.
   function splashes() {
     camera.getWorldDirection(way)
-    const wet = game.home().pokeables
-      .filter((one) => !one.gone && one.who && game.home().sees?.(one) !== false)
-      .map((one) => ({ one, far: one.center.distanceTo(camera.position), ahead: one.center.sub(camera.position).normalize().dot(way) }))
-      .filter(({ far, ahead }) => far < REACH + 0.4 && ahead > Math.cos(WIDE))
-      .sort((a, b) => a.far - b.far)
-      .filter(({ one }) => !game.wallBetween(camera.position, one.center))
+    const around = game.home().pokeables.filter((one) => !one.gone && one.who && game.home().sees?.(one) !== false)
+    const wet = inTheWayOf(around, { from: camera.position, way, reach: REACH + 0.4, wide: WIDE })
+      .filter((one) => !game.wallBetween(camera.position, one.center))
       .slice(0, 3)
-    for (const { one } of wet) one.react(game.world)
-    const neighbor = wet.find(({ one }) => NEIGHBORS[one.who.name]) ?? (game.home().listener?.hears && { one: { who: game.home().listener.who } })
-    if (neighbor && !game.home().listener?.boils) return screen.add(neighbor.one.who, next(neighbor.one.who.name, NEIGHBORS[neighbor.one.who.name].sneezed))
-    const [who] = [...wet.map(({ one }) => one.who), ...[...soaped.keys()].map((id) => game.home().places[id].who)]
+    for (const one of wet) one.react(game.world)
+    const { who: neighbor } = wet.find((one) => NEIGHBORS[one.who.name]) ?? (game.home().listener?.hears && game.home().listener) ?? {}
+    if (neighbor && !game.home().listener?.boils) return screen.add(neighbor, next(neighbor.name, NEIGHBORS[neighbor.name].sneezed))
+    const [who] = [...wet.map((one) => one.who), ...[...soaped.keys()].map((id) => game.home().places[id].who)]
     if (who) screen.add(who, next('anybody', ANYBODY.sneezed))
   }
   function after() {
