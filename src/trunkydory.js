@@ -260,6 +260,8 @@ export function createTreehousePlace(game) {
     },
     turned: () => encore.turned(),
     mutter: () => encore.mutter(),
+    // Who hears it when he sings.
+    listener: talk,
     mood: (who, kind) => encore.mood(who, kind) ?? (encore.busy ? null : talk.mood(who, kind) ?? (who === MR_SLASHER && kind === 'waiting' ? MR_SLASHER.nag : null)),
     // Only whoever is in the same cabin says that he's still waiting.
     earshot: (who) => (Object.keys(patches).some((id) => patches[id].who === who && cabinAt(middleOf(id)) === here()) ? who : MR_SLASHER),
@@ -484,7 +486,7 @@ export function createTreehousePlace(game) {
       const news = man.update(dt, t, {
         loud: near, world, mouth, visitor: clean.body, stay: staying(),
         fury: figure.heat,
-        held: !greets && (chatted > 0 || talks || talk.spotted.staring || (fuming > 0 && (talk.boils || talk.close))),
+        held: !greets && (chatted > 0 || talks || talk.listening || talk.spotted.staring || (fuming > 0 && (talk.boils || talk.close))),
         pinned: encore.pinned ?? concert.pinned ?? (greets ? edge : null),
       })
       rooms.sat = man.doing === 'rock' && !man.flying

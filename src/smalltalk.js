@@ -67,6 +67,8 @@ export function createSmallTalk(game, { id, who, body, scene, best, out = () => 
   const asked = new THREE.Vector3() // where he stood when they asked
   let mine = false // whether it's them he hasn't answered yet
   let singing = 0
+  let listening = 0 // seconds they still stand there for a song, and for what they think of it
+  let hears = false // whether they'd notice a song right now
   let time = 0
   const steamAt = new THREE.Vector3()
   const show = (change) => screen.friend({ name: who.name, ...session().friend(id) }, change)
@@ -195,10 +197,41 @@ export function createSmallTalk(game, { id, who, body, scene, best, out = () => 
     // Lines for whoever is boiling, whatever they were going to say.
     mood: (someone, kind) => (someone === who && boils() && ['waiting', 'chat', 'perfect', 'floating', 'rolling', 'running', 'poked'].includes(kind) ? who.boiling : null),
     get singing() { return singing > 0 },
+    who,
+    get at() { return body.center },
+    // Whether they'd hear him if he sang now.
+    get hears() { return hears && !screen.talking && body.center.distanceTo(clean.body) < 6 },
+    // He sings to them from wherever he is, for that long.
+    listens(seconds) {
+      singing = seconds
+      listening = seconds + 4.5
+    },
+    get listening() { return listening > 0 },
+    // And that was the song. sung, again: what they say about it, the first time that day and later.
+    serenaded({ sung, again }) {
+      const was = session().friend(id).points
+      const upset = boils()
+      const cooled = upset ? cool() : null
+      const came = session().serenade(id)
+      if (!came) return
+      if (came.calm) cooled(true)
+      else {
+        if (came.feels) show(session().friend(id).points - was)
+        body.bump(1.4)
+        sound.fond()
+        particles.hearts(body.center, came.feels ? 14 : 5)
+        game.save()
+      }
+      const lines = came.calm ? 'sungTo' : came.again ? again : sung
+      screen.add(who, typeof lines === 'string' ? next(lines) : lines[(turns[lines[0]] = (turns[lines[0]] ?? -1) + 1) % lines.length])
+    },
     // cold: true while there are bigger things going on. free: whether there's time for a chat. seen: whether they're in sight.
     update(dt, { cold, free, seen, calm }) {
       time += dt
+      listening = Math.max(0, listening - dt)
       const boiling = boils() && !cold
+      hears = seen && !cold
+      if (boiling && seen && !screen.busy && body.center.distanceTo(clean.body) < 5 && game.firstTime('a song would help')) screen.hint(`${who.name} is <b>boiling</b>. Come closer and press <kbd>G</kbd> to sing, or go and talk`, 10)
       body.boiling = boiling
       if (mine && !screen.asking && !screen.talking) mine = false
       if (mine && screen.asking && asked.distanceTo(clean.body) > EARSHOT) {

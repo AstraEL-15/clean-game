@@ -1,6 +1,7 @@
 // Who likes Clean how much, what there is to talk about, and who is boiling with rage. No graphics.
 
 const MOST = 10 // the best friends there are
+const CHARMED = 4 // that's as far as a song alone gets him
 
 // What each side can't stand to look at.
 const STAGES = [0.03, 0.4, 0.8] // how much it takes for everybody to see it, a little, more, and all of it
@@ -21,13 +22,14 @@ const turnOf = (list, turn) => list[turn % list.length]
 // was: what save() gave last time.
 export function createFriendship(folks, was) {
   const known = Object.fromEntries(Object.keys(folks).map((id) => {
-    const { points, upset, turns, said, owed, tried, best, saw } = plain(plain(was)[id])
+    const { points, upset, turns, said, sang, owed, tried, best, saw } = plain(plain(was)[id])
     const { over, lost } = plain(upset)
     return [id, {
       points: count(points, MOST),
       upset: typeof over === 'string' ? { over, lost: count(lost, 1) } : null, // lost: the friendship that comes back once it's over
       turns: { small: count(plain(turns).small), paid: count(plain(turns).paid) },
       said: count(said), // the day of the last small talk
+      sang: count(sang), // the day of the last song
       owed: owed === true, // whether there is a job to talk about
       tried: count(tried),
       saw: { evil: count(plain(saw).evil), blessed: count(plain(saw).blessed) }, // the days they last had something to say about his tools
@@ -99,6 +101,20 @@ export function createFriendship(folks, was) {
       friend.tried++
       if (answer.right) calm(friend)
       return { calm: Boolean(answer.right), back: answer.back }
+    },
+    // Clean sings to them, just because. Says what that did: { calm, feels, again }, or null for a stranger.
+    // calm: whether they were boiling until just now. again: whether he sang to them before, that day.
+    // Once a day it also makes them like him a little more, as long as they don't know him well.
+    serenade(id, day) {
+      const friend = known[id]
+      if (!friend) return null
+      const before = friend.points
+      const again = friend.sang === day
+      friend.sang = day
+      const upset = Boolean(friend.upset)
+      if (upset) calm(friend)
+      else if (!again && before < CHARMED) like(friend, 1)
+      return { calm: upset, feels: friend.points - before, again }
     },
     // A job for them is done, and good work makes friends. Says whether they were still boiling until just now.
     worked(id) {

@@ -574,6 +574,26 @@ export function createSound() {
       for (let i = 0; i < 12; i++) tone({ from: i % 2 ? 1075 : 1018, to: i % 2 ? 1018 : 1075, after: 0.4 + i * 0.088, length: 0.105, loud: 0.204 + i * 0.004, attack: 0.012, type: 'sawtooth', vowel: o })
       tone({ from: 2093, after: 0.7, length: 0.8, loud: 0.037, attack: 0.3 })
     },
+    // Something is building up in there. which: the first, the second, or the big one.
+    ah(which) {
+      const [hz, length] = [[240, 0.36], [292, 0.38], [350, 0.72]][which]
+      tone({ from: hz * 0.8, to: hz * 1.12, length, loud: 0.15 + which * 0.03, attack: length * 0.55, type: 'sawtooth', vowel: VOWELS[0] })
+      hiss({ hz: 1500 + which * 500, length, loud: 0.05 + which * 0.02, q: 0.8 })
+      for (let i = 0; i < 4; i++) tone({ from: 300 + which * 90 + i * 60, to: 380 + which * 110 + i * 80, after: i * length * 0.22, length: 0.07, loud: 0.05 }) // the bubble gets bigger
+    },
+    // And out it comes.
+    choo() {
+      hiss({ hz: 3600, length: 0.16, loud: 0.42, q: 0.7 })
+      hiss({ hz: 900, length: 0.42, loud: 0.3, q: 0.5, after: 0.09 })
+      tone({ from: 620, to: 190, after: 0.1, length: 0.46, loud: 0.3, attack: 0.012, type: 'sawtooth', vowel: [[330, 1.8], [900, 0.9]] })
+      tone({ from: 150, to: 48, after: 0.09, length: 0.22, loud: 0.26 })
+      for (let i = 0; i < 16; i++) tone({ from: 480 + Math.random() * 900, to: 900 + Math.random() * 1200, after: 0.28 + i * 0.045 + Math.random() * 0.03, length: 0.05, loud: 0.055 })
+    },
+    // A feather, somewhere it shouldn't be.
+    tickle() {
+      for (let i = 0; i < 9; i++) hiss({ hz: 3000 + (i % 2) * 1300, length: 0.06, loud: 0.13, after: i * 0.085, q: 1.5 })
+      ;[0, 3, 0, 4].forEach((n, i) => tone({ from: note(n + 12, 330), to: note(n + 13, 330), after: 0.12 + i * 0.15, length: 0.1, loud: 0.2, type: 'sawtooth', vowel: VOWELS[1] }))
+    },
     // Air mail, still on its way down.
     incoming(seconds) {
       tone({ from: 1900, to: 420, length: seconds, loud: 0.075, attack: 0.12 })

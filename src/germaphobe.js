@@ -278,7 +278,7 @@ export function createGermaphobePlace(game) {
     const lifted = life.lift
     const events = life.update(dt, {
       visitor: clean.body,
-      held: !ready() || screen.talking || chatted > 0 || wiping || talk.spotted.staring,
+      held: !ready() || screen.talking || chatted > 0 || wiping || talk.listening || talk.spotted.staring,
       // Once her bubble is the last thing with germs on it, she waits where he can find her.
       stay: untidy() === 'bubble' && session().cleanliness('laundry') === 1 ? 'count' : fire.urgent ? 'mist' : pool.stay ?? bigDay.stay,
       avoid: taken(),
@@ -445,6 +445,8 @@ export function createGermaphobePlace(game) {
       highFive.reset()
     },
     turned: (id) => dramas[id].turned(),
+    // Who hears it when he sings.
+    listener: talk,
     mood: (who, kind) => (raging() ? null : talk.mood(who, kind)) ?? flood.mood(who, kind),
     // With something on fire, nobody makes small talk.
     mutter: (who) => Object.values(dramas).some((drama) => drama.mutter(who)),

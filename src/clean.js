@@ -196,6 +196,8 @@ export function createClean(scene, camera) {
   const palmIn = [1, -1].map((way) => new THREE.Quaternion().setFromEuler(new THREE.Euler(0.12, way * -0.12, way * 1.25)))
 
   const dip = new Spring(0, 210, 13)
+  const nodding = new Spring(0, 90, 11) // how far his head is back, by itself
+  let nodded = 0 // seconds until it goes back to where he's looking
   let stride = 0
   let bob = 0
   let contact = 0
@@ -347,6 +349,12 @@ export function createClean(scene, camera) {
     leftHand: arms[1].hand,
     // Shoots the free hand out to a spot and back. at() is asked every frame, so it can follow something. flat: palm first, fingers up.
     reachFor: (at, seconds = 0.36, { flat = false } = {}) => (stretch = { at, flat, left: seconds, length: seconds }),
+    // His head goes back a bit, or forward if that's below 0. hard: and with a jerk.
+    nod(far, hard = 0) {
+      nodding.target = far
+      nodding.speed -= hard
+      nodded = hard ? 0.12 : 1.2
+    },
     fling() {
       flick = 1
       stretch = null
@@ -502,7 +510,9 @@ export function createClean(scene, camera) {
         camera.position.y += Math.sin(leaping * Math.PI) * 0.22 * wobble
       }
       eye.copy(camera.position)
-      camera.rotation.set(look.pitch, look.yaw, Math.sin(stride) * 0.006 * bob * wobble + (ride && !calm ? ride.lean * wobble : 0) + rolling * wobble)
+      if ((nodded -= dt) <= 0) nodding.target = 0
+      nodding.update(dt)
+      camera.rotation.set(clamp(look.pitch + (calm ? 0 : nodding.value * wobble), -1.5, 1.5), look.yaw, Math.sin(stride) * 0.006 * bob * wobble + (ride && !calm ? ride.lean * wobble : 0) + rolling * wobble)
       camera.updateMatrixWorld()
       right.set(1, 0, 0).applyQuaternion(camera.quaternion)
       forward.set(0, 0, -1).applyQuaternion(camera.quaternion)

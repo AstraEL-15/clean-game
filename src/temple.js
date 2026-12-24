@@ -328,6 +328,8 @@ export function createTemplePlace(game) {
       uplifting.reset()
       clean.light.reset()
     },
+    // Who hears it when he sings.
+    listener: talk,
     mood(who, kind) {
       if (who === GONGRAD && kind === 'poked') {
         ringing = null // he's saying it already
@@ -545,7 +547,7 @@ export function createTemplePlace(game) {
       const talks = screen.talking && mouth.speaker === AUNTIE_SEPTIC
       const greets = waving > 0
       const news = auntie.update(dt, t, {
-        loud: near(auntie), world, mouth, visitor: clean.body, held: !greets && ((screen.talking && mouth.speaker === AUNTIE_SEPTIC) || chatted > 0 || talk.spotted.staring || (fuming > 0 && talk.boils)), stay: hics.stay ?? uplifting.stay,
+        loud: near(auntie), world, mouth, visitor: clean.body, held: !greets && ((screen.talking && mouth.speaker === AUNTIE_SEPTIC) || chatted > 0 || talk.listening || talk.spotted.staring || (fuming > 0 && talk.boils)), stay: hics.stay ?? uplifting.stay,
         avoid: done() ? [] : ['rake', 'soak', 'cook', 'echo'], // she doesn't mention those doors until the hall is done
         fury: figure.heat,
         extra: (auntie.doing === 'meditate' ? 0.34 : auntie.doing === 'soak' ? 0.62 : 0) + hics.hover,

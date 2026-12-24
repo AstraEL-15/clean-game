@@ -19,7 +19,7 @@ import { createHeavens, createLand, createPond, createWords, greenery, trees } f
 import { house, laundromat } from './townhouses.js'
 import { homeOf, letsIn, nextStop, worksFor } from './homes.js'
 import { createSeals } from './blessing.js'
-import { group } from './look.js'
+import { ease, group } from './look.js'
 import { melt, still } from './melt.js'
 import { sunshine } from './walls.js'
 import { WARES } from './stolenlines.js'
@@ -98,6 +98,8 @@ export function createTownPlace(game) {
   folk.add({ who: WAGGLES, id: 'waggles', body: waggles.root, center: V(), radius: 0.5, look: waggles.look, say: [waggles.lips], faces: waggles.faces, onPoke: () => (waggles.cheer(), sound.honk()) })
   const puppy = folk.pokeables.at(-1)
   const gadget = createGadget(clean.leftHand)
+  const pocketed = () => game.serenade.busy || game.nose.tickling // there's only room for one thing in that hand
+  let stowed = 0 // from 0 to 1: how far he's in there
   const feelings = createFeelings()
 
   // --- Doors ---
@@ -515,7 +517,7 @@ export function createTownPlace(game) {
       gadget.jump()
       screen.hint([plainly(), people.parcel()].filter(Boolean).join('<br>'), 8)
     },
-    get showing() { return met && gadget.root.visible && !show.painting }, // he needs both hands and a good look
+    get showing() { return met && gadget.root.visible && !show.painting && !pocketed() }, // he needs both hands and a good look
     // --- Sitting in the wagon ---
     get riding() { return wagon.mode === 'ridden' },
     honk() {
@@ -726,6 +728,8 @@ export function createTownPlace(game) {
       const pace = clean.running ? 1.6 : 1 + hurry * 0.35
       const [dx, dz] = hop ? [hop.x - x, hop.z - z] : [0, 0]
       const { yaw } = clean.look
+      stowed = ease(stowed, pocketed() ? 1 : 0, 26, dt)
+      gadget.root.scale.setScalar(Math.max(0.001, 1 - stowed))
       gadget.update(dt, {
         way: hop ? Math.atan2(dx * Math.cos(yaw) - dz * Math.sin(yaw), -dx * Math.sin(yaw) - dz * Math.cos(yaw)) : null,
         meters: left, open: mouth.speaker === GEE_PS ? mouth.open : 0, calm, time, pace,

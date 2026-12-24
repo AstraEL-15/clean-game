@@ -268,6 +268,8 @@ export function createAquariumPlace(game) {
       lesson.reset()
     },
     turned: () => puff.turned(),
+    // Who hears it when he sings.
+    listener: talk,
     mood: (who, kind) => puff.mood(who, kind) ?? (puff.busy ? null : talk.mood(who, kind)),
     mutter: () => puff.mutter(),
     earshot: (who) => (Object.values(patches).some((patch) => patch.who === who && patch.root.parent === roots[here()]) ? who : day.room() === here() ? FLOORUNDER : who),
@@ -409,7 +411,7 @@ export function createAquariumPlace(game) {
       if (!puff.busy && !limbo.busy && !lesson.busy) {
         const news = day.update(dt, {
           visitor: clean.body.clone().setY(clean.body.y + 0.36), calm,
-          held: screen.talking || chatted > 0 || talk.spotted.staring || (talk.boils && fuming > 0),
+          held: screen.talking || chatted > 0 || talk.listening || talk.spotted.staring || (talk.boils && fuming > 0),
           stay: puff.stay ?? limbo.stay ?? (talk.close ? 'telly' : undefined), avoid: puff.avoid(),
         })
         if (news && !screen.busy) say(FLOORUNDER, day.doing === 'leak' ? 'poked' : day.doing, false)

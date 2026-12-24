@@ -26,6 +26,8 @@ import { CAR, howFar } from './wares.js'
 import { homeOf, houseOf, letsIn, placesOf, wakesUpAt, worksFor } from './homes.js'
 import { createAftermath } from './aftermath.js'
 import { createBlessing } from './blessing.js'
+import { createNose } from './nose.js'
+import { createSerenade } from './serenade.js'
 import { createCash } from './cash.js'
 import { createHaul } from './haul.js'
 import { LENS, createClean } from './clean.js'
@@ -267,6 +269,14 @@ const highNote = (game.highNote = createHighNote(game, (reach) => {
   const hit = lookedAt(gazeRay(), reach)
   return hit && { id: hit.id, place: home.places[hit.id], at: home.places[hit.id].toWorld(hit.spot) }
 }))
+// Whether he has a hand and a nose free, and whether there's really nothing else going on.
+const able = () => free() && !screen.talking && !clean.visiting && !home.riding && !armful() && !session.carryingBin() && !home.staged?.() && !highNote.busy && !treats.busy
+const nose = (game.nose = createNose(game, {
+  crew, able: () => able() && !serenade.busy, holding: () => tool,
+  idle: () => able() && !serenade.busy && !screen.busy && home.ready() && !session.emergency(session.chosen())?.underway && !home.busy,
+  aimed: (ray, reach) => lookedAt(ray, reach),
+}))
+const serenade = (game.serenade = createSerenade(game, { crew, able: () => able() && !nose.busy }))
 const spare = createSpareArm(crew, camera)
 const treats = (game.treats = createTreats(game, { crew, holding: () => tool, take: () => choose('rag') }))
 // Whatever he has in both his arms: a bin, or something this place gave him. { holding, hug(), press(), release(), leave() }
@@ -302,6 +312,8 @@ function enter(name, { through = false, pockets } = {}) {
   jet.reset()
   blessing.stop()
   highNote.stop()
+  nose.stop()
+  serenade.stop()
   home?.leave?.()
   home?.scene.remove(crew)
   const from = at
@@ -1077,6 +1089,8 @@ addEventListener('keydown', (event) => {
   if (event.code === 'KeyE') useHand()
   if (event.code === 'KeyF') treats.use()
   if (event.code === 'KeyH' && !home.riding) highNote.use()
+  if (event.code === 'KeyG') serenade.sing()
+  if (event.code === 'KeyT') nose.tickle()
   if (event.code === 'KeyB' && !screen.talking) blessing.use(houseOf(at), JOBS[houseOf(at)]?.place)
   if (event.code === 'Tab') nextProblem()
   if (event.code === 'KeyP') screen.talking && !onCall ? screen.hurry() : answer()
@@ -1656,6 +1670,8 @@ function tick(dt) {
   treats.update(dt, { calm, lookAt: camera.position })
   blessing.update(dt)
   highNote.update(dt)
+  nose.update(dt, { calm })
+  serenade.update(dt, { calm })
   becoming(dt)
   spare.update(dt, { calm, time, cheers: clean.cheering, busy: Boolean(ride) || Boolean(clean.sliding) || scrub.on })
   camera.getWorldDirection(world.gaze)
@@ -1732,7 +1748,7 @@ if (['localhost', '127.0.0.1'].includes(location.hostname)) {
         else if (curtain) reveal(1 / fps)
       }
     },
-    records, answer, cash, haul, treats, jet, water,
+    records, answer, cash, haul, treats, jet, water, nose, serenade,
     // What the crosshair is on right now.
     aimed() {
       const ray = gazeRay()

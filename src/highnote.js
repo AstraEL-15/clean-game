@@ -52,6 +52,7 @@ export function createHighNote(game, aimed) {
     screen.hint('It let GO! Everything sticky is loose. Now <b>wipe</b>', 6)
   }
   return {
+    get busy() { return since !== null },
     use() {
       if (!game.free() || screen.talking || !game.session().powers().includes(POWER) || since !== null) return
       if (wait > 0) return screen.hint('He has to breathe in first. ALL the way down', 3)

@@ -361,3 +361,27 @@ test('a save that makes no sense gives nothing away', () => {
   for (const best of ['yes', 1, {}, null]) assert.equal(aunt({ ...met, friends: { aunt: { points: 2, best } } }).friend('aunt').best, 'no')
   assert.deepEqual(aunt(met).powers(), [])
 })
+
+test('a song he sings by himself calms down whoever is boiling, just like that', () => {
+  const game = aunt(met)
+  say(game, 'small', false)
+  assert.ok(game.friend('aunt').upset)
+  assert.deepEqual(game.serenade('aunt'), { calm: true, feels: 0, again: false })
+  assert.equal(game.friend('aunt').upset, null)
+  assert.deepEqual(game.serenade('aunt'), { calm: false, feels: 0, again: true }, 'and that was the good one for today')
+})
+
+test('a song lifts the mood of somebody who is fine, once a day, and only until they know him well', () => {
+  let game = aunt({ jobs: { aunt: 'done' }, day: 1 })
+  assert.deepEqual(game.serenade('aunt'), { calm: false, feels: 1, again: false })
+  assert.deepEqual(game.serenade('aunt'), { calm: false, feels: 0, again: true }, 'the second one today is only a song')
+  assert.equal(points(game), 1)
+  for (let day = 2; day < 14; day++) {
+    game = nextDay(game)
+    if (points(game) < 4) game.serenade('aunt')
+    else assert.equal(game.friend('aunt').upset ? 0 : game.serenade('aunt').feels, 0, 'nobody becomes his best friend for a song')
+  }
+  assert.ok(points(game) >= 4)
+})
+
+test('nobody gets a song before he has a job there', () => assert.equal(aunt({}).serenade('nobody'), null))

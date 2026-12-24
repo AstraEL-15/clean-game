@@ -1,5 +1,6 @@
 // Bubbles, dust puffs and sparkles. Each kind draws in one go, so hundreds stay smooth.
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { toon } from './look.js'
 
 const matrix = new THREE.Matrix4()
@@ -83,6 +84,19 @@ const noteShapes = () => [
   new THREE.Shape().moveTo(-0.17, -0.7).lineTo(0, -0.7).lineTo(0, 0.55).bezierCurveTo(0.5, 0.45, 0.65, 0.1, 0.45, -0.3).bezierCurveTo(0.95, 0.2, 0.75, 0.9, 0, 1.1).lineTo(-0.17, 1.1),
 ]
 
+// Five petals and a yellow middle, one meter wide.
+function blossom(color) {
+  const parts = [...Array.from({ length: 5 }, (_, i) => {
+    const a = (i / 5) * Math.PI * 2
+    return [new THREE.CircleGeometry(0.62, 12).translate(Math.cos(a) * 0.62, Math.sin(a) * 0.62, 0), color]
+  }), [new THREE.CircleGeometry(0.42, 14).translate(0, 0, 0.02), 0xffd21f], [new THREE.CircleGeometry(0.42, 14).translate(0, 0, -0.02), 0xffd21f]]
+  return mergeGeometries(parts.map(([geometry, hex]) => {
+    const { r, g, b } = new THREE.Color(hex)
+    geometry.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: geometry.attributes.position.count }, () => [r, g, b]).flat(), 3))
+    return geometry
+  }))
+}
+
 export function createParticles(scene) {
   const popIn = (t) => Math.min(1, t * 8)
   const bubbles = new Pool(new THREE.SphereGeometry(1, 18, 14), bubbleMaterial, 160, {
@@ -116,9 +130,13 @@ export function createParticles(scene) {
   const feathers = new Pool(new THREE.SphereGeometry(1, 10, 6).scale(1, 0.12, 0.34), new THREE.MeshBasicMaterial({ color: 0xffd44f, toneMapped: false }), 24, {
     gravity: -0.42, drag: 0.9, wobble: 0.9, shape: (t) => popIn(t * 6) * (1 - t ** 8),
   })
+  // Whole little flowers. One pink kind, one blue one.
+  const blossoms = [0xff8dbb, 0x9ec8ff].map((color) => new Pool(blossom(color), new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, toneMapped: false }), 60, {
+    gravity: -0.55, drag: 1.1, wobble: 0.7, faceCamera: true, shape: (t) => popIn(t) * (1 - t ** 6),
+  }))
   const hearts = flat(heartShape(), 0xff4f8b)
   const notes = flat(noteShapes(), 0x2b1745)
-  const pools = [bubbles, dust, stars, mist, fluff, steam, drops, hearts, notes, feathers]
+  const pools = [bubbles, dust, stars, mist, fluff, steam, drops, hearts, notes, feathers, ...blossoms]
   for (const pool of pools) scene.add(pool.mesh)
   bubbles.mesh.renderOrder = 3
 
@@ -143,6 +161,14 @@ export function createParticles(scene) {
       for (let i = 0; i < count; i++) hearts.add(at.clone().add(scatter(0.9, 0.3, 0.9)), scatter(0.7, 1.1, 0.7), 1.1 + Math.random() * 0.9, 0.035 + Math.random() * 0.04)
     },
     feather: (at, push) => feathers.add(at, push, 7 + Math.random() * 2, 0.05 + Math.random() * 0.025),
+    // push: which way they fly, before they come down.
+    petals(at, push, count) {
+      for (let i = 0; i < count; i++) blossoms[Math.random() < 0.65 ? 0 : 1].add(at.clone().add(scatter(0.16, 0.08, 0.16)), scatter(0.9, 0.9, 0.9).add(push), 1.8 + Math.random() * 1.6, 0.016 + Math.random() * 0.022)
+    },
+    // A whole mouthful of soap, straight ahead.
+    blow(at, way, count) {
+      for (let i = 0; i < count; i++) bubbles.add(at.clone().addScaledVector(way, Math.random() * 0.3), way.clone().add(scatter(1.1, 0.8, 1.1)).add(new THREE.Vector3(0, -0.36, 0)).multiplyScalar(2.2 + Math.random() * 3.6), 0.9 + Math.random() * 1.7, 0.012 + Math.random() ** 2 * 0.075)
+    },
     // push: which way the music goes.
     notes(at, push, count) {
       for (let i = 0; i < count; i++) notes.add(at.clone().add(scatter(0.3, 0.1, 0.3)), scatter(0.5, 0.7, 0.5).add(push), 1.2 + Math.random() * 0.6, 0.04 + Math.random() * 0.03)

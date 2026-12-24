@@ -448,6 +448,15 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
       return grid.left < before
     },
 
+    // He sneezes at a surface: soap for everything within reach meters of a spot. Says whether there was anything to soap.
+    sneeze(surface, [x, y], reach) {
+      const grid = grids.get(surface)
+      if (!grid || grid.finished || grid.mess !== TOOLS.spray.suits) return false
+      press(grid, x, y, { radius: reach, touch: soak }, 1)
+      if (underwater) soapy.add(surface)
+      return true
+    },
+
     // One very high note at one surface. Everything sticky on it lets go. Says whether there was anything to let go.
     highNote(surface) {
       const grid = grids.get(surface)
@@ -645,6 +654,8 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
     comforts: (id) => friendship.comforts(id).map((each) => (each.way === 'snack' ? { ...each, ready: pocket.has('mint') } : each)),
     comfort: (id, way, index) => (way === 'snack' && !(friendship.look(id)?.upset && pocket.take('mint')) ? null : friendship.comfort(id, way, index)),
 
+    // He sings to somebody, just because: { calm, feels, again }, or null if they don't know him yet. See friendship.js.
+    serenade: (id) => (jobs[id] ? friendship.serenade(id, day) : null),
     // The little things in his pocket: { mint: 2 }.
     pocket: pocket.save,
     // Uses one up, if he needs it now: a mint for energy, or a fresh rag instead of the one he has.
