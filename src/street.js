@@ -25,7 +25,7 @@ const lettering = (text, color, { width = 1024, height = 200, size = 150, back }
 })
 
 // It has a spoiler made of sponge, and an opinion of itself. It drives toward +X.
-function createCar() {
+export function createCar() {
   const paint = toon(0xff2f74, { rim: 0.9, grain: 0.03 })
   const dark = toon(0x3a1f6b, { rim: 0.4 })
   const gold = toon(0xffc21a, { rim: 0.9 })

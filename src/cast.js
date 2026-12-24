@@ -501,7 +501,7 @@ export function createMayor() {
 
 // The fan club: bath puffs, already fainting.
 export function createFan(color) {
-  const fluff = new THREE.IcosahedronGeometry(0.27, 14)
+  const fluff = new THREE.SphereGeometry(0.27, 84, 56).rotateY(-Math.PI / 2) // the seam goes at the back
   const p = fluff.attributes.position
   const at = V()
   for (let i = 0; i < p.count; i++) {

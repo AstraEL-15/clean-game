@@ -5,6 +5,7 @@ import { DRIVEWAY, GLASS, PARKING } from './driveway.js'
 import { FLOUNDER_HOUSE, OUTSIDE } from './flounderhouse.js'
 import { FRONT, createFishTank } from './fishtank.js'
 import { JOBS } from './jobs.js'
+import { LETTERS } from './talk.js'
 import { LOOKS, createLaundry } from './laundry.js'
 import { clamp, group, mesh, painting, smooth, toon } from './look.js'
 import { createBin } from './bin.js'
@@ -14,6 +15,8 @@ import { createHousehold } from './folks.js'
 import { createNooks, inReach } from './nooks.js'
 import { createPatch } from './patch.js'
 import { createScoot } from './scoot.js'
+import { createShowoff } from './showoff.js'
+import { createTelling } from './telling.js'
 import { createWords } from './townland.js'
 import { leadsTo, wantedBy } from './homes.js'
 import { melt } from './melt.js'
@@ -26,6 +29,7 @@ const UNDERFOOT = { x: 0.25, z: 3.2 } // where he lies the first time, right in 
 const SPOT = { x: (PARKING.minX + PARKING.maxX) / 2, z: (PARKING.minZ + PARKING.maxZ) / 2 + 0.05 }
 const TOO_CLOSE = 0.85 // meters between a boot and his face
 const FALLS = 0.75 // seconds for tomorrow's paper to come down
+const SHOWS_OFF = { x: -3.55, z: 0.9 } // on the grass, where nobody has to walk around him
 const HATCH = V(0, 1.22, FRONT + 0.3) // the way in, for anybody who can hold his breath
 
 // Three arrows that chase each other around his lid.
@@ -145,6 +149,18 @@ export function createFloorunderPlace(game) {
   paper.visible = news.visible = false
   scene.add(paper, news)
   let falling = null // { t, on: 'air', 'face' or 'bin' }
+  // Cleaner and his fan club. They come in over the gate, like it says on it.
+  const visit = createShowoff(game, {
+    curb: { x: -2.4, z: 9.4 },
+    path: [[-0.3, 0, OUTSIDE.maxZ + 0.75], [-0.3, 0, OUTSIDE.maxZ - 0.75, 1.05], [-1.75, 0, 4.9], [-2.95, 0, 3.1], [SHOWS_OFF.x, 0, SHOWS_OFF.z]],
+    around: [[-3.2, 0, 2.4], [-3.65, 0, -0.6], [-2.95, 0, -1.55]],
+    onReminds() {
+      fish.poke()
+      telling = createTelling(FLOORUNDER.oldDays, (text) => text.length / LETTERS + 0.6)
+    },
+    onGone: () => say(FLOORUNDER, 'afterwards', false),
+  })
+  scene.add(visit.root)
   // Once he has a friend, the sign has to go.
   const welcome = mesh(new THREE.PlaneGeometry(1.36, 0.5), toon(0xffffff, { rim: 0, map: sign(680, 250, '#fff3a8', '#d1286a', [['ONE VISITOR', 92], ['bring your own breath', 46]]) }), [0, 2.62, FRONT + 0.085], [0, 0, 0.04], { cast: false })
   welcome.visible = false
@@ -172,6 +188,9 @@ export function createFloorunderPlace(game) {
   let settled = true
   let leaving = false
   let seeking = 0
+  let telling = null // what he's trying to remind somebody of
+  let washing = 0 // seconds since the last water
+  let stayed = 0 // seconds he has been here
 
   // How dirty it is where he'd lie, from 0 to 1.
   function gunk(x, z) {
@@ -202,7 +221,7 @@ export function createFloorunderPlace(game) {
       const [boots, wet] = [Math.hypot(x - clean.body.x, z - clean.body.z), Math.hypot(x - hosedAt.x, z - hosedAt.z)]
       if (boots < 1.7 || (slid < 3 && wet < 1.4)) continue
       const good = (lawn ? 0.25 : gunk(x, z) < 0.12 ? 1.2 : 0.4) - Math.hypot(x - fish.at.x, z - fish.at.z) * 0.12 + Math.random() * 0.3
-      if (!best || good > best.good) best = { x, z, good }
+      if ((!best || good > best.good) && !(visit.here && Math.hypot(x - SHOWS_OFF.x, z - SHOWS_OFF.z) < 2.2)) best = { x, z, good }
     }
     return best
   }
@@ -416,15 +435,19 @@ export function createFloorunderPlace(game) {
     }
     if (near < TOO_CLOSE && !startled && fish.up < 0.2 && game.free()) return panic()
     if (!scoot.still) return
+    if (visit.crowds(fish.at.x, fish.at.z)) {
+      if (!screen.busy) say(FLOORUNDER, 'crowd', false)
+      return moveAlong(3)
+    }
     if (!settled) return settle()
-    if (near < 2.3 && !hinted && !screen.busy && slid > 5) {
+    if (near < 2.3 && !hinted && !screen.busy && slid > 5 && !visit.here) {
       hinted = 34
       say(FLOORUNDER, 'hiding', false)
     }
     if ((bored -= dt) < 0) moveAlong(1.5)
   }
 
-  household.pokeables.push(ricky, {
+  household.pokeables.push(ricky, ...visit.pokeables, {
     who: FLOORUNDER, get center() { return fish.center }, radius: 0.5, get top() { return fish.center.y + 0.5 },
     get gone() { return !accepted() || slid < 0.5 },
     react() { fish.poke(); sound.squelch() },
@@ -457,8 +480,10 @@ export function createFloorunderPlace(game) {
       glass.showAll()
       welcome.visible = true
       paper.visible = news.visible = true
+      visit.showAll()
     },
     hideAgain() {
+      visit.reset()
       paper.visible = news.visible = false
       welcome.visible = done()
     },
@@ -474,6 +499,8 @@ export function createFloorunderPlace(game) {
           papers.scatter(session().things())
           ;[waited, blinked, meeting, startled, standing, slid, whee, hinted, leaving, seeking] = [0, false, false, 2, 0, 9, 0, 12, false, 0]
           hosedAt.set(99, 0, 99)
+          ;[washing, stayed, telling] = [99, 0, null]
+          visit.reset()
           falling = null
           paper.visible = news.visible = false
           parked = done() && session().cleanliness('drive') === 1
@@ -544,6 +571,8 @@ export function createFloorunderPlace(game) {
     // Whoever gets in the way of the water goes with it. He says he hates it.
     hosed(at, dt) {
       hosedAt.copy(at)
+      washing = 0
+      visit.hosed(at, dt)
       if (!accepted() || meeting || Math.hypot(at.x - fish.at.x, at.z - fish.at.z) > 0.62 || at.y > 0.6) return
       const way = V(fish.at.x - clean.body.x, 0, fish.at.z - clean.body.z).normalize()
       if (slid > 1.5) {
@@ -566,6 +595,8 @@ export function createFloorunderPlace(game) {
       if (screen.talking) return { words: 'go on', run: screen.hurry }
       const nook = nooks.at(ray, far)
       if (nook) return nook
+      const hello = visit.hand(ray, far)
+      if (hello) return hello
       if (!inReach(ray, target.gone && accepted() ? { center: fish.center, radius: 0 } : { center: fish.center, radius: 0.5 }, Math.min(2.7, far + 0.2))) return null
       return accepted() ? { words: `talk to ${FLOORUNDER.name}`, run: chat } : { words: 'poke the driveway', run: meet }
     },
@@ -593,7 +624,7 @@ export function createFloorunderPlace(game) {
     seek: () => (seeking = 7),
 
     update(dt, { calm: still, job, lookAt, mouth, things, time }) {
-      sound.mood('town')
+      sound.mood(visit.mood ?? 'town')
       seeking = Math.max(0, seeking - dt)
       household.talk(mouth.speaker, mouth.open)
       household.update(dt, time, world)
@@ -601,6 +632,19 @@ export function createFloorunderPlace(game) {
       tank.update(dt, time, { calm: still })
       nooks.update(dt)
       live(dt)
+      washing += dt
+      // He can't stand it when somebody else is getting noticed.
+      if (!visit.here && accepted() && !meeting && !inside() && game.free() && (stayed += dt) > 6) {
+        const why = session().showsUp(JOB.id, 'drive')
+        if (why) visit.start(why)
+      }
+      if (telling) {
+        const text = telling.next(dt, { heard: mouth.speaker === FLOORUNDER, busy: screen.busy })
+        if (text) screen.say(FLOORUNDER, text, false)
+        if (telling.over || visit.state !== 'struts') telling = null
+        else if (!parked) standing = 2 // this is worth getting up for
+      }
+      visit.update(dt, { calm: still, mouth, waits: Boolean(telling), working: washing < 1.5 || Boolean(session().held()) })
       scoot.update(dt, { calm: still })
       fish.talking = mouth.speaker === FLOORUNDER ? mouth.open : 0
       fish.update(dt, { calm: still })
@@ -609,6 +653,6 @@ export function createFloorunderPlace(game) {
       ricky.update(dt, { lookAt, calm: still, hungry: Boolean(session().held()), onMunch: () => sound.munch() })
       papers.update(dt, { things, hand: clean.freeHandAt, yaw: clean.look.yaw, aimed: job?.grabs, bedTop: 99, pileAt: () => 0, calm: still })
     },
-    parts: { fish, scoot, tank, household, ricky, papers, drive, glass, meet, get parked() { return parked }, get falling() { return falling } },
+    parts: { fish, visit, scoot, tank, household, ricky, papers, drive, glass, meet, get parked() { return parked }, get falling() { return falling } },
   }
 }

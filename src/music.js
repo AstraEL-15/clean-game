@@ -25,6 +25,19 @@ const RIFF = [9, _, 9, _, 12, _, 9, _, 14, _, 13, 12, 9, _, 7, _]
 
 const chordAt = (i) => CHORDS[Math.floor(i / 8) % 4]
 
+// Music for somebody who walks into a room and expects applause.
+const showy = (tone, hiss) => ({ beat: 0.145, play(i, after) {
+  const n = RIFF[i % 16]
+  if (n !== _) tone({ from: note(n - 12, 130.8), after, length: 0.17, loud: 0.36, type: 'sawtooth', vowel: FUZZ })
+  if (i % 4 === 0) tone({ from: 160, to: 42, after, length: 0.16, loud: 0.34 })
+  if (i % 8 === 4) {
+    hiss({ hz: 1900, length: 0.13, loud: 0.16, after, q: 0.6 })
+    tone({ from: 230, to: 150, after, length: 0.08, loud: 0.1, type: 'triangle' })
+  }
+  hiss({ hz: 8000, length: i % 4 === 2 ? 0.09 : 0.03, loud: 0.03, after, type: 'highpass' })
+  if ([3, 6, 11].includes(i % 16)) for (const c of [9, 12, 16]) tone({ from: note(c + (i % 32 > 15 ? -2 : 0)), after, length: 0.11, loud: 0.05, type: 'square', vowel: BRASS })
+} })
+
 // Each mood: how long one step lasts, and what to play on step i, a little while from now.
 export const createMoods = ({ tone, hiss }) => ({
   hush: { beat: 0.25, play() {} },
@@ -134,18 +147,9 @@ export const createMoods = ({ tone, hiss }) => ({
     if (n !== _) tone({ from: note(n, 510), to: note(n, 523.3), after, length: 0.19, loud: 0.085, attack: 0.015, type: 'sawtooth', vowel: BRASS })
   } },
 
-  // Cleaner brings his own.
-  cleaner: { beat: 0.145, play(i, after) {
-    const n = RIFF[i % 16]
-    if (n !== _) tone({ from: note(n - 12, 130.8), after, length: 0.17, loud: 0.36, type: 'sawtooth', vowel: FUZZ })
-    if (i % 4 === 0) tone({ from: 160, to: 42, after, length: 0.16, loud: 0.34 })
-    if (i % 8 === 4) {
-      hiss({ hz: 1900, length: 0.13, loud: 0.16, after, q: 0.6 })
-      tone({ from: 230, to: 150, after, length: 0.08, loud: 0.1, type: 'triangle' })
-    }
-    hiss({ hz: 8000, length: i % 4 === 2 ? 0.09 : 0.03, loud: 0.03, after, type: 'highpass' })
-    if ([3, 6, 11].includes(i % 16)) for (const c of [9, 12, 16]) tone({ from: note(c + (i % 32 > 15 ? -2 : 0)), after, length: 0.11, loud: 0.05, type: 'square', vowel: BRASS })
-  } },
+  // Cleaner brings his own. The other one is the same thing, coming out of his car across the street.
+  cleaner: showy(tone, hiss),
+  stereo: showy((one) => tone({ ...one, loud: one.loud * 0.42 }), (one) => hiss({ ...one, loud: one.loud * 0.3 })),
 
   // Cotton can dance. So can a sofa.
   // The same evening, with four plugs in one amplifier.

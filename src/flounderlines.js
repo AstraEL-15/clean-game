@@ -21,6 +21,14 @@ export const FLOORUNDER = who('Mr. Floorunder', 285, [
     'accept',
   ],
   unready: ['You will need WATER. ANGRY water. The knight at the shop sells some. He screams too. We get along.'],
+  // When Cleaner shows off next to him.
+  oldDays: [
+    'Wait. I KNOW that voice. I never forget a FOOT either.',
+    'Two little KIDS used to run across my FACE. Every DAY! With a BUCKET! One of them was CLEAN!',
+    'And the other one was called... SMUDGE! That was YOU, was it not?',
+  ],
+  afterwards: ['...Was it something I SAID?', 'He went all QUIET. I did not know he HAD a quiet.'],
+  crowd: ['FEET! So MANY feet! And they are all FAMOUS!', 'AAH! A FAN CLUB! They are the WORST kind of feet! They JUMP!'],
   messAgain: ['My SPOT! Where did it GO? I was JUST lying on it!'],
   'behind the gate': ['AAAH! That was my NOSE! ...Come BACK here! ...No! Do not come back! LOOK where you are GOING!'],
   // Whenever Clean gets too close.

@@ -6,6 +6,7 @@ import { createMeetings } from './meetings.js'
 import { packDirt, packLines, unpackDirt, unpackLines } from './packing.js'
 import { createPerfection } from './perfection.js'
 import { TREATS, createPocket } from './pocket.js'
+import { createRival } from './rival.js'
 import { SPECIALS } from './specials.js'
 import { createTossing } from './tossing.js'
 import { createTrade } from './trade.js'
@@ -240,6 +241,7 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
   const mayBless = (id) => friendship.can('blesses') && jobs[id] === 'done' && !blessed.has(id) && blessedOn !== day
   const pocket = createPocket(own.pocket)
   const meetings = createMeetings(own.out, random)
+  const rival = createRival(own.rival)
   const isOver = (id) => solved.has(id) && !perfection.isBack(id)
   const isOpen = ({ id, house }) => jobs[house] === 'done' && !isOver(id)
   const today = { problem: problems.find(({ id }) => id === plain(own.today).problem && !isOver(id))?.id ?? null, over: plain(own.today).over === true, fed: plain(own.today).fed === true }
@@ -363,7 +365,7 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
     }
   }
 
-  const inPockets = () => ({ blessings: { on: [...blessed], day: blessedOn }, practice, energy, carried: { ...carried }, money, kept: [...kept], found: [...found], jobs: { ...jobs }, specials: { owned: [...specials], out: [...out] }, story: knowsStory, day, solved: [...solved], today: { ...today }, trouble: Object.fromEntries([...emergencies].map(([id, each]) => [id, each.save()])), friends: friendship.save(), pocket: pocket.save(), bought: trade.save(), out: meetings.save(), ...perfection.save() })
+  const inPockets = () => ({ blessings: { on: [...blessed], day: blessedOn }, practice, energy, carried: { ...carried }, money, kept: [...kept], found: [...found], jobs: { ...jobs }, specials: { owned: [...specials], out: [...out] }, story: knowsStory, day, solved: [...solved], today: { ...today }, trouble: Object.fromEntries([...emergencies].map(([id, each]) => [id, each.save()])), friends: friendship.save(), pocket: pocket.save(), bought: trade.save(), out: meetings.save(), rival: rival.save(), ...perfection.save() })
   const remembered = (some) => Object.fromEntries(some.map(([id, grid]) => [id, remember(grid)]))
 
   return {
@@ -557,6 +559,10 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
       jobs[id] = 'accepted'
       return true
     },
+
+    // Whether Cleaner drives up to where Clean is working, and why: see rival.js. surface: the part of the job you can see from the street.
+    showsUp: (id, surface) => rival.showsUp({ job: jobs[id], washed: howDone(surface), today: day }),
+    cameBy: () => rival.cameBy(day),
 
     // Whether everything in a house is solved.
     perfect: perfection.perfect,
