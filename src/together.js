@@ -312,6 +312,7 @@ export function createTogether({ game, scene, records, wordsFor, begin, packs, h
     code: () => code,
     crew: () => crew,
     body: (who) => friends.get(who),
+    nameFor,
     // He's somewhere else now, with a fresh session.
     entered(session, place) {
       folk = {}

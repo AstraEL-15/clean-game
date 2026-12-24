@@ -94,6 +94,7 @@ function somebody(name, look) {
   const spot = V()
   const hand = V()
   const tip = V()
+  const grip = V()
   let turn = 0
   let steps = 0
   let stride = 0
@@ -104,6 +105,8 @@ function somebody(name, look) {
   let shown = ''
   return {
     root, him,
+    // Where he holds something small.
+    get grip() { return him.localToWorld(grip.set(-0.16, 0.6, 0.44)) },
     wave: () => (waves = WAVES_FOR),
     point: (at) => (points = { at: V(...at), left: POINTS_FOR }),
     cheer: () => him.kick(3),

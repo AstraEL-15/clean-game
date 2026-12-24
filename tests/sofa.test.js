@@ -140,3 +140,15 @@ test('at another computer she only tips or arrives when they say so there', () =
   it.tip()
   assert.equal(it.carried(), 0)
 })
+
+test('somebody who only hangs on goes where the other one went, and it\'s as light as with two', () => {
+  const it = sofa()
+  it.take('sam', 1)
+  it.take('smidge', 0) // nobody ever says where he stands
+  const { at, events } = walk(it, { sam: [0.75, 0] }, { sam: [4, 0] })
+  walk(it, at, { sam: [4, 6] })
+  const { a } = it.now()
+  assert.ok(Math.abs(a[0] - 4) < 0.6 && a[1] > 1, `${a}`)
+  assert.ok(it.load('sam') < 0.4 && it.pace('sam') > 0.8)
+  assert.deepEqual(events, [], 'nobody can run away from him')
+})

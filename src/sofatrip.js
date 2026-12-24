@@ -51,7 +51,8 @@ export function createSofaTrip(game, { couch, roots, house, ready }) {
   function take(end) {
     if (!session().takeEnd(end)) return
     clean.hold(null)
-    screen.hint(now().by.every(Boolean) ? 'Together! Stay close to each other, or she tips over. <kbd>E</kbd> lets go'
+    screen.hint(!now().by.every(Boolean) && game.sidekick?.helps ? `${now().wants === 'pool' ? 'Off to the pool' : now().wants === 'home' ? 'Back to the living room' : 'She\'s heavy'}! Press <kbd>Z</kbd>, and <b>Smidge</b> takes the other end. <kbd>E</kbd> lets go`
+      : now().by.every(Boolean) ? 'Together! Stay close to each other, or she tips over. <kbd>E</kbd> lets go'
       : now().wants === 'pool' ? 'Off to the pool! Follow the arrow. With a friend on the other end she is twice as fast. <kbd>E</kbd> lets go'
         : now().wants === 'home' ? 'Back to the living room! Follow the arrow. <kbd>E</kbd> lets go' : '<kbd>E</kbd> lets go of her', 11)
   }

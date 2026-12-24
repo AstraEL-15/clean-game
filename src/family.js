@@ -1,6 +1,6 @@
 // Clean's family house: his parents, his bed, his breakfast, and every way out. The town starts at the gate.
 import * as THREE from 'three'
-import { BEDROOM, DRAWING, FAMILY_CASH, FAMILY_HOUSE, GARAGE, LIVING, OUTSIDE, UPSTAIRS, fixed } from './familyhouse.js'
+import { BEDROOM, DRAWING, FAMILY_CASH, FAMILY_HOUSE, GARAGE, KITCHEN, LIVING, OUTSIDE, UPSTAIRS, fixed } from './familyhouse.js'
 import { BACH, BILL, BINDERELLA, DOORBELLA, EUDOORA, KNOCKOLAS, LEMOM, MATADOOR, PANCAKES, PHIL, ROLF, SODA_POP, THEODOOR, VROOMHILDA } from './familylines.js'
 import { DEEP, LEMON, SODA, SUN, TURQUOISE } from './cardboard.js'
 import { CALLS, JOBS } from './jobs.js'
@@ -14,6 +14,8 @@ import { createKeepsakes } from './keepsakes.js'
 import { createMirror } from './mirror.js'
 import { createParents } from './familyday.js'
 import { box, group, mesh, toon } from './look.js'
+import { moving } from './melt.js'
+import { createSponge } from './sponge.js'
 import { leadsTo, letterFor, thrownBy, worksFor } from './homes.js'
 import { LETTERS } from './letters.js'
 import { SNACK_TIME } from './snacks.js'
@@ -85,7 +87,11 @@ export function createFamilyPlace(game) {
   })
   roots.kitchen.add(breakfast.root)
   const keepsakes = createKeepsakes(game, roots)
-  const pokeables = [...inside.pokeables, bin, breakfast.pokeable, ...folks.both, ...keepsakes.pokeables]
+  const sponge = createSponge()
+  sponge.root.position.set(KITCHEN.sink.x - 0.48, KITCHEN.counter + 0.03, KITCHEN.sink.z + 0.14)
+  sponge.root.rotation.y = 0.25
+  roots.kitchen.add(moving(sponge.root))
+  const pokeables = [...inside.pokeables, sponge, bin, breakfast.pokeable, ...folks.both, ...keepsakes.pokeables]
   const ground = (x, z, y) => Math.max(FAMILY_HOUSE.ground(x, z, y), y < 2 || !FAMILY_HOUSE.ground(x, z, y) ? keepsakes.ground(x, z, y) : 0)
 
   const jobs = () => session().jobs()
@@ -348,6 +354,8 @@ export function createFamilyPlace(game) {
       return null
     },
 
+    // Somebody brought a stain.
+    smells: () => game.add(sponge.who, 'smelled'),
     update(dt, { calm, helper, lookAt, mouth, stuffed, time, weary }) {
       const room = here()
       gold.visible = golden
@@ -367,6 +375,10 @@ export function createFamilyPlace(game) {
       keepsakes.update(dt, time, world, { drawn, mouth, calm, room, reading: folks.him.life.there && folks.him.life.doing === 'paper' })
       rooms.kitchen.savings.level = 1 - Math.exp(-session().money() / 320)
       breakfast.talking = mouth.speaker === PANCAKES ? mouth.open : 0
+      if (drawn.includes('kitchen')) {
+        sponge.talking = mouth.speaker === sponge.who ? mouth.open : 0
+        sponge.update(dt, { lookAt })
+      }
       if (drawn.includes('kitchen') || breakfast.busy) breakfast.update(dt, { hand: clean.freeHandAt, yaw: clean.look.yaw, lookAt, eager: morning > 0 || weary > 0, calm })
       bin.talking = mouth.speaker === BINDERELLA ? mouth.open : 0
       bin.update(dt, { lookAt, calm, hungry: stuffed && helper === bin, onMunch: () => sound.munch() })

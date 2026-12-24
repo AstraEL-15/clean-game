@@ -20,6 +20,7 @@ export function createScreen({ settings, calm, onStart, onStartOver, onSetting, 
   let hintTime = 0
   let paused = true
   const verb = find('verb')
+  const second = find('aside')
   const soap = find('soap')
   const bar = createSoapShow(soap, calm)
   const wheel = createWheel(find('wheel'))
@@ -142,7 +143,7 @@ export function createScreen({ settings, calm, onStart, onStartOver, onSetting, 
       find('menu').hidden = !open
       replies.hidden = open || !asking
       friend.hidden = open
-      says.hidden = hint.hidden = verb.hidden = promotion.hidden = paused = open // speech waits, so nobody's joke gets lost
+      says.hidden = hint.hidden = verb.hidden = second.hidden = promotion.hidden = paused = open // speech waits, so nobody's joke gets lost
       aim.toggleAttribute('hidden', open)
       find('tools').hidden = soap.hidden = open
       for (const thing of [phone, list, money, road, boss]) thing.classList.toggle('away', open)
@@ -232,6 +233,11 @@ export function createScreen({ settings, calm, onStart, onStartOver, onSetting, 
     offer(html = '') {
       if (html !== offered) verb.innerHTML = offered = html
       verb.hidden = !html || paused
+    },
+    // The same, for somebody who can be sent to do it.
+    sends(html = '') {
+      if (html && second.innerHTML !== html) second.innerHTML = html
+      second.hidden = !html || paused
     },
     // Shows a line, typed out letter by letter. Urgent lines interrupt; others wait for the current one to end.
     say(speaker, text, urgent = true) {
@@ -466,8 +472,8 @@ export function createScreen({ settings, calm, onStart, onStartOver, onSetting, 
       ring.style.opacity = cleanliness > 0.005 ? 1 : 0 // the round end would show as a dot
       aim.style.left = x === undefined ? '' : `${x}px`
       aim.style.top = y === undefined ? '' : `${y}px`
-      verb.style.left = aim.style.left
-      verb.style.top = aim.style.top
+      verb.style.left = second.style.left = aim.style.left
+      verb.style.top = second.style.top = aim.style.top
     },
     // Returns who is talking, how open their mouth is, and what they're saying.
     update(dt) {

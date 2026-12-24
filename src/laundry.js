@@ -238,7 +238,7 @@ export function createLaundry(plan, onBounce) {
         let size = 1
         if (thing.state === 'held') {
           // Dangles from the fist.
-          goal.copy(hand)
+          goal.copy(thing.hand ?? hand) // somebody else's, if it's not in his
           goal.y -= soft ? 0.13 : 0.17
           facing.setFromEuler(tilt.set(soft ? 0.5 : Math.PI / 2 - 0.12 + Math.sin(time * 3) * 0.07, yaw + 0.25, Math.sin(time * 2.3) * 0.08, 'YXZ'))
           hold = 20

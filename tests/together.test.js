@@ -399,3 +399,39 @@ test('she stays there in a save, an older save knows nothing about her, and befo
   assert.deepEqual([early.takeEnd(0), early.sofa().wants], [false, null])
   assert.equal(createSession(setup({ job })).sofa(), null, 'and most places have no such sofa')
 })
+
+// --- Smidge ---
+test('with somebody small to help, one player does the job for two, and gets paid once', () => {
+  const ellie = createSession(setup({ job, problems, houses, sofa, saved: { jobs: { aunt: 'done' } } }))
+  const smidge = ellie.helper('smidge')
+  const had = ellie.money()
+  assert.equal(ellie.takeEnd(1) && smidge.takeEnd(0), true)
+  assert.ok(ellie.sofa().load < 0.4)
+  for (let t = 0; t < 4; t += 0.05) ellie.pass(0.05, { at: [0.75 + t, 0] })
+  assert.equal(ellie.money() - had, 20)
+  assert.deepEqual([ellie.end(), smidge.end()], [null, null])
+})
+
+test('he isn\'t one of the crew: nobody saves him breakfast, and he can go home in the middle of anything', () => {
+  const ellie = createSession(setup({ job, problems, houses, sofa, saved: { jobs: { aunt: 'done' } } }))
+  const smidge = ellie.helper('smidge')
+  assert.deepEqual(ellie.crew(), ['first'])
+  smidge.takeEnd(0)
+  ellie.dismiss('smidge')
+  assert.deepEqual(ellie.sofa().by, [null, null])
+  ellie.dismiss('smidge')
+})
+
+test('what he eats off a rug is gone, and what he brings is a thing like any other', () => {
+  const ellie = createSession(setup())
+  const smidge = ellie.helper('smidge')
+  let ate = 0
+  // Crumbs or dust, he isn't picky.
+  for (const surface of ['rug', 'table']) for (let i = 0; i < 900; i++) ate += smidge.eat({ surface, at: [(i * 0.137) % 1, (i * 0.071) % 1], dt: 0.1 })
+  for (const surface of ['rug', 'table']) assert.ok(ellie.cleanliness(surface) > 0.6 && ellie.cleanliness(surface) < 0.95, `${surface}: ${ellie.cleanliness(surface)}, and the last of it isn't his`)
+  assert.ok(ate > 0)
+  assert.equal(smidge.grab('sock') !== false && smidge.held(), 'sock')
+  assert.equal(ellie.held(), null)
+  ellie.dismiss('smidge')
+  assert.ok(ellie.things().find(({ id }) => id === 'sock').state !== 'held', 'he drops it on his way out')
+})

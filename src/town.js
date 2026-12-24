@@ -378,6 +378,7 @@ export function createTownPlace(game) {
   function happens({ what, hard = 0, air = 0, to }) {
     const { center } = puppy
     if (what === 'bonk') {
+      game.sidekick?.hears({ type: 'crash' })
       sound.clonk(hard)
       waggles.bump(2 + hard * 0.5)
       if (hard > CRASH) game.hurts(Math.min(0.3, (hard - CRASH) * 0.06 + 0.1))

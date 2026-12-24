@@ -433,6 +433,7 @@ export function createGoldSponge() {
   top.position.y = 0.42
   const handles = [-1, 1].map((side) => mesh(new THREE.TorusGeometry(0.1, 0.022, 10, 24), gold, [side * 0.29, 0.42, 0]))
   const root = group(top, ...handles, mesh(lathe([[0, 0], [0.17, 0], [0.17, 0.05], [0.06, 0.1], [0.045, 0.2], [0.1, 0.25], [0, 0.25]]), gold), mesh(box(0.42, 0.07, 0.3, 0.02), toon(0x5a2bd9), [0, -0.03, 0]))
+  top.userData.sponge = true // some people run from it
   return {
     root, top, mouth, awake: 0, look: V(0, 0, 9), smile: 0.6, open: 0,
     update(dt) {

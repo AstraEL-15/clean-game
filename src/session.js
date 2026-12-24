@@ -12,6 +12,7 @@ import { THANKS, createRival } from './rival.js'
 import { worksFor } from './homes.js'
 import { SPECIALS } from './specials.js'
 import { createTossing } from './tossing.js'
+import { LEAVES } from './smidge.js'
 import { createSofa } from './sofa.js'
 import { createTrash } from './trash.js'
 import { TOOLS, createWorker, plain, recall } from './worker.js'
@@ -1160,6 +1161,27 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
       news.delete(who)
       larder = larder.filter(({ id }) => !plates.has(id) || !everybodyHad(id))
       return one.save()
+    },
+    // Somebody small who helps him, and isn't one of the crew: he doesn't earn, learn or eat breakfast. Gives him everything he can do here.
+    helper(who) {
+      news.set(who, new Set())
+      return {
+        ...as(hire(null), who),
+        // He takes a bite, at: [x, y] on a surface. Any kind of dirt will do, as long as somebody else gets the last of it. Says how much it was.
+        eat({ surface, at, dt }) {
+          const grid = grids.get(surface)
+          if (!grid || grid.finished || grid.deep || (grid.problem && underway() && underway() !== grid.problem) || howClean(grid) >= LEAVES) return 0
+          const [tool] = Object.entries(TOOLS).find(([, { suits }]) => suits === grid.mess)
+          const { cleaned } = rubs(who, surface, tool, undefined, at, at, dt, 1.4)
+          checkOn(grid)
+          return cleaned
+        },
+      }
+    },
+    dismiss(who) {
+      tossing.drop(who)
+      sofa?.letGo(who)
+      news.delete(who)
     },
     // The names of everybody who's here.
     crew: () => [...crew.keys()],

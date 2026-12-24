@@ -6,7 +6,7 @@ const browser = await launch()
 const jobs = Object.fromEntries(['family', 'germaphobe', 'shop', 'floorunder', 'septic', 'slasher'].map((id) => [id, 'done']))
 console.log('| Place | Drawn | Triangles | ms per frame |\n|---|---|---|---|')
 for (const place of places) {
-  const pockets = { version: 1, at: place, story: true, practice: 40, money: 300, told: [['first night', 0]], jobs, day: 9, clock: { at: 200 } }
+  const pockets = { version: 1, at: place, story: true, practice: 40, money: 300, told: [['first night', 0], ['met Smidge', 0]], jobs, day: 9, clock: { at: 200 } }
   const sam = await sitDown(browser, url, place, { save: { pockets }, wide: 1280, tall: 720 })
   await sam.play()
   await sam.page.waitForTimeout(1200)

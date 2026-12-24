@@ -24,3 +24,14 @@ Measured with `node tests/robot/speed.mjs` on the owner's Mac, 1280 x 720, looki
 | town | 215 | 474,738 | 4.77 |
 
 Measured right before that, the old town took 5.25 ms with 559,824 triangles.
+
+## With Smidge along (ticket 53)
+
+| Place | Drawn | Triangles | ms per frame |
+|---|---|---|---|
+| town | 217 | 476,038 | 4.77 |
+| room | 431 | 239,958 | 3.38 |
+| germaphobe | 395 | 234,620 | 3.57 |
+| family | 265 | 308,114 | 3.13 |
+| septic | 310 | 395,152 | 3.40 |
+| aquarium | 456 | 485,130 | 3.25 |

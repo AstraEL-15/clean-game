@@ -32,6 +32,7 @@ import { createNose } from './nose.js'
 import { createSerenade } from './serenade.js'
 import { createCash } from './cash.js'
 import { createHaul } from './haul.js'
+import { createSidekick } from './sidekick.js'
 import { LENS, createClean } from './clean.js'
 import { createParticles } from './particles.js'
 import { createJet } from './jet.js'
@@ -255,6 +256,7 @@ const game = {
     return { ray, far: Math.min(sight(ray), landing(ray).at.distanceTo(ray.origin)), someone: pokeTarget(ray) }
   },
   save: () => save(),
+  busyArms: () => Boolean(armful()) || session.carryingBin(),
   visited: (name) => Boolean(records[name].room),
   // Whether his parents have yet to hear about his first pay.
   awaited: () => homeOf(session.jobs()) === 'family' && !records.family.room,
@@ -284,6 +286,15 @@ function roomAhead() {
   return 1
 }
 const haul = createHaul(game, crew, roomAhead)
+const sidekick = (game.sidekick = createSidekick(game, {
+  crew,
+  lookedAt: (ray, reach) => lookedAt(ray, reach),
+  loose: (ray, reach) => thingBefore(ray, session.things(), reach),
+  inside: (x, z, y) => (home.blocks?.(y) ?? home.colliders).some((c) => x > c.minX && x < c.maxX && z > c.minZ && z < c.maxZ)
+    || (home.shut?.() ?? []).some(({ min, max }) => x > min.x - 0.2 && x < max.x + 0.2 && z > min.z - 0.2 && z < max.z + 0.2 && y < max.y && y > min.y - 0.5),
+  grab: (thing) => grab(thing),
+  friends: () => together.friends.map(({ id }) => together.nameFor(id)),
+}))
 // What people gave him for later.
 const blessing = (game.blessing = createBlessing(game))
 // What Cleaner left behind, if he was here.
@@ -366,6 +377,7 @@ function enter(name, { through = false, pockets } = {}) {
   sound.dive(Boolean(home.water))
   begin({ mess: messOf(records[name]), saved: records[name].room, pockets })
   together.entered(session, name)
+  sidekick.entered()
   settled = 0
   lean.jump()
   warmUp()
@@ -431,6 +443,7 @@ function pickUpWhereWeLeftOff() {
   const { pockets, room } = records
   const lines = pockets.told ?? room.told // older saves kept these with the room
   if (Array.isArray(lines)) for (const line of lines) if (Array.isArray(line) && Number.isInteger(line[1]) && line[1] >= 0) told.set(String(line[0]), line[1])
+  sidekick.load(pockets.smidge)
   // Only customers who exist. A damaged save could name anyone.
   if (pockets.jobs && typeof pockets.jobs === 'object') pockets.jobs = Object.fromEntries(Object.entries(pockets.jobs).filter(([id]) => Object.hasOwn(JOBS, id)))
   enter(wakesUpAt(pockets.at, pockets.jobs ?? {}, Object.keys(PLACES)), { pockets })
@@ -441,14 +454,14 @@ function save() {
   unsaved = 0
   if (together.guest) return keepOwn()
   records[at] = packs()
-  records.pockets = { version: 1, at, told: [...told], ...session.pockets() }
+  records.pockets = { version: 1, at, told: [...told], smidge: sidekick.save(), ...session.pockets() }
   memory.write(at, records[at])
   memory.write('pockets', records.pockets)
 }
 // In somebody else's town, only what's in his own pockets is his to keep.
 function keepOwn() {
   const { records: mine } = together.own()
-  mine.pockets = { version: 1, ...mine.pockets, ...session.theirs(), told: [...told] }
+  mine.pockets = { version: 1, ...mine.pockets, ...session.theirs(), told: [...told], smidge: sidekick.save() }
   memory.write('pockets', mine.pockets)
 }
 const untouched = () => at === 'room' && !mess && !session.practice() && !told.size
@@ -474,6 +487,7 @@ function startOver() {
     records[name] = {}
   }
   told.clear()
+  sidekick.load(null)
   screen.hush()
   onCall = null
   cash.catchAll()
@@ -999,9 +1013,9 @@ function landing(ray) {
 
 // The loose thing you're pointing at, if it's close enough to grab.
 const spot = new THREE.Vector3()
-function thingBefore(ray, things) {
+function thingBefore(ray, things, reach = 3) {
   let best = null
-  const far = Math.min(3, sight(ray))
+  const far = Math.min(reach, sight(ray))
   for (const thing of things) {
     if (thing.state === 'away' || thing.state === 'held') continue
     spot.set(thing.x, thing.y, thing.z)
@@ -1029,6 +1043,8 @@ function handJob(ray) {
   const someone = pokeTarget(ray)?.thing
   if (someone && someone === home.pile && session.bare() && !clean.visiting) return { words: 'grab a clean rag', run: takeRag }
   if (someone && someone === home.bin && session.binFullness() === 1 && home.ready()) return { words: `pick up ${home.bin.who.name}`, run: pickUpBin }
+  const stain = sidekick.hand(ray)
+  if (stain) return stain
   const offer = home.hand(ray, sight(ray))
   const sleeper = offer && home.dozes?.() && home.sleepers.find(({ name }) => offer.words === `talk to ${name}`)
   if (sleeper) return { words: `wake ${sleeper.name}`, run: () => rouse(sleeper) }
@@ -1251,6 +1267,7 @@ addEventListener('keydown', (event) => {
   if (event.code === 'KeyT') nose.tickle()
   if (event.code === 'KeyV' && together.wave()) clean.cheer()
   if (event.code === 'KeyX') pointOut()
+  if (event.code === 'KeyZ' && free() && !screen.talking) sidekick.call(gazeRay())
   if (event.code === 'KeyB' && !screen.talking) blessing.use(houseOf(at), JOBS[houseOf(at)]?.place)
   if (event.code === 'Tab') nextProblem()
   if (event.code === 'KeyP') screen.talking && !onCall ? screen.hurry() : answer()
@@ -1308,7 +1325,7 @@ function gazeRay() {
 function pokeTarget(ray, reach = 2.9 + spare.further) {
   let best = null
   const far = Math.min(reach, sight(ray) + 0.25) // people stand right up against walls
-  for (const thing of home.pokeables) {
+  for (const thing of [...home.pokeables, ...sidekick.pokeables]) {
     if (thing.gone) continue
     const center = thing.center
     const along = center.clone().sub(ray.origin).dot(ray.direction)
@@ -1683,6 +1700,7 @@ function tick(dt) {
   const news = session.takeEvents()
   const payday = news.some(({ type }) => type === 'paid' || type === 'solved') // the customer has something to say first
   for (const event of news) {
+    sidekick.hears(event.type === 'promoted' ? { ...event, name: RANKS[event.rank] } : event)
     if (event.type === 'ringing') {
       screen.hint('Your phone! Press <kbd>P</kbd> to answer', 12)
       ringIn = 0
@@ -1833,6 +1851,7 @@ function tick(dt) {
     screen.hint('Splash! All that hair is off your soap', 4)
   }
   const things = session.things()
+  for (const thing of things) if (thing.by) thing.hand = thing.by === 'smidge' ? sidekick.grip : together.body(thing.by)?.grip
   checkHits(things)
   const job = free() ? handJob(ray) : null
 
@@ -1930,6 +1949,8 @@ function tick(dt) {
   if (clean.sliding) swab(dt)
   jet.update(dt, { on: hosing, from: clean.nozzle(), to: water.to, normal: water.hits ? water.normal : null, calm, broad: session.kind('washer') === 'evil' ? 1.63 : 1 })
   haul.update(dt)
+  sidekick.update(dt, { mouth, time, free: free() })
+  screen.sends(free() && !scrub.on ? sidekick.offer(ray, dt, Boolean(wipe) || hosing) : '')
   treats.update(dt, { calm, lookAt: camera.position })
   blessing.update(dt)
   highNote.update(dt)
@@ -2030,7 +2051,7 @@ if (['localhost', '127.0.0.1'].includes(location.hostname)) {
         else if (curtain) reveal(1 / fps)
       }
     },
-    records, answer, together, setOff, goToBed, cash, haul, treats, jet, water, nose, serenade,
+    records, answer, together, sidekick, setOff, goToBed, cash, haul, treats, jet, water, nose, serenade,
     // What the crosshair is on right now.
     aimed() {
       const ray = gazeRay()

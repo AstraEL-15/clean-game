@@ -110,7 +110,10 @@ export function createSofa({ lies, goal, saved, open = () => true }) {
         const near = 1 - Math.exp(-14 * dt)
         end.at = [end.at[0] + (hands[0] - end.at[0]) * near, end.at[1] + (hands[1] - end.at[1]) * near]
       }
-      if (held() === 1) follows(...(a.by !== null ? [a, b] : [b, a]))
+      // Somebody nobody ever sees walk only hangs on, and gets pulled along.
+      const hangs = ends.filter(({ by, from }) => by !== null && !from)
+      const one = held() === 1 ? ends.find(({ by }) => by !== null) : hangs.length === 1 ? ends.find((end) => end !== hangs[0]) : null
+      if (one?.from) follows(one, one === a ? b : a)
       else sags()
       if (!decides) return events
       if (held() === 2 && between(a.at, b.at) > LONG + TIPS) {
