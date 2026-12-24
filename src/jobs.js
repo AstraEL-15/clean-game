@@ -14,6 +14,7 @@ import { FLOUNDER_PROBLEMS } from './flounderproblems.js'
 import { FLOUNDER_HOUSE } from './flounderhouse.js'
 import { AUNTIE_SEPTIC, HALL_LINES } from './septiclines.js'
 import { SEPTIC_FRIENDSHIP } from './septicchats.js'
+import { SEPTIC_PROBLEMS } from './septicproblems.js'
 import { RUNNER, TABLET as STONE, TEMPLE, WEBS } from './templehouse.js'
 import { makeAsh, makeWax, makeWebs, makeWishes } from './templemess.js'
 import { across, blobs, cloudy, randomFrom, scratched, smooth, writeInDust } from './messes.js'
@@ -493,9 +494,11 @@ export const JOBS = {
       { id: 'rafters', words: 'Dust the rafters. Ring the gong first' },
     ],
     words: 'Dust in the main hall',
-    problems: [],
+    problems: SEPTIC_PROBLEMS,
     friendship: SEPTIC_FRIENDSHIP,
-    cash: [{ id: 'in the slippers', amount: 2 }, { id: 'under Burnadette', amount: 4 }, { id: 'behind Bon-sigh', amount: 3 }, { id: 'on Cloud Eight', amount: 6 }],
+    house: { bonus: 50, treasure: 'spare halo' },
+    perfect: { party: 'Go to the main hall. Leave your weight at the door', prize: 'See what is hanging over Master Watt', back: 'AGAIN', all: 'PERFECT' },
+    cash: [{ id: 'in the slippers', amount: 2 }, { id: 'under Frankie', amount: 4 }, { id: 'behind Bon-sigh', amount: 3 }, { id: 'on Cloud Eight', amount: 6 }],
     walk: ["Auntie Septic's temple", 'Breathe in. Breathe out. Wipe your feet.'],
     open(seed) {
       const more = trouble(this)

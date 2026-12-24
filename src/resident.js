@@ -54,6 +54,12 @@ export function createResident({ who, body, size, house, habits, paths, holds = 
       body.position.set(life.at.x, life.at.y + hover, life.at.z)
       body.settle()
     },
+    // Somewhere else, all of a sudden. They find their own way back.
+    put(at, turn) {
+      life.at.x = at.x
+      life.at.z = at.z
+      yaw = turn
+    },
     // Says what happened, like life.js does. loud: he's close enough to hear it. held: they're talking with him.
     update(dt, t, { loud, world, mouth, visitor, held, stay, avoid, pinned = null, extra = 0 }) {
       const events = pinned ? [] : life.update(dt, { visitor, held, stay, avoid })

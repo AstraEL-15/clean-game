@@ -33,7 +33,7 @@ export const SEPTIC_AT_HOME = {
   polish: ['Master Watt is very wise, child. But he NEVER does his own toes.', 'Between the toes, dear. That is where the darkness LIVES.'],
   listen: ['Shh. Somebody is telling me about a lasagna.', 'I hear everything, dear. Mostly gravy.'],
   trim: ['One leaf a year, child. And then we both need to sit down.', 'He sighs because he is listening, dear. Or because he is a tree.'],
-  incense: ['It is good for the skin, child. I am GLASS. But still.', 'Do not let her upset you, dear. She burns because she CARES.'],
+  incense: ['It is good for the skin, child. I am GLASS. But still.', 'Do not let him upset you, dear. He burns because he CARES.'],
   wish: ['I wish for the same thing every day, child. And every day, it is still MONDAY for somebody.', 'A coin for the well, dear. He has a small pension.'],
   payday: [
     'Oh, child. OH. Look at him. Master Watt is ON.',
@@ -109,7 +109,7 @@ export const HENNIFER = who('Hennifer', 402, ['Bok! Do you MIND? I am in the mid
   wiped: ['Behind the wings, dear. Bok.'], sprayed: ['BOK! I am a hen! Not a FERN!'], vacuumed: ['BOK! My FLUFF! That is STRUCTURAL!'], dusted: ['Is that... are you a RELATIVE?'], thrown: ['BOK! That is not how you deliver a baby!'], washed: ['BOK! Do I look like a DUCK?!'],
 })
 
-export const BURNADETTE = who('Burnadette', 226, ['I am an incense burner. I do BURNS. Is that your FACE, or did somebody sit on it?', 'Nice gloves. Did they run out of the SECOND color?', 'You smell like lemons. And not the ones that made it.', 'I am only joking, sweetie. It is called a slow burn. You will get it on Friday.'], {
+export const FRANKIE = who('Frankie Incense', 112, ['I am an incense burner. I do BURNS. Is that your FACE, or did somebody sit on it?', 'Nice gloves. Did they run out of the SECOND color?', 'You smell like lemons. And not the ones that made it.', 'I am only joking, sweetie. It is called a slow burn. You will get it on Friday.'], {
   found: ['Take it. You need it more than I do. That was ANOTHER burn.'],
   wiped: ['Missed a spot. I mean your FACE.'], sprayed: ['Ooh, a cold shower. I hear you get a lot of those.'], vacuumed: ['That thing sucks. So does the vacuum.'], dusted: ['A feather duster. Did your GRANDMOTHER pick that out?'], thrown: ['Nice arm. Shame about the rest.'], washed: ['Psssssht. ...You put me OUT. In front of PEOPLE.'],
 })

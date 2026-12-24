@@ -1,6 +1,38 @@
 // What everybody talks about for the rest of the day, when something got out of hand. Each of them says it once.
 // By topic, then by name. null: they were there, so it isn't news to them. anyone: for whoever has nothing of their own to say.
 export const GOSSIP = {
+  hiccups: {
+    'Auntie Septic': null, Spoonerella: null, 'Jas-mine': null, 'Earl Drips': null,
+    'Gong-rad': 'She hicced and I went DONNNG. From the KITCHEN! She rang me from the KITCHEN!',
+    'Master Watt': 'The ground left. Then the ground came back. ...Everybody should try that ONCE.',
+    Hennifer: 'Bok. Bok-bok. HIC. ...That was not me. That was the EGG.',
+    'The Tablet': 'I am not SUPPOSED to jump. I am a STONE. It says so on me.',
+    'The Runner': 'The whole floor got a RUNNING START! I was SO close!',
+    Rafferty: 'I held it. I held up the WHOLE roof. In the AIR. Nobody even LOOKED.',
+    Wellington: 'All the wishes came UP. I had to swallow that pony one AGAIN.',
+    'Bon-sigh': 'I lost my leaf. The one for next YEAR. ...Hhhhh.',
+    'Frankie Incense': 'I spilled ashes on MYSELF. I have never been roasted so HARD.',
+    Isabell: 'BONG! That was not a sigh! That was the BUILDING!',
+    Batrick: 'We fell OFF the ceiling. We fell UP. Then we fell down. Best movie EVER.',
+    'Tubby Continued': 'It reminded me of the day the temple jumped. Oh. That was TODAY.',
+    'Ms. Germaphobe': 'She hicced on EVERYTHING?! At least it was STERILE. ...It was STERILE, wasn\'t it?!',
+    'Mr. Floorunder': 'The temple came OFF the ground?! And then it came DOWN again?! What if I had been UNDER it?!',
+    Hoseph: 'I can also make a house wet from the inside. NOBODY talks about me.',
+    'Lord Rinseworth': 'A lady hiccups into her SLEEVE. If she has no sleeves, she hiccups into a DUKE.',
+    Sinclair: 'I gurgle ALL day. Nobody ever says "BOO" to me. I would LIKE that.',
+    Snoreen: 'The whole street hopped. I turned OVER. Best nap of my LIFE.',
+    Gnorbert: 'For one moment, I was in the AIR. I saw over the HEDGE. It is just more HEDGE.',
+    anyone: [
+      'Did you feel that? The whole temple went HIC!',
+      'It came down a little to the LEFT. It looks better there.',
+      'She drinks nothing but herself. It had to come UP one day.',
+      'I tried scaring her once. She forgave me. I felt AWFUL.',
+      'A house should not have hiccups. A house should have a ROOF.',
+      'They say you have to drink from the wrong side of the glass. She IS a glass.',
+      'My soup jumped. I did not even live CLOSE to it.',
+      'She is floating. She says it is the spirit. I say it is the SAUCE.',
+    ],
+  },
   popcorn: {
     'Corn-elius': null, Flambert: null, Hoseph: null,
     Hooklyn: 'He POPPED. And who was not here to catch him? HOSEPH. Who was not here to catch HOSEPH? Me. I was here.',

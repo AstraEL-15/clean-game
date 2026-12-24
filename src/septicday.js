@@ -1,7 +1,7 @@
 // What Auntie Septic looks like while she gets on with her day. When and where is decided in life.js.
 import * as THREE from 'three'
 import { AUNTIE_SEPTIC } from './septiclines.js'
-import { BURNER, SEPTIC_HABITS, SEPTIC_SIZE, SLATE, TEA, TEMPLE, TREE, WELL } from './templehouse.js'
+import { BATH, BURNER, GARDEN, KITCHEN, SEPTIC_HABITS, SEPTIC_SIZE, SLATE, TEA, TEMPLE, TOWER, TREE, WELL } from './templehouse.js'
 import { GOLD, V, WOOD, paint } from './templelook.js'
 import { box, group, lumpy, mesh, mix, smooth, toon } from './look.js'
 import { createPaths } from './paths.js'
@@ -23,13 +23,18 @@ function scissors() {
   made.rotation.x = 0.9
   return made
 }
+const rake = () => group(
+  mesh(new THREE.CapsuleGeometry(0.014, 0.95, 5, 10), paint(WOOD), [0, -0.12, 0.1], [0.55, 0, 0]), mesh(box(0.3, 0.03, 0.03, 0.012), paint(WOOD), [0, -0.53, -0.14]),
+  ...Array.from({ length: 5 }, (_, i) => mesh(new THREE.CapsuleGeometry(0.007, 0.05, 3, 6), paint(WOOD), [(i - 2) * 0.062, -0.565, -0.14])),
+)
+const ladle = () => group(mesh(new THREE.CapsuleGeometry(0.011, 0.34, 5, 10), paint(0xd6deee, 0.9), [0, -0.1, 0.04], [0.25, 0, 0]), mesh(new THREE.SphereGeometry(0.05, 16, 10, 0, 6.283, 1.57, 1.57), toon(0xd6deee, { rim: 0.9, side: THREE.DoubleSide }), [0, -0.27, 0]))
 const coin = () => mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.009, 20).rotateX(Math.PI / 2), paint(GOLD, 0.9), [0, 0.07, 0.03])
 
 export function createSepticDay({ world, particles, sound, toe }) {
   const snip = scissors()
   return createResident({
     who: AUNTIE_SEPTIC, body: createSeptic(), size: 1.3, house: TEMPLE, habits: SEPTIC_HABITS, paths: createPaths(TEMPLE, SEPTIC_SIZE), middle: 0.62, radius: 0.46,
-    holds: { tea: { [RIGHT]: cup() }, polish: { [RIGHT]: cloth() }, trim: { [RIGHT]: snip }, wish: { [RIGHT]: coin() }, incense: { [RIGHT]: mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.3, 6), paint(WOOD), [0, 0.1, 0.05], [0.5, 0, 0]) } },
+    holds: { rake: { [RIGHT]: rake() }, cook: { [RIGHT]: ladle() }, tea: { [RIGHT]: cup() }, polish: { [RIGHT]: cloth() }, trim: { [RIGHT]: snip }, wish: { [RIGHT]: coin() }, incense: { [RIGHT]: mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.3, 6), paint(WOOD), [0, 0.1, 0.05], [0.5, 0, 0]) } },
     poses: {
       tea(body, s, dt, { noise }) {
         const sip = Math.max(0, Math.sin(s * 0.8)) ** 4
@@ -82,6 +87,41 @@ export function createSepticDay({ world, particles, sound, toe }) {
         body.hands[LEFT].set(0.22 + (world.calm ? 0 : Math.sin(t * 6) * 0.07), 0.55, 0.26) // to her, a little, please
         body.sleep = 0.62
         body.look.set(BURNER.x, 1, BURNER.z)
+      },
+      // One long line, and then a good look at it.
+      rake(body, s, dt, { noise }) {
+        const pull = world.calm ? 0.5 : 0.5 + 0.5 * Math.sin(s * 1.1)
+        body.hands[RIGHT].set(-0.12, 0.62, mix(0.46, 0.2, pull))
+        body.hands[LEFT].set(0.1, 0.46, mix(0.42, 0.18, pull))
+        body.body.rotation.x = mix(0.14, -0.04, pull)
+        body.sleep = 0.4
+        body.look.set(GARDEN.sand.x, 0, GARDEN.sand.z)
+        if (Math.cos(s * 1.1) < -0.5) noise(5.6, () => sound.swish())
+      },
+      // Only her toes. She floats up, and lets them hang over the edge.
+      soak(body, s, dt, { t }) {
+        body.body.position.y += 0.02
+        body.feet.forEach((foot, i) => foot.set((i ? 1 : -1) * 0.1, 0.05 + (world.calm ? 0 : Math.sin(t * 2.4 + i * 3) * 0.05), 0.3))
+        body.hands.forEach((hand, i) => hand.set((i ? 1 : -1) * 0.3, 0.36, 0.02))
+        body.sleep = 0.8
+        body.look.set(BATH.tub.x, 1, BATH.tub.z)
+      },
+      cook(body, s, dt, { t, noise }) {
+        const a = world.calm ? 0 : t * 2.6
+        body.touch(RIGHT, [KITCHEN.pot.x + Math.cos(a) * 0.09, KITCHEN.counter + 0.68, KITCHEN.pot.z + 0.14 + Math.sin(a) * 0.09])
+        body.hands[LEFT].set(0.26, 0.42, 0.2)
+        body.look.set(KITCHEN.pot.x, 1.1, KITCHEN.pot.z)
+        body.sleep = 0.3
+        noise(3.4, () => sound.clink())
+      },
+      // "Hello, up there!" And then a hand behind the ear.
+      echo(body, s) {
+        const calls = s % 6 < 1.8
+        body.hands[LEFT].set(calls ? 0.12 : 0.3, calls ? 0.5 : 0.66, calls ? 0.34 : 0.1)
+        body.hands[RIGHT].set(calls ? -0.12 : -0.2, calls ? 0.5 : 0.36, calls ? 0.34 : 0.22)
+        body.open = calls ? 0.5 + 0.4 * Math.sin(s * 9) : body.open
+        body.body.rotation.x = -0.12
+        body.look.set(TOWER.bell.x, 6, TOWER.bell.z)
       },
       wish(body, s, dt, { noise }) {
         const toss = smooth(1.4, 2, s % 5)

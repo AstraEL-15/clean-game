@@ -1,6 +1,6 @@
 // The main hall of the temple: everything in it that isn't somebody walking around.
 import * as THREE from 'three'
-import { BONSIGH, BURNADETTE, CLOUDS as CLOUD_FOLKS, GONGRAD, RAFFERTY, RULES, RUNNER as RUG_WHO, SLATE as SLATE_WHO, SLIPPERS, TABLET as STONE_WHO, WATT as WATT_WHO } from './templelines.js'
+import { BONSIGH, FRANKIE, CLOUDS as CLOUD_FOLKS, GONGRAD, RAFFERTY, RULES, RUNNER as RUG_WHO, SLATE as SLATE_WHO, SLIPPERS, TABLET as STONE_WHO, WATT as WATT_WHO } from './templelines.js'
 import { BURNER, CLOUDS, FRONT, GONG, HALL, PILLARS, RUNNER, SLATE, SLIPPER_RACK, TABLET, TALL, TEA, TEMPLE, TREE, WATT, WEBS } from './templehouse.js'
 import { CUSHION } from './templehouse.js'
 import { GOLD, JADE, RED, V, WOOD, banner, createCloud, paint, pillar, plain, planks, plaster, screens } from './templelook.js'
@@ -123,15 +123,16 @@ function gongrad(household, world, onRing) {
   const hit = new Spring(0, 90, 7)
   let shiver = 0
   const middle = V(GONG.x, GONG.high - 1, GONG.z)
-  const ring = () => {
+  // quiet: somebody else decides what that does.
+  const ring = (quiet = false) => {
     sway.speed += 2.6
     hit.speed -= 15
     shiver = 1
-    onRing()
+    if (!quiet) onRing()
   }
   household.add({
     who: GONGRAD, body: melt(body), look, say: [lips], center: middle, radius: 0.72, top: GONG.high + 0.35, bounce: 300,
-    onPoke: ring,
+    onPoke: () => ring(),
     onUpdate(dt, t) {
       shiver = Math.max(0, shiver - dt * 0.55)
       const buzz = world.calm ? 0 : Math.sin(t * 95) * 0.012 * shiver
@@ -178,7 +179,7 @@ function slate(household) {
   return { set busy(on) { busy = on } }
 }
 
-function burnadette(household) {
+function frankie(household) {
   const jade = paint(JADE, 0.7, 0.15)
   const { x, z, high } = BURNER
   const look = eyes(0.07, 0x2a9c80, [[-0.095, 0.66, 0.245], [0.095, 0.66, 0.245]], { sleepy: 0.42 })
@@ -195,7 +196,7 @@ function burnadette(household) {
   const lift = new Spring(0, 120, 7)
   let puff = 1
   household.add({
-    who: BURNADETTE, body: melt(body), look, say: [lips], center: V(x, 0.62, z), radius: 0.34, bounce: 240,
+    who: FRANKIE, body: melt(body), look, say: [lips], center: V(x, 0.62, z), radius: 0.34, bounce: 240,
     onPoke(world) {
       lift.speed = 3
       world.sound.fwump()
@@ -209,7 +210,7 @@ function burnadette(household) {
       }
     },
     hides: {
-      id: 'under Burnadette', words: 'look under Burnadette', center: V(x, 0.2, z + 0.1), radius: 0.24, from: V(x, 0.2, z + 0.3),
+      id: 'under Frankie', words: 'look under Frankie', center: V(x, 0.2, z + 0.1), radius: 0.24, from: V(x, 0.2, z + 0.3),
       open: () => (lift.speed = 4),
     },
   })
@@ -323,17 +324,23 @@ function roof() {
 export function createTempleHall(root, { world, onRing, clean, particles, sound }) {
   const household = Object.assign(createHousehold(root), { root })
   root.add(shell(TEMPLE.rooms.hall, TALL, {
-    house: TEMPLE, windows: { west: WINDOWS.map((at) => ({ at, up: 4.75, radius: 0.5 })) },
+    house: TEMPLE, thin: ['west', 'east', 'north'], windows: { west: WINDOWS.map((at) => ({ at, up: 4.75, radius: 0.5 })) },
     wall: plaster(), floor: planks(), tile: 3.4, ceiling: 0xd99a5e, board: 0x9c5a30, rail: 0xc98246, post: RED,
   }))
   const view = townView()
-  root.add(...WINDOWS.map((at) => porthole([HALL.minX, 4.75, at], Math.PI / 2, view, RED)))
+  root.add(...WINDOWS.map((at) => {
+    const one = porthole([HALL.minX, 4.75, at], Math.PI / 2, view, RED)
+    // The garden is right behind them, so what's painted out there has to be small, and close.
+    one.children[1].scale.setScalar(0.34)
+    one.children[1].position.set(0, 0, -0.17)
+    return one
+  }))
   root.add(melt(still(group(...PILLARS.map(({ x, z }) => {
     const one = pillar(TALL - 0.4)
     one.position.set(x, 0, z)
     return one
   })))), roof(), doorway(), tea())
-  const papers = [[HALL.maxX - 0.01, 2.3, 0.55, -Math.PI / 2], [HALL.minX + 0.01, 2.3, 0.4, Math.PI / 2], [HALL.minX + 0.01, 2.3, -4.35, Math.PI / 2]]
+  const papers = [[HALL.maxX - 0.01, 2.3, 3.45, -Math.PI / 2], [HALL.minX + 0.01, 2.3, -4.35, Math.PI / 2]]
   for (const [x, y, z, turn] of papers) {
     const one = screens(1.5, 1.9)
     one.position.set(x, y, z)
@@ -342,17 +349,38 @@ export function createTempleHall(root, { world, onRing, clean, particles, sound 
   }
   // Somebody's cushion, and somebody's score.
   root.add(mesh(lumpy(new THREE.SphereGeometry(0.44, 28, 16).scale(1, 0.26, 1), 0.01, 12), paint(0x8f5bd6, 0.5, 0.3), [CUSHION.x, 0.1, CUSHION.z]))
-  const scroll = (wipes) => new THREE.MeshToonMaterial({ map: banner(420, 1100, '#fff2d2', '#d8432f', [['THE', 90, 150], ['TEMPLE', 104, 262], ['OF', 80, 360], ['10,000', 124, 500], ['WIPES', 116, 624], ['so far:', 62, 770], [wipes, 210, 980]]) })
-  const [nine, ten] = [scroll('9'), scroll('10')]
-  const tally = mesh(new THREE.PlaneGeometry(1.05, 2.75), nine, [-2.95, 3.2, HALL.minZ + 0.06], [0, 0, 0], { cast: false })
-  const motto = mesh(new THREE.PlaneGeometry(1.05, 2.75), new THREE.MeshToonMaterial({ map: banner(420, 1100, '#fff2d2', '#5a3d9c', [['BREATHE', 86, 160], ['IN.', 110, 290], ['BREATHE', 86, 470], ['OUT.', 110, 600], ['WIPE', 110, 790], ['YOUR', 100, 910], ['FEET.', 110, 1030]]) }), [2.95, 3.2, HALL.minZ + 0.06], [0, 0, 0], { cast: false })
-  root.add(tally, motto, melt(still(group(...[-2.95, 2.95].flatMap((x) => [4.62, 1.79].map((y) => mesh(new THREE.CapsuleGeometry(0.045, 1.14, 5, 12).rotateZ(Math.PI / 2), paint(GOLD, 0.7), [x, y, HALL.minZ + 0.07])))))))
+  // tea: whether somebody spilled some, right after the number.
+  const scroll = (wipes, size = 210) => new THREE.MeshToonMaterial({
+    map: painting(420, 1100, (g) => {
+      g.drawImage(banner(420, 1100, '#fff2d2', '#d8432f', [['THE', 90, 150], ['TEMPLE', 104, 262], ['OF', 80, 360], ['10,000', 124, 500], ['WIPES', 116, 624], ['so far:', 62, 770]]).image, 0, 0)
+      const all = wipes.includes(',')
+      g.textAlign = all ? 'center' : 'right'
+      g.font = `400 ${size}px ${LOUD}`
+      g.fillStyle = '#d8432f'
+      g.fillText(wipes, all ? 210 : 214, all ? 950 : 980, 370)
+      const tea = (alpha) => {
+        g.fillStyle = `rgba(150, 92, 40, ${alpha})`
+        for (const [x, y, r] of all ? [[318, 1020, 22], [350, 1046, 10]] : [[300, 918, 66], [246, 968, 26], [362, 958, 34], [352, 860, 20], [300, 1012, 15]]) {
+          g.beginPath()
+          for (let i = 0; i <= 40; i++) g.lineTo(x + Math.cos(i * 0.157) * r * (1 + 0.1 * Math.sin(i * 1.1 + r)), y + Math.sin(i * 0.157) * r * (1 + 0.1 * Math.sin(i * 0.8)))
+          g.fill()
+        }
+      }
+      tea(all ? 0.35 : 0.8)
+      if (!all) tea(0.55)
+    }),
+  })
+  const [nine, ten, all] = [scroll('9'), scroll('10'), scroll('10,000', 124)]
+  const UP = 0.62 // over the doors
+  const tally = mesh(new THREE.PlaneGeometry(1.05, 2.75), nine, [-2.95, 3.2 + UP, HALL.minZ + 0.06], [0, 0, 0], { cast: false })
+  const motto = mesh(new THREE.PlaneGeometry(1.05, 2.75), new THREE.MeshToonMaterial({ map: banner(420, 1100, '#fff2d2', '#5a3d9c', [['BREATHE', 86, 160], ['IN.', 110, 290], ['BREATHE', 86, 470], ['OUT.', 110, 600], ['WIPE', 110, 790], ['YOUR', 100, 910], ['FEET.', 110, 1030]]) }), [2.95, 3.2 + UP, HALL.minZ + 0.06], [0, 0, 0], { cast: false })
+  root.add(tally, motto, melt(still(group(...[-2.95, 2.95].flatMap((x) => [4.62, 1.79].map((y) => mesh(new THREE.CapsuleGeometry(0.045, 1.14, 5, 12).rotateZ(Math.PI / 2), paint(GOLD, 0.7), [x, y + UP, HALL.minZ + 0.07])))))))
 
   tablet(household)
   runner(household)
   const gong = gongrad(household, world, onRing)
   const booth = slate(household)
-  burnadette(household)
+  frankie(household)
   bonsigh(household)
   slippers(household)
 
@@ -373,8 +401,9 @@ export function createTempleHall(root, { world, onRing, clean, particles, sound 
   const talking = new Map()
   const loud = (who) => talking.get(who.name) ?? 0
   const eight = clouds[1]
+  let counted = false
   return {
-    watt, hen, clouds, gong, booth, household,
+    root, watt, hen, clouds, gong, booth, household,
     pokeables: [
       ...household.pokeables, hen, ...clouds.map(({ pokeable }) => pokeable),
       { who: WATT_WHO, center: V(WATT.x, 3.1, WATT.z + 0.5), radius: 0.95, react(w) { watt.react(); w.sound.bong() } },
@@ -383,7 +412,12 @@ export function createTempleHall(root, { world, onRing, clean, particles, sound 
     lit(on, atOnce) {
       if (atOnce) watt.now(on)
       watt.lit = on
-      tally.material = on ? ten : nine
+      tally.material = counted ? all : on ? ten : nine
+    },
+    // Whether anybody has looked under the tea.
+    count(on) {
+      counted = on
+      tally.material = on ? all : watt.lit ? ten : nine
     },
     showAll() {
       hen.egg.visible = true

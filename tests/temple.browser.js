@@ -1,6 +1,6 @@
 // Plays Auntie Septic's temple in a browser, the way a person would: with keys, a mouse and hardly any weight. Import from the console on localhost, once he's there.
 import { cleanliness, click, grab, key, listen, lookAt, middle, mouse, release, stand, step, sweep, tap, thing, throwAt, verb } from './helpers.browser.js'
-import { CLOUDS, GONG, NEST, WEBS, WELL } from '../src/templehouse.js'
+import { CLOUDS, GONG, NEST, TOWER_CLOUDS, WEBS, WELL } from '../src/templehouse.js'
 
 const T = window.testing
 const parts = () => T.home.parts
@@ -109,4 +109,88 @@ export function wishes() {
     }
   }
   return tries
+}
+
+// --- Behind the four doors ---
+const LANES = { leaves: 0.24, moss: 0.17, steam: 0.13, fizz: 0.22, rice: 0.24, tea: 0.13, popcorn: 0.24 }
+const FROM = {
+  leaves: [-8.15, 0.75, 0, -0.7], moss: [-7.9, 2.9, 3.14, 0], steam: [6.55, -0.75, 0, 0.05], fizz: [7.45, 3.4, 0, -0.7],
+  rice: [-3.75, -6.7, 0, -0.7], tea: [-4.6, -8.1, 1.57, 0.05], popcorn: [3, -6.75, 0, -0.7],
+}
+// One mess, with whatever it needs.
+export async function clear(id) {
+  const [code, tool] = { crumbs: ['Digit3', 'vacuum'], grime: ['Digit5', 'washer'], dust: ['Digit1', 'rag'] }[T.home.places[id].mess ?? 'dust']
+  if (tool === 'rag') {
+    tap('Digit2')
+    step(25)
+    stand(...FROM[id])
+    mouse('mousedown', ...middle())
+    sweep(id, lanes(id, 0.2), 1.6)
+    await release()
+  }
+  const done = await goOver2(id, code, tool)
+  step(120)
+  return done
+}
+async function goOver2(id, code, tool) {
+  let trips = 0
+  const path = lanes(id, LANES[id])
+  for (let round = 0; round < 7 && cleanliness(id) < 1; round++) {
+    tap(code)
+    step(25)
+    stand(...FROM[id])
+    lookAt(...T.home.places[id].toWorld(path[0]).toArray())
+    mouse('mousedown', ...middle())
+    const full = () => tool !== 'washer' && T.session().fullness(tool) === 1
+    sweep(id, path, 1.5, () => cleanliness(id) >= 1 || full())
+    await release()
+    if (full() && cleanliness(id) < 1) {
+      trips++
+      await toWell()
+    }
+  }
+  return { trips, clean: cleanliness(id) }
+}
+export const upTheTower = () => TOWER_CLOUDS.map(({ x, y, z }) => fly(x, y, z))
+export async function balcony(pace = 1.4) {
+  tap('Digit4')
+  step(30)
+  const path = lanes('balcony', 0.3)
+  lookAt(...T.home.places.balcony.toWorld(path[0]).toArray())
+  mouse('mousedown', ...middle())
+  for (let i = 0; i < 5 && cleanliness('balcony') < 1; i++) sweep('balcony', path, pace, () => cleanliness('balcony') >= 1)
+  await release()
+  return { clean: cleanliness('balcony'), at: feet() }
+}
+// Walks around her to her back, and goes BOO. sneak: false goes straight at her.
+export function boo(sneak = true, most = 20) {
+  const { hics } = parts()
+  const from = step()
+  while (step() - from < most) {
+    const { at, yaw, stage } = hics.parts
+    if (stage !== 'hics') { step(6); if (stage === 'free' || stage === 'stops') break; continue }
+    const { body } = T.clean
+    const want = yaw + (sneak ? Math.PI : 0)
+    // A spot a bit over a meter behind her, by way of her side.
+    const now = Math.atan2(body.x - at.x, body.z - at.z)
+    const off = Math.atan2(Math.sin(want - now), Math.cos(want - now))
+    const next = now + Math.max(-0.5, Math.min(0.5, off))
+    const [x, z] = [at.x + Math.sin(next) * 1.35, at.z + Math.cos(next) * 1.35]
+    const far = Math.hypot(x - body.x, z - body.z)
+    if (Math.abs(off) < 0.5 && far < 0.6) {
+      lookAt(at.x, at.y + 0.8, at.z)
+      step(2)
+      const offered = verb()
+      if (offered) {
+        tap('KeyE')
+        step(4)
+        return { offered, size: round(T.session().emergency('the holy kitchen').size), seconds: round(step() - from) }
+      }
+    }
+    T.clean.look.yaw = Math.atan2(body.x - x, body.z - z)
+    key('keydown', 'KeyW')
+    step(5)
+    key('keyup', 'KeyW')
+  }
+  return { gaveUp: true, stage: hics.parts.stage }
 }

@@ -15,6 +15,7 @@ import { createWagon } from './wagon.js'
 import { createHeavens, createLand, createPond, createWords, greenery, trees } from './townland.js'
 import { house, laundromat } from './townhouses.js'
 import { homeOf, letsIn, nextStop } from './homes.js'
+import { createSeals } from './blessing.js'
 import { group } from './look.js'
 import { melt, still } from './melt.js'
 import { sunshine } from './walls.js'
@@ -101,6 +102,8 @@ export function createTownPlace(game) {
     ...Object.entries(PLACES).map(([id, place]) => ({ id, box: doorBox(place), top: V(place.x, place.y + 2.35, place.z) })),
     ...FILLERS.map((place) => ({ who: NEIGHBORS[place.who] ?? SOMEBODY, mail: place.who, box: doorBox(place), top: V(place.x + Math.sin(place.turn) * 0.95, place.y + 2.3, place.z + Math.cos(place.turn) * 0.95) })),
   ]
+  const seals = createSeals(Object.entries(PLACES).map(([id, { turn }]) => ({ id, top: knocks.find((each) => each.id === id).top, out: turn })))
+  scene.add(seals.root)
   const touched = V()
   const doorAt = (ray) => knocks.find(({ box }) => ray.intersectBox(box, touched) && touched.distanceTo(ray.origin) < DOORS)
   function knock({ id, who, mail }) {
@@ -385,11 +388,13 @@ export function createTownPlace(game) {
       for (const { faces = [] } of folk.pokeables) faces.forEach((eye) => (eye.visible = true))
       for (const { open, shut } of shutters) open.visible = shut.visible = true
       people.showAll()
+      seals.showAll()
     },
     hideAgain() {
       gadget.root.visible = met
       openUp()
       people.hideAgain()
+      seals.show(session().blessed())
     },
     leave() {
       gadget.root.visible = false
@@ -535,6 +540,7 @@ export function createTownPlace(game) {
       // --- Where to, and how he feels about it ---
       if ((checked -= dt) <= 0) {
         checked = 0.4
+        seals.show(session().blessed())
         setGoal(whereTo())
         for (const { center, faces = [], big } of folk.pokeables) {
           const near = big || Math.hypot(center.x - x, center.z - z) < 36
@@ -644,6 +650,7 @@ export function createTownPlace(game) {
       }
 
       // --- Everybody ---
+      seals.update(time, { calm }, particles)
       if (people.update(dt, time, { calm, mouth, free, quiet: hello > 0 || !met })) quiet = 7
       folk.talk(mouth.speaker, mouth.open)
       folk.update(dt, time, world)

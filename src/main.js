@@ -18,6 +18,7 @@ import { createShopPlace } from './shop.js'
 import { createTemplePlace } from './temple.js'
 import { CAR, howFar } from './wares.js'
 import { homeOf, houseOf, letsIn, placesOf, wakesUpAt, worksFor } from './homes.js'
+import { createBlessing } from './blessing.js'
 import { createCash } from './cash.js'
 import { createHaul } from './haul.js'
 import { LENS, createClean } from './clean.js'
@@ -223,6 +224,7 @@ function roomAhead() {
 }
 const haul = createHaul(game, crew, roomAhead)
 // What people gave him for later.
+const blessing = (game.blessing = createBlessing(game))
 const treats = (game.treats = createTreats(game, { crew, holding: () => tool, take: () => choose('rag') }))
 // Whatever he has in both his arms: a bin, or something this place gave him. { holding, hug(), press(), release(), leave() }
 // job(ray): what E does with it. drag: how much it slows him down, 0 to 1.
@@ -255,6 +257,7 @@ const messOf = ({ mess }) => (Number.isInteger(mess) && mess >= 0 && mess < 1e6 
 function enter(name, { through = false, pockets } = {}) {
   haul.reset()
   jet.reset()
+  blessing.stop()
   home?.leave?.()
   home?.scene.remove(crew)
   const from = at
@@ -304,6 +307,7 @@ function begin(setup) {
   screen.rank(RANKS[session.rank()])
   screen.golden(session.treasures().includes('golden soap'))
   screen.wise(session.treasures().includes('pearl'))
+  screen.holy((clean.light.halo = session.treasures().includes('spare halo')))
   screen.longer(session.powers().includes(SECOND_WIND.name))
   if (!session.tools().includes(tool)) choose('rag')
   game.showTools()
@@ -1013,6 +1017,7 @@ addEventListener('keydown', (event) => {
   if (event.code === 'KeyC') bellySlide()
   if (event.code === 'KeyE') useHand()
   if (event.code === 'KeyF') treats.use()
+  if (event.code === 'KeyB' && !screen.talking) blessing.use(houseOf(at), JOBS[houseOf(at)]?.place)
   if (event.code === 'Tab') nextProblem()
   if (event.code === 'KeyP') screen.talking && !onCall ? screen.hurry() : answer()
   if (event.code === 'KeyQ' && home.ask) home.ask()
@@ -1575,6 +1580,7 @@ function tick(dt) {
   jet.update(dt, { on: hosing, from: clean.nozzle(), to: water.to, normal: water.hits ? water.normal : null, calm })
   haul.update(dt)
   treats.update(dt, { calm, lookAt: camera.position })
+  blessing.update(dt)
   camera.getWorldDirection(world.gaze)
   world.lookAt.copy(wipe ? wipe.at : running ? clean.tip : camera.position)
   const nozzle = running && (home.water || clean.tip.y - clean.body.y < 0.3) ? clean.tip : null
@@ -1601,7 +1607,8 @@ function tick(dt) {
     ringIn = 2.1
   }
   screen.phone(caller || onCall ? { name: (caller ?? onCall).who.name, ringing: Boolean(caller), talking: Boolean(onCall) && mouth.open > 0 } : null)
-  screen.list(jobList())
+  const note = jobList()
+  screen.list(note && { ...note, blessed: session.blessed().includes(houseOf(at)) })
   const purse = session.money() || Object.keys(session.jobs()).length ? session.money() - owed - wages : null
   screen.money(purse)
   screen.road(purse !== null && letsIn('shop', session.jobs()) ? { far: howFar(purse), left: Math.max(0, CAR - purse) } : null)

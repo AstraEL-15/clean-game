@@ -234,6 +234,10 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
   const solved = new Set(problems.map(({ id }) => id).filter((id) => Array.isArray(own.solved) && own.solved.includes(id)))
   const perfection = createPerfection({ houses, problems, jobs, solved }, own)
   const friendship = createFriendship(folks, own.friends)
+  // The finished jobs nobody can spoil anymore, and the day he blessed the last one.
+  const blessed = new Set((Array.isArray(plain(own.blessings).on) ? own.blessings.on : []).filter((id) => jobs[id] === 'done'))
+  let blessedOn = recall(plain(own.blessings).day, 0)
+  const mayBless = (id) => friendship.can('blesses') && jobs[id] === 'done' && !blessed.has(id) && blessedOn !== day
   const pocket = createPocket(own.pocket)
   const meetings = createMeetings(own.out, random)
   const isOver = (id) => solved.has(id) && !perfection.isBack(id)
@@ -359,7 +363,7 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
     }
   }
 
-  const inPockets = () => ({ practice, energy, carried: { ...carried }, money, kept: [...kept], found: [...found], jobs: { ...jobs }, specials: { owned: [...specials], out: [...out] }, story: knowsStory, day, solved: [...solved], today: { ...today }, trouble: Object.fromEntries([...emergencies].map(([id, each]) => [id, each.save()])), friends: friendship.save(), pocket: pocket.save(), bought: trade.save(), out: meetings.save(), ...perfection.save() })
+  const inPockets = () => ({ blessings: { on: [...blessed], day: blessedOn }, practice, energy, carried: { ...carried }, money, kept: [...kept], found: [...found], jobs: { ...jobs }, specials: { owned: [...specials], out: [...out] }, story: knowsStory, day, solved: [...solved], today: { ...today }, trouble: Object.fromEntries([...emergencies].map(([id, each]) => [id, each.save()])), friends: friendship.save(), pocket: pocket.save(), bought: trade.save(), out: meetings.save(), ...perfection.save() })
   const remembered = (some) => Object.fromEntries(some.map(([id, grid]) => [id, remember(grid)]))
 
   return {
@@ -566,6 +570,15 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
     // They share it: { name, lasts }, or null if they're not that close. Clean keeps it, whatever he says next.
     befriend: friendship.befriend,
     powers: friendship.powers,
+    // What he learned from Auntie Septic: a finished job that nobody can dirty anymore. One a day.
+    mayBless,
+    bless(id) {
+      if (!mayBless(id)) return false
+      blessed.add(id)
+      blessedOn = day
+      return true
+    },
+    blessed: () => [...blessed],
     // What they'd like to hear from him: { id, ask, replies }, or null. kind: 'small' talk once a day, or 'paid' once after a job.
     chat: (id, kind) => (jobs[id] ? friendship.chat(id, kind, day) : null),
     // He says one of those things. Says what came of it: { back, feels, tip, gives, upset }. Whatever it is, he keeps his pay.

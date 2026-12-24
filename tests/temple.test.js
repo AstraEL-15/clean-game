@@ -1,14 +1,15 @@
 // Auntie Septic's temple house: a letter, a gong, and a feather duster nobody talks about.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { JOBS } from '../src/jobs.js'
+import { boo, ears, sneaky } from '../src/hiccups.js'
+import { FOLKS, HOUSES, JOBS, PROBLEMS } from '../src/jobs.js'
 import { createSession } from '../src/session.js'
 import { homeOf, letsIn, letterFor, nextStop } from '../src/homes.js'
 import { createLightness } from '../src/lightness.js'
 import { createLife } from '../src/life.js'
 import { createPaths } from '../src/paths.js'
 import { randomFrom } from '../src/messes.js'
-import { CLOUDS, DISH_HABITS, DISH_SIZE, NEST, RUNNER, SEPTIC_HABITS, SEPTIC_SIZE, TABLET, TEMPLE, WEBS } from '../src/templehouse.js'
+import { CLOUDS, DISH_HABITS, DISH_SIZE, NEST, RUNNER, SEPTIC_HABITS, SEPTIC_SIZE, TABLET, TEMPLE, TOWER_CLOUDS, WEBS } from '../src/templehouse.js'
 
 const NOBODY = { germaphobe: 'done', floorunder: 'accepted' }
 const DRY = { germaphobe: 'done', floorunder: 'done' }
@@ -238,7 +239,76 @@ test('every hall has the same chores but its own mess, and the same one twice fo
   assert.deepEqual(one.things, again.things)
   assert.notDeepEqual(one.things, other.things)
   assert.equal(one.mess.tablet.dirt(1, 0.7), again.mess.tablet.dirt(1, 0.7))
-  assert.ok(one.surfaces.every(({ dirt, width, height }) => dirt(width / 2, height / 2) > 0.05))
+  assert.ok(one.surfaces.filter(({ problem }) => !problem).every(({ dirt, width, height }) => dirt(width / 2, height / 2) > 0.05))
+})
+
+// --- Holy hiccups ---
+
+// Goes BOO until they're gone. from: which way he comes at her, 0 is right behind her back.
+const scares = (from, size = 1) => {
+  let count = 0
+  for (; size > 0 && count < 50; count++) size -= boo(from)
+  return count
+}
+
+test('a BOO from behind does the most, and from in front she can see him coming', () => {
+  assert.ok(boo(0) > boo(1.6) && boo(1.6) > boo(3.1))
+  assert.ok(boo(3.1) > 0, 'but it always helps a little, so nobody can get stuck')
+  assert.equal(boo(0.6), boo(-0.6))
+  assert.ok(sneaky(0.3) && !sneaky(2.8))
+})
+
+test('the worst hiccups there are take a few good frights, and hardly begun ones only one', () => {
+  assert.ok(scares(0) >= 3 && scares(0) <= 4, `${scares(0)} times`)
+  assert.equal(scares(0, 0.25), 1)
+  assert.ok(scares(3.1) <= 14, `${scares(3.1)} times`)
+})
+
+test('she turns around to whoever she hears, and running is louder than sneaking', () => {
+  assert.ok(ears(4) > ears(1.5) * 2)
+  assert.ok(ears(0) < 0.5, 'nobody hears him stand still')
+})
+
+// --- A blessing ---
+
+const friendly = (more = {}) => createSession({ surfaces: [], things: [], problems: PROBLEMS, houses: HOUSES, folks: FOLKS, room: { bounds: TEMPLE.bounds, solids: [], bed: { made: true } }, pockets: { jobs: { ...DRY, septic: 'done' }, friends: { septic: { points: 10 } }, ...more } })
+
+test('her best friend can bless a finished job, one a day, and it stays blessed', () => {
+  const game = friendly()
+  assert.equal(game.bless('germaphobe'), false, 'not before she has shown him how')
+  assert.equal(game.befriend('septic').blesses, true)
+  assert.equal(game.bless('slasher'), false, 'nobody blesses what is not done')
+  assert.equal(game.mayBless('germaphobe'), true)
+  assert.equal(game.bless('germaphobe'), true)
+  assert.deepEqual(game.blessed(), ['germaphobe'])
+  assert.equal(game.mayBless('floorunder'), false, 'that was the one for today')
+  assert.equal(game.bless('floorunder'), false)
+  assert.equal(game.sleep(), true)
+  assert.equal(game.bless('germaphobe'), false, 'it already is')
+  assert.equal(game.bless('floorunder'), true)
+  assert.deepEqual(game.blessed().sort(), ['floorunder', 'germaphobe'])
+})
+
+test('a blessing goes along to the next place and survives a damaged save', () => {
+  const game = friendly()
+  game.befriend('septic')
+  game.bless('septic')
+  const later = createSession({ surfaces: [], things: [], problems: PROBLEMS, houses: HOUSES, folks: FOLKS, pockets: JSON.parse(JSON.stringify(game.pockets())) })
+  assert.deepEqual(later.blessed(), ['septic'])
+  assert.equal(later.bless('germaphobe'), false, 'still the same day')
+  for (const blessings of [7, null, { on: 'septic' }, { on: [3, 'nobody'], day: 'x' }]) assert.deepEqual(friendly({ blessings }).blessed(), [])
+})
+
+// --- The spare halo ---
+
+test('with the spare halo he jumps a good bit higher, heavy or light', () => {
+  const [plain, holy] = [createLightness(), createLightness()]
+  holy.halo = true
+  const [low, high] = [leap(plain).high, leap(holy).high]
+  assert.ok(high > low * 1.5 && high < 1.2, `${low} and then ${high}`)
+  plain.ring()
+  holy.ring()
+  assert.ok(leap(holy).high > leap(plain).high)
 })
 
 // --- The place itself ---
@@ -254,6 +324,56 @@ function day(size, habits, seconds, seed = 3) {
 test('she gets to everything she likes to do, and so does whoever is visiting', () => {
   assert.deepEqual([...day(SEPTIC_SIZE, SEPTIC_HABITS, 900)].sort(), SEPTIC_HABITS.map(({ id }) => id).sort())
   assert.deepEqual([...day(DISH_SIZE, DISH_HABITS, 500)].sort(), DISH_HABITS.map(({ id }) => id).sort())
+})
+
+// --- The other four rooms ---
+
+test('four more things are wrong, one in every other room, and each pays $40', () => {
+  const { problems } = JOBS.septic
+  assert.deepEqual(problems.map(({ room }) => room).sort(), ['bath', 'garden', 'kitchen', 'tower'])
+  assert.deepEqual(problems.map(({ pays }) => pays), [40, 40, 40, 40])
+  const all = problems.flatMap(({ patches }) => patches)
+  assert.deepEqual([...new Set(all.map(({ mess }) => mess))].sort(), ['cobwebs', 'crumbs', 'dust', 'grime'], 'something for every tool he has')
+  for (const { room, patches } of problems) for (const { id, at: [x, y, z], faces, size: { width, height } } of patches) {
+    const { minX, maxX, minZ, maxZ, tall } = TEMPLE.rooms[room]
+    const flat = faces === 'up' || faces === 'down'
+    const [wide, deep] = flat ? [width / 2, height / 2] : Math.abs(Math.sin(faces)) > 0.5 ? [0, width / 2] : [width / 2, 0]
+    assert.ok(x - wide >= minX && x + wide <= maxX && z - deep >= minZ && z + deep <= maxZ, `${id} sticks out of the ${room}`)
+    assert.ok(flat ? y < tall : y - height / 2 > 0 && y + height / 2 < tall, `${id} is on the wall`)
+  }
+})
+
+test('four doors lead out of the hall, and whoever walks through one ends up somewhere else', () => {
+  assert.deepEqual(Object.keys(TEMPLE.rooms).sort(), ['bath', 'garden', 'hall', 'kitchen', 'tower'])
+  const clean = createPaths(TEMPLE, { from: { x: 0, z: 4.6, y: 0 }, wide: 0.5, least: 0.28 })
+  for (const [name, { minX, maxX, minZ, maxZ }] of Object.entries(TEMPLE.rooms)) {
+    const goal = clean.near({ x: (minX + maxX) / 2, z: (minZ + maxZ) / 2, y: 0 })
+    assert.equal(TEMPLE.roomAt(goal.x, goal.z, 0), name)
+    let at = { x: 0, z: 4.6, y: 0 }
+    let steps = 0
+    for (; steps < 400 && Math.hypot(at.x - goal.x, at.z - goal.z) > 0.05; steps++) at = clean.ahead(at, goal)
+    assert.ok(steps < 400, `no way into the ${name}`)
+  }
+  for (const { id, x, z, across, width } of TEMPLE.doors) for (const it of TEMPLE.furniture) {
+    const [side, along] = across === 'z' ? [[it.minZ - z, z - it.maxZ], [it.minX - x, x - it.maxX]] : [[it.minX - x, x - it.maxX], [it.minZ - z, z - it.maxZ]]
+    assert.ok((it.bottom ?? 0) > 2 || Math.max(...side) > width || Math.max(...along) >= width / 2, `the ${id} door would hit something`)
+  }
+})
+
+test('the bell tower is higher than the hall, and there is a cloud for every hop', () => {
+  assert.ok(TEMPLE.rooms.tower.tall > TEMPLE.rooms.hall.tall)
+  const light = createLightness()
+  light.ring()
+  const { high } = leap(light)
+  const steps = [0, ...TOWER_CLOUDS.map(({ y }) => y)]
+  for (let i = 1; i < steps.length; i++) assert.ok(steps[i] - steps[i - 1] < high + 0.06, 'one light hop each')
+  for (const { x, y, z } of TOWER_CLOUDS) {
+    assert.equal(TEMPLE.roomAt(x, z, y), 'tower')
+    assert.equal(TEMPLE.ground(x, z, y + 0.1), y)
+    assert.equal(TEMPLE.ground(x, z, 0), 0)
+  }
+  assert.ok(TEMPLE.top(3, -8.2) > TOWER_CLOUDS.at(-1).y + 1.5, 'room for his head')
+  assert.equal(TEMPLE.top(0, 0), 5.42)
 })
 
 test('from the floor nobody reaches the nest, and one cloud after the other brings him closer', () => {

@@ -186,6 +186,8 @@ export function createScreen({ settings, onStart, onStartOver, onSetting, onLett
     golden: (on) => soap.classList.toggle('golden', on),
     // Whether a pearl keeps an eye on his tools.
     wise: (on) => find('tools').classList.toggle('wise', on),
+    // Whether there's a halo over it.
+    holy: (on) => find('energy').classList.toggle('holy', on),
     // Whether somebody gave him some of theirs, which makes it a longer piece of soap.
     longer: (on) => find('energy').classList.toggle('longer', on),
     // What the name badge says about Clean.
@@ -305,7 +307,7 @@ export function createScreen({ settings, onStart, onStartOver, onSetting, onLett
       }
       phone.classList.toggle('talking', Boolean(call?.talking))
     },
-    // The job's list. { title, day, tasks: [{ words, done, kind }], pays, paid, note }, or null. sum: what it says there instead of what it pays.
+    // The job's list. { title, day, tasks: [{ words, done, kind }], pays, paid, note, blessed }, or null. sum: what it says there instead of what it pays.
     // kind: a 'problem' in the house, the one he 'picked', or a 'task' that belongs to it.
     list(job) {
       const now = JSON.stringify(job)
@@ -313,6 +315,7 @@ export function createScreen({ settings, onStart, onStartOver, onSetting, onLett
       const before = listed ? JSON.parse(listed) : null
       listed = now
       list.classList.toggle('on', Boolean(job))
+      list.classList.toggle('blessed', Boolean(job?.blessed))
       document.body.classList.toggle('has-list', Boolean(job))
       if (!job) return
       find('job').textContent = job.title

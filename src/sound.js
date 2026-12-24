@@ -523,6 +523,24 @@ export function createSound() {
       word(0.11, 430, 370, 0.06)
       word(0.24, 460, 780, 0.2)
     },
+    // A lady, with a cork in her. size: up to 1, and then it moves buildings.
+    hic(size) {
+      tone({ from: 300 + size * 60, to: 980 + size * 420, length: 0.09, loud: 0.13 + size * 0.08, attack: 0.004, type: 'sawtooth', vowel: [[620, 1.4], [2300, 0.9]] })
+      tone({ from: 1500, to: 1900, after: 0.085, length: 0.025, loud: 0.12, type: 'square' })
+      hiss({ hz: 3000, after: 0.08, length: 0.03, loud: 0.16 })
+      if (size > 0.5) tone({ from: 150, to: 48, length: 0.3, loud: 0.3 * size })
+    },
+    // Meant to be frightening.
+    boo() {
+      tone({ from: 210, to: 330, length: 0.1, loud: 0.2, attack: 0.01, type: 'sawtooth', vowel: [[320, 1.6], [800, 0.7]] })
+      tone({ from: 330, to: 170, after: 0.1, length: 0.42, loud: 0.22, type: 'sawtooth', vowel: [[320, 1.6], [760, 0.7]] })
+    },
+    // Something golden, coming down on something clean.
+    bless() {
+      ;[0, 4, 7, 11, 14, 19].forEach((n, i) => tone({ from: note(n, 262), after: i * 0.09, length: 2.4 - i * 0.2, loud: 0.062, attack: 0.05, type: 'triangle' }))
+      ;[0, 7, 12, 16].forEach((n) => tone({ from: note(n, 262), after: 0.35, length: 2.3, loud: 0.034, attack: 0.5, type: 'sawtooth', vowel: [[760, 1.5], [1200, 0.8]] }))
+      for (let i = 0; i < 9; i++) tone({ from: note([0, 4, 7, 12][i % 4] + 24, 262), after: 0.5 + i * 0.13, length: 0.2, loud: 0.028, type: 'triangle' })
+    },
     // Two hundred years old, forty centimeters tall.
     sigh() {
       hiss({ hz: 900, length: 1.1, loud: 0.05, q: 0.6 })

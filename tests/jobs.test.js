@@ -9,8 +9,8 @@ const wait = (game, seconds) => { for (let i = 0; i < seconds * 60; i++) game.pa
 // Where everything but the first job is.
 const within = (job) => ({ ...job, ...job.inside })
 // Who he has already worked for by the time this job comes up, and what they let him keep.
-const EARNED = { septic: ['spray', 'vacuum'] }
-const toolsFor = (job) => [...job.lends, ...(job.inside ? ['spray', 'vacuum', job.needs] : [])]
+const EARNED = { septic: ['spray', 'vacuum', 'washer'] }
+const toolsFor = (job) => [...job.lends, ...(job.inside ? ['spray', 'vacuum', job.needs] : EARNED[job.id] ?? [])]
 const open = (job, seed, more) => createSession({ practice: 3, problems: PROBLEMS, houses: HOUSES, ...job.open(seed), ...more })
 
 // Goes over a whole surface in rows with one tool.
@@ -72,7 +72,7 @@ for (const [name, job] of Object.entries(JOBS)) {
 
   test(`${name}: every other problem in the house can be solved with the same tools, one a day, and each pays once`, () => {
     const { surfaces } = within(job).open(0)
-    let pockets = { jobs: { [name]: 'done' }, kept: toolsFor(job) }
+    let pockets = { jobs: { [name]: 'done' }, kept: toolsFor(job), specials: { owned: job.hides ? [job.hides] : [] } }
     let earned = 0
     for (const { id, pays, tasks } of job.problems) {
       const game = open(within(job), 0, { pockets })
