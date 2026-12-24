@@ -185,6 +185,7 @@ export function createSound() {
     },
 
     // Whether his ears are full of water.
+    context: () => audio ?? null,
     dive(on) {
       diving = on
       depth?.frequency.setTargetAtTime(on ? UNDER : OVER, audio.currentTime, 0.12)

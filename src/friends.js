@@ -231,14 +231,14 @@ export function createFriends(scene) {
         each.mark.root.removeFromParent()
         all.delete(id)
       }
-      for (const { id, name, look, pose, status } of here) {
+      for (const { id, name, look, pose, status, talking } of here) {
         if (!all.has(id)) {
           const made = { body: somebody(name, look), mark: marker(SOAPS[readLook(look)[0]]) }
           scene.add(made.body.root, made.mark.root)
           all.set(id, made)
         }
         const { body, mark } = all.get(id)
-        body.update(dt, pose, { ...about, status })
+        body.update(dt, pose, { ...about, status, talking })
         mark.update(dt, about.camera, about.time, about.calm)
       }
     },

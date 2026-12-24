@@ -92,7 +92,14 @@ kbd { font: inherit; font-weight: 900; background: var(--foam); color: var(--ink
 /* One piece of soap for food, stamina and work. src/soapshow.js draws it. The dish is as big as a whole piece. */
 #soap { --color: var(--own, #c4f5de); --dark: var(--own-dark, #86d9ba); position: fixed; left: 26px; bottom: 34px; width: 250px; height: 66px; padding: 7px; background: rgba(43, 23, 69, .72); border-radius: 24px; pointer-events: none; }
 #soap[hidden] { display: none; }
-#mates { position: absolute; left: 0; bottom: calc(100% + 74px); width: max-content; margin: 0; padding: 0; list-style: none; display: grid; gap: 5px; justify-items: start; pointer-events: none; font-size: 15px; }
+#crewside { position: absolute; left: 0; bottom: calc(100% + 74px); width: max-content; max-width: 92vw; display: grid; gap: 5px; justify-items: start; pointer-events: none; font-size: 15px; }
+#mates { margin: 0; padding: 0; list-style: none; display: grid; gap: 5px; justify-items: start; }
+#mic { margin: 0; color: #fff; background: rgba(43, 23, 69, .78); border-radius: 12px; padding: 4px 12px 5px 10px; }
+#mic[hidden] { display: none; }
+#mic kbd { font-size: 13px; padding: 1px 7px 2px; }
+#mic[data-state=live] { background: #1f8f5f; box-shadow: 0 0 0 calc(var(--loud, 0) * 9px) rgba(127, 240, 180, .65); }
+#mic[data-state=live] i { display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: #b8ffd9; margin: 0 8px -1px 0; }
+#mic:is([data-state=muted], [data-state=holding]) { background: #b3264d; }
 #mates li { background: rgba(43, 23, 69, .78); color: #fff; border-radius: 12px; padding: 4px 12px 5px 8px; }
 #mates i { display: inline-block; width: 15px; height: 15px; border-radius: 50% 50% 46% 46%; margin: 0 7px -2px 0; }
 body.fighting #mates { display: none; }
@@ -285,7 +292,7 @@ body.fighting #hint { left: 50%; right: auto; top: 128px; transform: translateX(
 #trip span { font-size: 21px; font-weight: 900; }
 
 /* Lifted above the speech bubble when there's no room beside it. */
-@media (max-width: 1290px) { #soap { bottom: 172px; } #mates { bottom: auto; top: calc(100% + 8px); font-size: 13px; gap: 3px; } #pocket { right: auto; left: calc(100% + 17px); bottom: 9px; } .asking #soap { visibility: hidden; } #soap.longer #pocket { left: calc(100% + 34px); } }
+@media (max-width: 1290px) { #soap { bottom: 172px; } #crewside { bottom: auto; top: calc(100% + 8px); font-size: 13px; gap: 3px; } #mates { gap: 3px; } #pocket { right: auto; left: calc(100% + 17px); bottom: 9px; } .asking #soap { visibility: hidden; } #soap.longer #pocket { left: calc(100% + 34px); } }
 @media (min-width: 1291px) { #soap.longer #pocket { right: 27px; } }
 @media (max-width: 1000px) { #soap { width: 190px; height: 58px; } #soap.longer { width: 236px; } #soap.longer #pocket { left: calc(100% + 26px); } #soap .needs { font-size: 17px; right: 12px; } }
 /* No room under the ring there: his pocket is in the way. */
@@ -335,6 +342,9 @@ body.fighting #hint { left: 50%; right: auto; top: 128px; transform: translateX(
 #menu #crewwords.bad { background: #ffe1ea; }
 #who { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 #who b { background: #c4f5de; border-radius: 9px; padding: 2px 10px 3px; }
+#who input { width: 110px; vertical-align: middle; accent-color: var(--ink); }
+#holds { justify-self: start; }
+#crew:is([data-state=alone], [data-state=knocking]) #holds { display: none; }
 #crew small { font-size: 15px; max-width: 46em; }
 #crew[data-state=alone] :is(.open, #leave), #crew:not([data-state=alone]) :is(.looks, .ways), #crew:not([data-state=hosting]) .open { display: none; }
 #again { border: 0; cursor: pointer; background: #fff; color: var(--ink); border-radius: 11px; padding: 5px 14px 6px; font-weight: 900; }
@@ -375,7 +385,7 @@ input[type=range] { width: 130px; height: 28px; accent-color: var(--glove); }
 </ul>
 <div id="soap" role="meter" aria-label="Clean's soap" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" data-mood="fine" hidden>
   <div class="badge"><small>Hello, I'm</small><b id="rank">new here</b></div>
-  <ul id="mates" aria-label="Who is where"></ul>
+  <div id="crewside"><ul id="mates" aria-label="Who is where"></ul><p id="mic" data-state="off" role="status" hidden></p></div>
   <div id="pocket" aria-label="In Clean's pocket" hidden><kbd>F</kbd></div>
   <i class="gift"></i>
   <svg class="bar" aria-hidden="true"><g class="faces">
@@ -427,8 +437,9 @@ input[type=range] { width: 130px; height: 28px; accent-color: var(--glove); }
     <div class="open"><strong id="thecode"></strong><span id="thelink"></span><button id="copy" type="button">Copy it</button></div>
     <ul id="who"></ul>
     <p id="crewwords" role="status"></p>
+    <label id="holds"><input id="hold" type="checkbox"> Only hear me while I hold <kbd>M</kbd></label>
     <button id="leave" type="button">Go home</button>
-    <small>Computers in a crew talk straight to each other, so they can see each other's internet address. Only play with people you know.</small>
+    <small>Computers in a crew talk straight to each other, so they can see each other's internet address. Voices go the same way, and nothing is recorded. Only play with people you know.</small>
   </section>
   <div class="row" id="keys">
     <span><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> walk</span>
@@ -451,7 +462,7 @@ input[type=range] { width: 130px; height: 28px; accent-color: var(--glove); }
     <span><kbd>H</kbd> high note</span>
     <span><kbd>G</kbd> sing</span>
     <span><kbd>T</kbd> tickle your nose, with the duster</span>
-    <span><kbd>V</kbd> wave, <kbd>X</kbd> point, with friends</span>
+    <span><kbd>V</kbd> wave, <kbd>X</kbd> point, <kbd>M</kbd> microphone, with friends</span>
     <span><kbd>R</kbd> new mess</span>
     <span><kbd>Esc</kbd> pause</span>
   </div>

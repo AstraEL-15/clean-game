@@ -9,6 +9,8 @@ import { memory } from './memory.js'
 import { newCode, openDoor, readCode } from './net.js'
 import { createPanel } from './party-panel.js'
 import { bringsHome } from './souvenirs.js'
+import { createVoices } from './voice.js'
+import { createMic } from './voices.js'
 
 const APART = 0.9 // meters between two of them, or somebody's nose is in the picture
 const round = (value) => Math.round(value * 1000) / 1000
@@ -16,7 +18,7 @@ const pick = (lines) => lines[Math.floor(Math.random() * lines.length)]
 
 // game: see main.js. scene: what comes along from place to place. wordsFor(place): what somewhere is called.
 // begin(place): walks him in there, with what records say. packs(): the place he's in, for somebody who comes in. home(why): back to his own town.
-export function createTogether({ game, scene, records, wordsFor, begin, packs, home, describe, refresh }) {
+export function createTogether({ game, scene, records, wordsFor, begin, packs, home, describe, refresh, wallsTo }) {
   const { screen, sound, particles, clean } = game
   const id = Array.from(crypto.getRandomValues(new Uint8Array(9)), (each) => each.toString(36).padStart(2, '0')).join('').slice(0, 12)
   const friends = createFriends(scene)
@@ -44,8 +46,15 @@ export function createTogether({ game, scene, records, wordsFor, begin, packs, h
   let hosting = false
   const names = new Map()
   const aside = new Vector3()
+  const ears = new Vector3()
   let shown = '[]' // of who is where
   const waved = new Map() // by name, when they last waved, his own too
+  const voices = createVoices(sound)
+  const talks = memory.read('voice') // { hold, volume: { name: how loud } }
+  const mic = createMic({ hold: talks.hold === true })
+  let ear = null // his own microphone: { stream, track, level(), stop() }
+  let far = [] // what every voice has to get past
+  let listens = 0
   let folk = {} // by name: what whoever lives here is doing, according to the computer that decides
   let folkTold = '' // and what the others heard about that last
   let retell = 0
@@ -77,6 +86,7 @@ export function createTogether({ game, scene, records, wordsFor, begin, packs, h
         crew?.meets(who)
       },
       onLoses() {}, // the crew notices by itself, and it may come back
+      onVoice: (who, stream) => voices.hears(who, stream),
       onHears: (who, raw) => crew?.hears(who, raw),
       onTrouble(why) {
         if (hosting && why !== 'offline') return
@@ -88,6 +98,10 @@ export function createTogether({ game, scene, records, wordsFor, begin, packs, h
     if (hosting) crew.enter(game.session(), game.at())
   }
   function shut() {
+    for (const friend of names.keys()) voices.hears(friend, null)
+    ear?.stop()
+    ear = null
+    mic.close()
     door?.close()
     door = crew = null
     hosting = false
@@ -121,12 +135,65 @@ export function createTogether({ game, scene, records, wordsFor, begin, packs, h
     says('')
   }
 
+  // --- His microphone ---
+  // Only ever opened because he pressed the key. As long as he can't be heard, nothing but silence leaves this computer.
+  async function openMic() {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
+      if (!door) return stream.getTracks().forEach((track) => track.stop())
+      const audio = sound.context()
+      const listener = audio.createAnalyser()
+      const wave = new Float32Array((listener.fftSize = 512))
+      audio.createMediaStreamSource(stream).connect(listener)
+      ear = {
+        stream, track: stream.getAudioTracks()[0], stop: () => stream.getTracks().forEach((track) => track.stop()),
+        level() {
+          listener.getFloatTimeDomainData(wave)
+          return Math.min(1, Math.hypot(...wave) / 3)
+        },
+      }
+      mic.got(true)
+      heed()
+      door.voice(stream)
+    } catch {
+      mic.got(false)
+    }
+    heed()
+  }
+  function heed() {
+    if (ear) ear.track.enabled = mic.open()
+    panel.mic(mic.state())
+  }
+  function talkKey(down) {
+    if (!crew?.friends().length && !ear) return
+    if (!down) {
+      if (!mic.holds) return
+      mic.release()
+    } else {
+      if (mic.press() === 'ask') openMic()
+      sound.tick()
+    }
+    heed()
+  }
+
   const panel = createPanel({
+    hold(on) {
+      mic.hold(on)
+      talks.hold = on
+      memory.write('voice', talks)
+      heed()
+    },
+    volume(friend, much) {
+      talks.volume = { ...talks.volume, [nameFor(friend)]: much }
+      memory.write('voice', talks)
+    },
+    volumeOf: (friend) => talks.volume?.[nameFor(friend)] ?? 1,
     invite, join, leave, link,
     sendHome: (friend) => crew?.sendHome(friend),
     look: wear,
   })
   panel.look(look)
+  panel.holds(mic.holds)
   show()
   const invited = readCode(location.hash)
   if (invited) {
@@ -143,10 +210,17 @@ export function createTogether({ game, scene, records, wordsFor, begin, packs, h
         screen.hint(about(JOINED, who), 7)
         sound.squeak(0.9)
         sound.chime()
+        if (mic.state() === 'off' && !talks.told) {
+          talks.told = true
+          memory.write('voice', talks)
+          setTimeout(() => crew && mic.state() === 'off' && screen.hint('Want to talk to each other? <kbd>M</kbd> asks for your microphone. Only your crew hears it, and nothing is recorded', 14), 7500)
+        }
+        panel.mic(mic.state())
         says(hosting ? 'Tell a friend this code. They can come in whenever they like' : '')
       } else if (type === 'left') {
         screen.hint(about(LEFT[event.why] ?? LEFT.home, who), 7)
         sound.sploort()
+        voices.hears(who, null)
         names.delete(who)
       } else if (type === 'wobbles') screen.hint(about(WOBBLES, who), 6)
       else if (type === 'back') screen.hint(about(BACK, who), 5)
@@ -232,7 +306,7 @@ export function createTogether({ game, scene, records, wordsFor, begin, packs, h
     },
     get look() { return look },
     nameFor,
-    invite, join, leave,
+    invite, join, leave, talkKey, voices, mic,
     code: () => code,
     crew: () => crew,
     body: (who) => friends.get(who),
@@ -296,7 +370,7 @@ export function createTogether({ game, scene, records, wordsFor, begin, packs, h
       }
       hear()
     },
-    draw(dt, { camera, calm, mouth }) {
+    draw(dt, { camera, calm }) {
       if (!crew) return
       time += dt
       const mates = crew.friends().map((each) => ({ name: nameFor(each.id), color: SOAPS[readLook(each.card.look)[0]], where: each.wobbly ? 'has a bad line' : each.bed ? 'in bed' : whereIs(each.place, wordsFor(each.place), game.at()) }))
@@ -314,8 +388,20 @@ export function createTogether({ game, scene, records, wordsFor, begin, packs, h
         if (far < 0.02) aside.set(who < id ? 1 : -1, 0, 0.3)
         clean.drift(aside.normalize(), (APART - far) * 7 * dt)
       }
-      const here = crew.here().map((each) => ({ id: each.id, name: nameFor(each.id), look: each.card.look, pose: each.pose, status: each.wobbly ? 'bad line...' : each.pose && each.pose[6] & DOES.away ? 'on a tea break' : each.bed ? 'zzz...' : '' }))
-      friends.update(dt, here, { time, calm, camera, particles, mouth })
+      const here = crew.here().map((each) => ({ id: each.id, name: nameFor(each.id), look: each.card.look, pose: each.pose, talking: voices.level(each.id), status: each.wobbly ? 'bad line...' : each.pose && each.pose[6] & DOES.away ? 'on a tea break' : each.bed ? 'zzz...' : '' }))
+      friends.update(dt, here, { time, calm, camera, particles })
+      if (ear) panel.loud(mic.open() ? ear.level() : 0)
+      if ((listens -= dt) < 0) {
+        listens = 0.1
+        far = crew.friends().map(({ id: who, pose: is, place }) => {
+          if (!is || place !== game.at()) return { id: who, away: 99, walls: 0, here: false, side: 0, volume: 1 }
+          aside.set(is[0], is[1] + 1.35, is[2])
+          const walls = wallsTo(aside)
+          const away = aside.distanceTo(camera.position)
+          return { id: who, away, walls, here: true, side: (away > 0.2 ? aside.sub(camera.position).normalize().dot(ears.set(1, 0, 0).applyQuaternion(camera.quaternion)) : 0), volume: talks.volume?.[nameFor(who)] ?? 1 }
+        })
+      }
+      voices.update(dt, game.at(), far)
     },
   }
 }

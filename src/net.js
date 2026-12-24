@@ -23,13 +23,15 @@ export function readCode(text) {
 
 // id: what this computer calls itself. hosting: whether it's the one everybody comes to.
 // onMeets(id): there's a line to them. onLoses(id): there isn't anymore, though it may come back. onHears(id, raw).
+// onVoice(id, stream): somebody's microphone, or null once it's closed.
 // onTrouble(why): 'offline' if the meeting points can't be reached, 'nobody' if nobody is there, 'blocked' if they found each other and still can't get a line.
-export function openDoor({ code, id, hosting, onMeets, onLoses, onHears, onTrouble }) {
+export function openDoor({ code, id, hosting, onMeets, onLoses, onHears, onTrouble, onVoice = () => {} }) {
   const ways = new Map() // by id: every way to reach them, the best one first. { how, put(raw, fast) }
   let closed = false
   let refused = 0
   let room = null
   let sockets = () => ({})
+  const voices = new Map() // by id, his own too: what everybody says into a microphone
   const wants = (them) => hosting !== them.hosting // guests only talk to the inviter
   const best = (who) => ways.get(who)?.[0]
 
@@ -44,7 +46,23 @@ export function openDoor({ code, id, hosting, onMeets, onLoses, onHears, onTroub
     if (!ways.has(who)) return
     const left = ways.get(who).filter((way) => way.how !== how)
     left.length ? ways.set(who, left) : ways.delete(who)
+    if (how === 'net') shuts(who)
     if (!left.length && !closed) onLoses(who)
+  }
+
+  // --- Voices ---
+  // Guests only have a line to the inviter, so the inviter's computer passes voices on. They stay as scrambled on the way as everything else.
+  const peerOf = (who) => ways.get(who)?.find(({ how }) => how === 'net')?.peer
+  function speaks(who, stream, to) {
+    const peer = peerOf(to)
+    if (peer && to !== who) room.addStream(stream, { target: peer, metadata: { who } })?.catch?.(() => {})
+  }
+  function shuts(who) {
+    const stream = voices.get(who)
+    if (!stream) return
+    voices.delete(who)
+    try { room?.removeStream(stream) } catch { /* they were gone already */ }
+    if (who !== id) onVoice(who, null)
   }
 
   // --- In the same browser ---
@@ -94,6 +112,15 @@ export function openDoor({ code, id, hosting, onMeets, onLoses, onHears, onTroub
           } else talk.send(raw, { target: peerId })?.catch?.(() => {})
         },
       })
+      for (const [who, stream] of voices) if (hosting || who === id) speaks(who, stream, them.id)
+    })
+    room.onPeerStream((stream, { peerId, metadata }) => {
+      const from = names.get(peerId)
+      const who = hosting ? from : metadata?.who
+      if (closed || !from || typeof who !== 'string' || who === id) return
+      voices.set(who, stream)
+      onVoice(who, stream)
+      if (hosting) for (const to of ways.keys()) speaks(who, stream, to)
     })
     talk.onMessage((raw, { peerId }) => names.has(peerId) && onHears(names.get(peerId), raw))
     room.onError((error) => {
@@ -128,6 +155,13 @@ export function openDoor({ code, id, hosting, onMeets, onLoses, onHears, onTroub
     // Which way they came: 'tab' or 'net'.
     how: (who) => best(who)?.how ?? null,
     room: () => room,
+    // His own microphone, or null to close it.
+    voice(stream) {
+      shuts(id)
+      if (!stream) return
+      voices.set(id, stream)
+      for (const to of ways.keys()) speaks(id, stream, to)
+    },
     // The last word gets a moment to arrive.
     close() {
       if (closed) return

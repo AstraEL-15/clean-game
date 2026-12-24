@@ -678,6 +678,12 @@ const together = createTogether({
   },
   describe: () => !playing && describe(),
   refresh: () => refresh(),
+  // How many walls and shut doors there are between him and a spot.
+  wallsTo(spot) {
+    const far = spot.distanceTo(camera.position)
+    earshot.set(camera.position, spot.clone().sub(camera.position).normalize())
+    return [...layout.partitions, ...(home.shut?.() ?? [])].filter((area) => earshot.intersectBox(area, wallAt) && wallAt.distanceTo(earshot.origin) < far).length
+  },
 })
 function travel(dt) {
   trip.time += dt
@@ -877,6 +883,7 @@ function other() {
 
 // How far you can see that way before there's a wall or a closed door. Nobody reaches through those.
 const wallAt = new THREE.Vector3()
+const earshot = new THREE.Ray()
 function sight(ray) {
   let far = Infinity
   for (const area of [...layout.partitions, ...(home.shut?.() ?? [])]) if (ray.intersectBox(area, wallAt)) far = Math.min(far, wallAt.distanceTo(ray.origin))
@@ -1141,7 +1148,10 @@ document.addEventListener('pointerlockchange', () => {
   locked = document.pointerLockElement === renderer.domElement
   if (had && !locked) pause()
 })
-addEventListener('blur', () => playing && pause())
+addEventListener('blur', () => {
+  together.talkKey(false) // or a held key would stay down for good
+  if (playing) pause()
+})
 // Closing the page can happen without warning, so save on the way out as well as every few seconds.
 addEventListener('pagehide', () => started && save())
 document.addEventListener('visibilitychange', () => document.hidden && started && save())
@@ -1219,6 +1229,7 @@ addEventListener('keydown', (event) => {
   if (event.code === 'Escape') return pause()
   if (event.code === 'Tab') event.preventDefault()
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.code)) event.preventDefault()
+  if (event.code === 'KeyM' && !event.repeat) together.talkKey(true)
   if (trip?.waits && !trip.there && event.code === 'KeyE') return getUp()
   if (event.repeat || trip) return
   keys.add(event.code)
@@ -1279,6 +1290,7 @@ function watching(event) {
 }
 addEventListener('keyup', (event) => {
   keys.delete(event.code)
+  if (event.code === 'KeyM') together.talkKey(false)
   if (event.code === 'KeyF' && free()) treats.up()
 })
 

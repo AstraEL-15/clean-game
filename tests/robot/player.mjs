@@ -21,7 +21,7 @@ export async function serve(root = join(import.meta.dirname, '../..')) {
   await new Promise((go) => server.listen(0, '127.0.0.1', go))
   return { url: `http://localhost:${server.address().port}/`, close: () => server.close() }
 }
-export const launch = () => chromium.launch({ executablePath: process.env.EXE || undefined, args: process.platform === 'darwin' ? ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
+export const launch = () => chromium.launch({ executablePath: process.env.EXE || undefined, args: ['--autoplay-policy=no-user-gesture-required'].concat(process.platform === 'darwin' ? ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']) })
 
 // save: what's in this player's browser already: { pockets: {...}, room: {...} }.
 export async function sitDown(browser, url, name, { save = {}, wide = 640, tall = 400, before = null } = {}) {
