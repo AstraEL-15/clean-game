@@ -1,6 +1,6 @@
 // Ms. Germaphobe's living room, and everyone who is stuck in it with her. Everything is wrapped in something.
 import * as THREE from 'three'
-import { COLORS, GooglyEye, Spring, box, clamp, ease, group, lumpy, mesh, painting, toon } from './look.js'
+import { COLORS, GooglyEye, Spring, box, clamp, group, lumpy, mesh, painting, toon } from './look.js'
 import { HER_HOUSE, LIVING_ROOM, SOFIAS_TRIP } from './herhouse.js'
 import { createBend, longBox } from './couch.js'
 import { GRANDPA, PLANTHONY, PUMP, SHOES, SOFIA } from './jobs.js'

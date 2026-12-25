@@ -1,7 +1,7 @@
 // Scene one: a lemon, a box of baking soda, a kitchen counter at midnight, and chemistry.
 import * as THREE from 'three'
 import { LEMOM, SODA_POP } from './story.js'
-import { ball, createCleanKid, createLemom, createLocal, createSodaPop, foam, green, leaf } from './cast.js'
+import { createCleanKid, createLemom, createLocal, createSodaPop, green, leaf } from './cast.js'
 import { COLORS, box, clamp, group, mesh, mix, painting, toon } from './look.js'
 import { Heap, bump, createStage, dice, during, eased, film, springy } from './stage.js'
 import { glowing, repeat, tiles } from './walls.js'

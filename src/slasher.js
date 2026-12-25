@@ -365,7 +365,7 @@ export function createSlasherPlace(game) {
 
     open(seed) {
       const { mess, grown, ...setup } = JOB.open(seed)
-      dirt.made(mess)
+      dirt.made(mess, grown)
       return {
         ...setup,
         show() {

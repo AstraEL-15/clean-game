@@ -15,7 +15,7 @@ import { SNACK_TIME, createSnacks } from './snacks.js'
 import { TREAT_WHO } from './munchlines.js'
 
 export function createBackRoom(game) {
-  const { camera, clean, particles, screen, sound, say, session, world } = game
+  const { clean, particles, screen, sound, say, session, world } = game
   const scene = new THREE.Scene()
   scene.background = new THREE.Color(0x55c8f5)
   const room = createRoom(scene)

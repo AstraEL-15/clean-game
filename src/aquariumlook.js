@@ -148,7 +148,7 @@ export function waterRoom(root, name, { thin, spouts = [], ...look }) {
   const updates = []
   const add = (...things) => (root.add(...things), things[0])
   const [orange, cream] = [toon(SEA.orange, { rim: 0.6 }), toon(SEA.cream, { rim: 0.7 })]
-  for (const { between, across, x, z, floor, width, height } of AQUARIUM.doors.filter(({ between }) => between.includes(name))) {
+  for (const { across, x, z, floor, width, height } of AQUARIUM.doors.filter(({ between }) => between.includes(name))) {
     const side = Math.sign((across === 'x' ? (minX + maxX) / 2 - x : (minZ + maxZ) / 2 - z))
     const frame = group(
       mesh(new THREE.TorusGeometry(width / 2 + 0.05, 0.085, 12, 46), orange),

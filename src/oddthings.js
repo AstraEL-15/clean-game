@@ -11,7 +11,7 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
 const box = (w, h, d, radius = 0.03, lump) => rounded(w, h, d, radius, lump, 2)
 const tube = (top, bottom, tall, sides = 18) => new THREE.CylinderGeometry(top, bottom, tall, sides)
 const ring = (r, thick, sides = 28) => new THREE.TorusGeometry(r, thick, 8, sides)
-const [WHITE, INK, WOOD, RED, GOLD, GREEN, STEEL] = [0xffffff, 0x3a2360, 0xc98a4b, 0xff4f5e, 0xffc21a, 0x4fc04a, 0xb9c6d6]
+const [WHITE, INK, WOOD, RED, GOLD, STEEL] = [0xffffff, 0x3a2360, 0xc98a4b, 0xff4f5e, 0xffc21a, 0xb9c6d6]
 const FLAT = Math.PI / 2
 const prop = (...parts) => melt(still(group(...parts)))
 const bird = (color, beak, [x, y, z], turn) => {

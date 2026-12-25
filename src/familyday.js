@@ -17,7 +17,6 @@ const STRIDE = 0.46 // meters per step
 const [RIGHT, LEFT] = [0, 1] // they face +z, so their right hand is the one at -x
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
 const UP = V(0, 1, 0)
-const flat = { cast: false, receive: false }
 
 // --- What they hold. The hand is in the middle, forward is +z. ---
 

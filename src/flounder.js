@@ -4,7 +4,6 @@ import { GooglyEye, Spring, clamp, ease, group, mesh, mix, smooth, toon } from '
 import { moving } from './melt.js'
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
-const TALL = 1.12 // from his tail to the top of his head
 const MIDDLE = 0.62 // how far up that his middle is
 // What he can look like, in the order the paint below knows them.
 const SKINS = ['himself', 'grime', 'driveway', 'lawn', 'panic', 'yellow', 'waves', 'sand']

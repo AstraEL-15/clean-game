@@ -1,6 +1,6 @@
 // Ms. Germaphobe: a cotton swab in a soap bubble she has fogged up from the inside. Wipe it and you finally meet her.
 import * as THREE from 'three'
-import { COLORS, GooglyEye, Spring, box, clamp, ease, group, lumpy, mesh, mix, painting, toon } from './look.js'
+import { COLORS, GooglyEye, Spring, clamp, ease, group, lumpy, mesh, mix, painting, toon } from './look.js'
 import { BUBBLE, GERMAPHOBE } from './jobs.js'
 import { createFilth } from './filth.js'
 import { createGerms } from './germs.js'

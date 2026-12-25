@@ -1,5 +1,4 @@
 // The letter that comes out of somebody asleep. It's always the same one.
-import * as THREE from 'three'
 import { box, group, mesh, toon } from './look.js'
 
 const white = toon(0xffffff, { rim: 0.6 })

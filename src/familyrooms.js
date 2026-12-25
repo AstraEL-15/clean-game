@@ -2,7 +2,7 @@
 import * as THREE from 'three'
 import { CARD, CREAM, DEEP, LEMON, SODA, TURQUOISE, corrugated, crayon, curtains, cutout, kids, lettering, loop, seamless, slice, squeezer, sticks, straws, tape, taped } from './cardboard.js'
 import { FAMILY_HOUSE, KITCHEN, LIVING, STOREY, UPSTAIRS } from './familyhouse.js'
-import { FROSTOPHER, PANCAKES, PHIL, STOVEPHEN, TATERTOT, TELLY, UPTON, WOBERT } from './familylines.js'
+import { FROSTOPHER, PHIL, STOVEPHEN, TATERTOT, TELLY, UPTON, WOBERT } from './familylines.js'
 import { createHousehold, eyes, mouth } from './folks.js'
 import { COLORS, Spring, box, clamp, ease, group, lumpy, mesh, painting, toon } from './look.js'
 import { melt, moving, still } from './melt.js'
@@ -421,7 +421,7 @@ export function createFamilyKitchen(root) {
   const home = createHousehold(root)
   const updates = []
   const add = (...things) => (root.add(...things), things[0])
-  const { minX, maxX, minZ, maxZ, counter, stove, sink, fridge, table } = KITCHEN
+  const { maxX, minZ, counter, stove, sink, fridge, table } = KITCHEN
   const card = toon(CARD, { rim: 0.3 })
   const edge = toon(DEEP, { rim: 0.2 })
   const white = toon(0xffffff, { rim: 0.4 })

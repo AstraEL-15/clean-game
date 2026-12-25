@@ -16,7 +16,7 @@ export const paint = (color, more) => {
   if (!paints.has(key)) paints.set(key, toon(color, { rim: 0.4, glows: color === LIT, ...more })) // nobody in Muckingham sleeps without a night-light
   return paints.get(key)
 }
-const [WHITE, INK, CREAM, LIT, GLASS, GOLD] = [0xffffff, 0x3a2360, 0xfff3d6, 0xfff2a0, 0x8fdcf5, 0xffc21a]
+const [WHITE, INK, CREAM, LIT, GOLD] = [0xffffff, 0x3a2360, 0xfff3d6, 0xfff2a0, 0xffc21a]
 const tube = (top, bottom, tall, sides = top + bottom > 2 ? 34 : 16) => new THREE.CylinderGeometry(top, bottom, tall, sides)
 const ball = (r, x = 1, y = 1, z = 1) => new THREE.SphereGeometry(r, r > 1 ? 28 : 16, r > 1 ? 18 : 10).scale(x, y, z)
 const ring = (r, thick, arc) => new THREE.TorusGeometry(r, thick, 8, r > 1 ? 34 : 22, arc)

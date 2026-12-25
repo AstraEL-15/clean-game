@@ -158,7 +158,6 @@ export function createPulp(game, { words }) {
   let hop = null // { from, t }
   let nextHop = HOPS.every
   let red = 0
-  let flash = 0
   let goodbye = 0 // seconds his empty bar stays up
   let checked = 0
   let chopped = 0

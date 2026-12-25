@@ -23,7 +23,7 @@ const around = (a) => Math.atan2(Math.sin(a), Math.cos(a))
 // soil(id): puts a mess in its place.
 export function createPuffUp(game, { id: ID, fish, day, bathroom, here, soil }) {
   const { camera, clean, particles, say, screen, sound, session, world } = game
-  const { tasks: [TASK], emergency: { starts: STARTS } } = FLOUNDER_PROBLEMS.find(({ id }) => id === ID)
+  const { tasks: [TASK] } = FLOUNDER_PROBLEMS.find(({ id }) => id === ID)
   const state = () => session().emergency(ID)
   const solved = () => session().problems('floorunder').some((each) => each.id === ID && each.solved)
   const picked = () => session().chosen() === ID && !solved()

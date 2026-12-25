@@ -1,6 +1,6 @@
 // What Ms. Germaphobe puts on everything: bubble wrap, plastic, soap and stern little signs.
 import * as THREE from 'three'
-import { COLORS, box, group, lumpy, mesh, painting, toon } from './look.js'
+import { box, group, lumpy, mesh, painting, toon } from './look.js'
 import { glowing } from './walls.js'
 
 export const LOUD = '"Darumadrop One", "Comic Sans MS", sans-serif'

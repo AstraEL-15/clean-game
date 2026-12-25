@@ -9,7 +9,7 @@ import { melt, moving, still } from './melt.js'
 import { LOUD } from './sterile.js'
 import { porthole, shell, townView } from './walls.js'
 
-const { minX, maxX, minZ, maxZ, tall, counter, deep, pot, table, sacks } = KITCHEN
+const { minX, maxX, minZ, tall, counter, deep, pot, table, sacks } = KITCHEN
 export const SAUCE = V(pot.x + 0.5, counter, pot.z + 0.12)
 
 export function createTempleKitchen(root, { world, particles, sound }) {

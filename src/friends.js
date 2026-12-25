@@ -96,7 +96,6 @@ function somebody(name, look) {
   const tip = V()
   const grip = V()
   const lies = new THREE.Quaternion()
-  const backwards = new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), Math.PI)
   const falls = V()
   let turn = 0
   let steps = 0

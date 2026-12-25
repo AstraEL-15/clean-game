@@ -11,7 +11,7 @@ import { shell, tiles } from './walls.js'
 export function createGarage(root) {
   const home = createHousehold(root)
   const add = (...things) => (root.add(...things), things[0])
-  const { car, shelf, minZ, minX } = GARAGE
+  const { car, shelf, minX } = GARAGE
   add(shell(GARAGE, HER_HOUSE.height, {
     house: HER_HOUSE, wall: tiles(['#ffe08a', '#ffd15c'], '#fff3cf'), floor: tiles(['#d9dcf2', '#c3c8ea'], '#eef0ff'), tile: 2.6, ceiling: 0xfff8ec, rail: 0xff8c33, post: 0xffc93f,
   }))

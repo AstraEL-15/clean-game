@@ -30,7 +30,7 @@ function star() {
 
 // bodies: whoever else dances, as functions to call on every beat.
 export function createBigDay(game, { house, count, roots, her, life, day, bodies, here, onTaken }) {
-  const { camera, clean, particles, screen, sound, session, say, world } = game
+  const { camera, clean, particles, screen, sound, session, world } = game
   const { soaked, root } = her
   const party = createParty({
     bounds: LIVING_ROOM.bounds, height, ball: [0.85, 0.35],

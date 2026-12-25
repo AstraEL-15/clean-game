@@ -6,7 +6,7 @@ import { CLOCK, HALLWAY, HER_HOUSE, MISTY, RACKEL } from './herhouse.js'
 import { LOUD, cappedLamp, framed, plastic, sign } from './sterile.js'
 import { shell, tiles } from './walls.js'
 
-const { minX, maxX, minZ, maxZ } = HALLWAY
+const { maxX, minZ, maxZ } = HALLWAY
 const { height } = HER_HOUSE
 const middle = (minZ + maxZ) / 2
 
@@ -56,7 +56,6 @@ export function createHallway(root) {
   const updates = []
   const add = (...things) => (root.add(...things), things[0])
   const teal = toon(COLORS.teal, { rim: 0.5 })
-  const white = toon(0xffffff, { rim: 0.4 })
   const gold = toon(0xffc21a, { rim: 0.8 })
 
   add(shell(HALLWAY, height, {

@@ -5,7 +5,6 @@ import { eyes, mouth } from './folks.js'
 import { melt, moving } from './melt.js'
 import { LOUD } from './sterile.js'
 
-const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
 const tube = (top, bottom, tall, sides = 24) => new THREE.CylinderGeometry(top, bottom, tall, sides)
 const ball = (r, x = 1, y = 1, z = 1) => new THREE.SphereGeometry(r, 22, 16).scale(x, y, z)
 const turned = (points, sides = 36) => new THREE.LatheGeometry(points.map(([x, y]) => new THREE.Vector2(x, y)), sides)

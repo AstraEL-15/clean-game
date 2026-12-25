@@ -190,7 +190,7 @@ export function createFamilyGarage(root) {
   const home = createHousehold(root)
   const updates = []
   const add = (...things) => (root.add(...things), things[0])
-  const { minX, maxX, minZ, car, shelf, chalk } = GARAGE
+  const { minX, maxX, car, shelf, chalk } = GARAGE
   const card = toon(CARD, { rim: 0.3 })
   const edge = toon(DEEP, { rim: 0.2 })
   // Down here, nobody bothered with paint.

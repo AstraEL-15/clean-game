@@ -8,7 +8,7 @@ import { createLeash } from './leash.js'
 import { COLORS, Spring, box, clamp, ease, group, lumpy, mesh, mix, painting, smooth, toon } from './look.js'
 import { melt } from './melt.js'
 
-const { id: ID, tasks: [TASK] } = LAUNDRY_FLOOD
+const { id: ID } = LAUNDRY_FLOOD
 const { minX, maxX, minZ, maxZ, drain } = LAUNDRY
 const DEEP = 0.5 // meters
 const POPS = 0.6 // seconds
