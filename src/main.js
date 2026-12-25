@@ -1411,6 +1411,122 @@ function resumable(hit, fits, ray) {
   return fits && session.cleanliness(hit.id) < 1 && !someoneBefore(hit, ray)
 }
 
+// --- What just happened, according to the rules ------------------------------
+
+const earns = ({ amount, gives = null }) => {
+  unsaved = 9
+  wages = amount
+  meal = gives
+  jobList.settles()
+}
+// Each of them gets the event itself. payday: whether a customer has something to say about it first.
+const HAPPENS = {
+  ringing() {
+    screen.hint('Your phone! Press <kbd>P</kbd> to answer', 12)
+    ringIn = 0
+  },
+  missed({ call }) {
+    screen.hint(JOBS[call] && session.missed() === call ? 'Too late, they hung up. Press <kbd>P</kbd> whenever you like, and call them back' : 'Too late, they hung up. It was about the <b>job board</b>, on the square', 9)
+    sound.hangup()
+  },
+  paid(event) {
+    earns(event)
+    home.paid()
+  },
+  solved(event) {
+    earns(event)
+    home.solved(event.problem)
+  },
+  calmed: () => home.calmed(),
+  won(event) {
+    unsaved = 9
+    home.won(event)
+  },
+  tipped: (event) => home.hears?.(event),
+  delivered: (event) => home.hears?.(event),
+  changed,
+  'new day'() {
+    if (trip?.waits) trip.morning = true // his eyes are still closed
+  },
+  dawn({ day }) {
+    if (trip?.waits) trip.morning = true
+    else sunrise(day)
+  },
+  perfect: () => void (unsaved = 9), // she'll want to say something about it herself
+  turned: ({ problem }) => home.turned(problem),
+  full(event) {
+    screen.hint(whenFull(event.tool), 12)
+    sound.stuffed()
+    lastNag = time
+  },
+  'bin full'() {
+    say(home.bin.who, 'full')
+    screen.hint(home.words.binFull, 12)
+    binNews = 14
+  },
+  tired() {
+    lastTired = time
+    sound.yawn()
+    const { hungry } = session.soap()
+    if (session.fits(tool)) screen.hint(`Clean is ${hungry > 0.5 ? 'pooped and hungry' : 'pooped'}. Press <kbd>F</kbd> to eat something from your pocket`, 9)
+    else if (session.powers().includes(SECOND_WIND.name) && !screen.busy && Math.random() < 0.6) say(SECOND_WIND, 'puffs', false)
+    else if (!home.tired()) screen.hint(hungry > 0.5 ? 'Clean is pooped, and too hungry to rest it off. Find him something to <b>eat</b>' : 'Clean is pooped. Stop for a breather, or find him a snack', 9)
+  },
+  trouble: ({ of }) => bothers(of),
+  splash({ thing }) {
+    const { x, y, z } = session.things().find(({ id }) => id === thing)
+    sound.sploort()
+    particles.bubbles(nearby.set(x, y, z), 14, 0.7)
+  },
+  landed: (event) => home.landed(event),
+  promoted: ({ rank }) => void (promotion = { rank, wait: 1.3 }), // once the cheering dies down
+  said: ({ surface, who, text }) => screen.say(home.voices?.[who] ?? home.chores[surface].who, text, session.cleanliness(surface) === 1),
+  finished({ surface }, payday) {
+    const chore = home.chores[surface]
+    unsaved = 9 // worth writing down right away
+    chore.celebrate(wiped?.id === surface ? wiped.spot : undefined)
+    if (chore.who.finished) say(chore.who, 'finished')
+    clean.cheer()
+    together.cheer()
+    sound.finished()
+    if (!together.on || !wiped || wiped.id === surface) {
+      stopScrubbing()
+      resumes = ADMIRES
+    }
+    const left = unfinished()
+    for (const party of left.length ? [chore] : home.party?.(surface).map((id) => home.chores[id]) ?? Object.values(home.chores)) {
+      const at = party.middle()
+      particles.stars(at, left.length ? 46 : 30, 1.8)
+      particles.bubbles(at, left.length ? 60 : 50, 1.7)
+    }
+    if (left.length) screen.hint(nextUp(left), 14)
+    else if (payday || session.jobs()[at] === 'accepted' || session.chosen()) screen.dismissHint()
+    else screen.hint(home.words.allDone, 14)
+  },
+}
+function hears(news) {
+  const payday = news.some(({ type }) => type === 'paid' || type === 'solved')
+  for (const event of news) {
+    const { type } = event
+    sidekick.hears(type === 'promoted' ? { ...event, name: RANKS[event.rank] } : event)
+    // Whose house it was, if there's money in it.
+    const house = type === 'paid' ? event.job : type === 'solved' ? PROBLEMS.find(({ id }) => id === event.problem)?.house : null
+    if (house !== null && house !== houseOf(at)) {
+      // A friend did that, somewhere else.
+      unsaved = 9
+      together.elsewhere(type, event.amount)
+      sound.coin(1)
+      continue
+    }
+    if (type === 'solved' || (type === 'paid' && event.job === at)) together.brings({ ...event, house: houseOf(at) }, at, packs())
+    if (HAPPENS[type]) HAPPENS[type](event, payday)
+    else home.fight?.(event)
+  }
+  const restored = news.filter(({ type }) => type === 'restored').at(-1) // whatever Cleaner did, undone
+  if (restored) aftermath.restored(restored)
+  else for (const { type, surface } of news) if (type === 'finished') home.crossedOff?.(surface)
+}
+
 // --- The loop --------------------------------------------------------------
 
 const heading = new THREE.Vector2()
@@ -1565,151 +1681,7 @@ function tick(dt) {
   }
   sound.scrub(wipe && clean.contact > 0.5 ? speed * { rag: 1, vacuum: 0, duster: 0.45, washer: 0 }[tool] : 0, wiped ? session.cleanliness(wiped.id) : 0)
 
-  const crossedOff = []
-  let restored = null // whatever Cleaner did, undone
-  const news = session.takeEvents()
-  const payday = news.some(({ type }) => type === 'paid' || type === 'solved') // the customer has something to say first
-  for (const event of news) {
-    sidekick.hears(event.type === 'promoted' ? { ...event, name: RANKS[event.rank] } : event)
-    if (event.type === 'ringing') {
-      screen.hint('Your phone! Press <kbd>P</kbd> to answer', 12)
-      ringIn = 0
-      continue
-    }
-    if (event.type === 'missed') {
-      screen.hint(JOBS[event.call] && session.missed() === event.call ? 'Too late, they hung up. Press <kbd>P</kbd> whenever you like, and call them back' : 'Too late, they hung up. It was about the <b>job board</b>, on the square', 9)
-      sound.hangup()
-      continue
-    }
-    // A friend did that, somewhere else.
-    if ((event.type === 'paid' && houseOf(at) !== event.job) || (event.type === 'solved' && houseOf(at) !== PROBLEMS.find(({ id }) => id === event.problem)?.house)) {
-      unsaved = 9
-      together.elsewhere(event.type, event.amount)
-      sound.coin(1)
-      continue
-    }
-    if (event.type === 'solved' || (event.type === 'paid' && event.job === at)) together.brings({ ...event, house: houseOf(at) }, at, packs())
-    if (event.type === 'paid') {
-      unsaved = 9
-      wages = event.amount
-      meal = event.gives ?? null
-      jobList.settles()
-      home.paid()
-      continue
-    }
-    if (event.type === 'calmed') {
-      home.calmed()
-      continue
-    }
-    if (home.fight?.(event)) continue
-    if (event.type === 'won') {
-      unsaved = 9
-      home.won(event)
-      continue
-    }
-    if (event.type === 'restored') {
-      restored = event
-      continue
-    }
-    if (event.type === 'solved') {
-      unsaved = 9
-      wages = event.amount
-      meal = event.gives ?? null
-      jobList.settles()
-      home.solved(event.problem)
-      continue
-    }
-    if (event.type === 'tipped' || event.type === 'delivered') {
-      home.hears?.(event)
-      continue
-    }
-    if (event.type === 'changed') {
-      changed(event)
-      continue
-    }
-    if (event.type === 'new day' || (event.type === 'dawn' && trip?.waits)) {
-      if (trip?.waits) trip.morning = true
-      continue // his eyes are still closed
-    }
-    if (event.type === 'dawn') {
-      sunrise(event.day)
-      continue
-    }
-    if (event.type === 'perfect') {
-      unsaved = 9 // she'll want to say something about it herself
-      continue
-    }
-    if (event.type === 'turned') {
-      home.turned(event.problem)
-      continue
-    }
-    if (event.type === 'full') {
-      screen.hint(whenFull(event.tool), 12)
-      sound.stuffed()
-      lastNag = time
-      continue
-    }
-    if (event.type === 'bin full') {
-      say(home.bin.who, 'full')
-      screen.hint(home.words.binFull, 12)
-      binNews = 14
-      continue
-    }
-    if (event.type === 'tired') {
-      lastTired = time
-      sound.yawn()
-      const { hungry } = session.soap()
-      if (session.fits(tool)) screen.hint(`Clean is ${hungry > 0.5 ? 'pooped and hungry' : 'pooped'}. Press <kbd>F</kbd> to eat something from your pocket`, 9)
-      else if (session.powers().includes(SECOND_WIND.name) && !screen.busy && Math.random() < 0.6) say(SECOND_WIND, 'puffs', false)
-      else if (!home.tired()) screen.hint(hungry > 0.5 ? 'Clean is pooped, and too hungry to rest it off. Find him something to <b>eat</b>' : 'Clean is pooped. Stop for a breather, or find him a snack', 9)
-      continue
-    }
-    if (event.type === 'trouble') {
-      bothers(event.of)
-      continue
-    }
-    if (event.type === 'splash') {
-      const { x, y, z } = session.things().find(({ id }) => id === event.thing)
-      sound.sploort()
-      particles.bubbles(nearby.set(x, y, z), 14, 0.7)
-    }
-    if (event.type === 'landed') {
-      home.landed(event)
-      continue
-    }
-    if (event.type === 'promoted') {
-      promotion = { rank: event.rank, wait: 1.3 } // once the cheering dies down
-      continue
-    }
-    const chore = home.chores[event.surface]
-    if (event.type === 'said') screen.say(home.voices?.[event.who] ?? chore.who, event.text, session.cleanliness(event.surface) === 1)
-    if (event.type === 'finished') {
-      unsaved = 9 // worth writing down right away
-      chore.celebrate(wiped?.id === event.surface ? wiped.spot : undefined)
-      if (chore.who.finished) say(chore.who, 'finished')
-      crossedOff.push(event.surface)
-      clean.cheer()
-      together.cheer()
-      sound.finished()
-      if (!together.on || !wiped || wiped.id === event.surface) {
-        stopScrubbing()
-        resumes = ADMIRES
-      }
-      const left = unfinished()
-      for (const party of left.length ? [chore] : home.party?.(event.surface).map((id) => home.chores[id]) ?? Object.values(home.chores)) {
-        const at = party.middle()
-        particles.stars(at, left.length ? 46 : 30, 1.8)
-        particles.bubbles(at, left.length ? 60 : 50, 1.7)
-      }
-      if (left.length) screen.hint(nextUp(left), 14)
-      else if (payday || session.jobs()[at] === 'accepted' || session.chosen()) screen.dismissHint()
-      else screen.hint(home.words.allDone, 14)
-    }
-  }
-
-  if (restored) aftermath.restored(restored)
-  else for (const id of crossedOff) home.crossedOff?.(id)
-
+  hears(session.takeEvents())
   if (free() && (unsaved += dt) > 5) save()
   const load = haul.holding ? 0.8 : armful()?.weight ?? 0
   session.pass(dt, { paused: !free() || screen.talking, busy: home.staged?.() || tooEarly(), load, goesOn: together.on, waits: together.waits, at: [clean.body.x, clean.body.z], others: together.spots() })
