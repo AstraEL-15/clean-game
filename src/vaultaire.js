@@ -1,13 +1,13 @@
 // A safe who keeps his mouth shut, and what he keeps in it.
 import * as THREE from 'three'
 import { eyes } from './folks.js'
+import { createKeeper } from './keeper.js'
 import { COLORS, Spring, box, clamp, group, lumpy, mesh, painting, smooth, toon } from './look.js'
 import { melt, moving } from './melt.js'
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
 const flat = { cast: false, receive: false }
 const WIDE = 1.38 // radians his jaw drops
-const FLIES = 0.75 // seconds from his tongue to Clean's pocket
 
 // A bar of solid gold, with sunglasses. It's bright in there next to herself.
 export function createGoldie() {
@@ -102,15 +102,9 @@ export function createVaultaire({ at: [x, z], turn, lamps: count }) {
   const middle = V(0, 0.62, D * 0.7).applyAxisAngle(V(0, 1, 0), turn).add(body.position)
   const squash = new Spring(1, 210, 8)
   const spin = new Spring(0, 40, 4)
-  let open = 0
-  let opened = false
-  let there = true // whether she's still in there
-  let lit = 0
-  let flight = null // { from, to, time, then } on the way to his pocket
+  const keeper = createKeeper(body, soap, bulbs, [0x3b2a55, 0xffe14d])
   let talking = 0
   let chatter = 0
-  const [dim, bright] = [new THREE.Color(0x3b2a55), new THREE.Color(0xffe14d)]
-  const spot = V()
 
   return {
     body, soap,
@@ -126,38 +120,18 @@ export function createVaultaire({ at: [x, z], turn, lamps: count }) {
         world.sound.tick()
       },
     },
-    // How many lamps are on. Says whether that's news.
-    light(many) {
-      if (many === lit) return false
-      const news = many > lit
-      lit = many
-      bulbs.forEach(({ material }, i) => material.color.copy(i < lit ? bright : dim))
-      return news
-    },
-    // open: with his mouth open. full: with her still in it.
-    set(isOpen, full) {
-      opened = isOpen
-      open = isOpen && full ? 1 : 0
-      there = full
-      flight = null
-    },
+    light: keeper.light, set: keeper.set, release: keeper.release,
     open() {
-      opened = true
+      keeper.unlock()
       squash.speed = -4
       spin.speed += 40
     },
-    // She flies off to wherever that is.
-    release(to, then) {
-      flight = { from: soap.getWorldPosition(V()), to, time: 0, then }
-      there = false
-    },
-    get waiting() { return opened && there && open > 0.9 },
+    get waiting() { return keeper.waiting },
     set talking(on) { talking = on },
     set chatter(on) { chatter = on },
     showAll: () => (soap.visible = true),
     update(dt, t, { calm, lookAt, hop, particles }) {
-      const wide = opened && (there || flight) ? 1 : 0
-      open += clamp(wide - open, -dt * 2.6, dt * 1.7)
+      const open = keeper.swings(dt, 2.6, 1.7)
       if (hop) squash.speed -= 1.8
       const tall = clamp(squash.update(dt), 0.75, 1.25)
       body.scale.set(1 + (1 - tall) * 0.35, tall, 1 + (1 - tall) * 0.35)
@@ -166,31 +140,16 @@ export function createVaultaire({ at: [x, z], turn, lamps: count }) {
       const drop = smooth(0, 0.7, open) - 0.12 * Math.sin(clamp((open - 0.7) / 0.3) * Math.PI)
       jaw.rotation.x = drop * WIDE + (open ? 0 : talking * 0.13)
       glow.color.set(0xffd76a).multiplyScalar(0.55 + 0.45 * open)
-      shine.visible = there || Boolean(flight)
+      shine.visible = keeper.full
       look.forEach((eye) => eye.update(dt, lookAt))
       lips.scale.y = 0.4 + chatter * 1.6
-      soap.visible = there || Boolean(flight)
-      if (flight) {
-        flight.time += dt
-        const k = clamp(flight.time / FLIES)
-        spot.lerpVectors(flight.from, flight.to(), smooth(0, 1, k))
-        spot.y += Math.sin(k * Math.PI) * 0.3
-        soap.position.copy(body.worldToLocal(spot))
-        soap.rotation.set(0, t * (calm ? 1 : 9), 0)
-        soap.scale.setScalar(1 - 0.6 * k * k)
-        particles.stars(flight.from.clone().lerp(flight.to(), k), 2, 0.12)
-        if (k === 1) {
-          const { then } = flight
-          flight = null
-          then()
-        }
-        return
-      }
+      soap.visible = keeper.full
+      if (keeper.flies(dt, t, { calm, particles })) return
       const out = smooth(0.45, 1, open)
       soap.scale.setScalar(1)
       soap.position.set(0, 0.24 + out * 0.17 + (calm ? 0 : Math.sin(t * 2.1) * 0.012 * out), D - 0.13 + out * 0.27)
       soap.rotation.set(-0.12 * out, calm ? 0.25 : Math.sin(t * 0.9) * 0.55 * out, 0)
-      if (there && out === 1 && Math.random() < dt * 5) particles.stars(soap.getWorldPosition(spot), 1, 0.26)
+      keeper.sparkles(dt, out, particles)
     },
   }
 }

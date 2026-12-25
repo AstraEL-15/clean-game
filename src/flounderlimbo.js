@@ -6,7 +6,8 @@ import { FLOORUNDER } from './flounderlines.js'
 import { LIMBO } from './flounderhome.js'
 import { BEAT, createParty } from './party.js'
 import { Spring, clamp, ease, group, mesh, mix, smooth, toon } from './look.js'
-import { FLIES, createChester } from './chester.js'
+import { FLIES } from './keeper.js'
+import { createChester } from './chester.js'
 import { moving } from './melt.js'
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
@@ -83,11 +84,6 @@ export function createLimbo(game, { house, count, root, fish, day, guests, here,
     screen.dismissHint()
     lane = 1
     go('comes')
-    const under = () => {
-      go('goes')
-      sound.whoosh()
-      return GOES + 0.2
-    }
     screen.converse([
       () => {
         party.dim()

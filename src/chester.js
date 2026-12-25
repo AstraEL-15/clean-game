@@ -2,6 +2,7 @@
 import * as THREE from 'three'
 import { CHEST } from './aquariumhouse.js'
 import { eyes } from './folks.js'
+import { createKeeper } from './keeper.js'
 import { Spring, box, clamp, group, lumpy, mesh, smooth, toon } from './look.js'
 import { melt, moving } from './melt.js'
 
@@ -10,7 +11,6 @@ const flat = { cast: false, receive: false }
 const EVERY = 10 // seconds between bubbles
 const GAPES = 0.62 // radians, for a bubble
 const WIDE = 1.55 // and for good
-export const FLIES = 0.75 // seconds from his cushion to Clean's pocket
 const [W, D, H] = [0.86, 0.52, 0.36]
 
 // Eleven years old, very round, and full of advice. She has never been let out to give any.
@@ -81,17 +81,11 @@ export function createChester({ lamps: count, onBubble }) {
   const mouthAt = V(CHEST.x, 0.5, CHEST.z + 0.1)
   const squash = new Spring(1, 210, 8)
   const nod = new Spring(0, 130, 5)
-  let open = 0
-  let opened = false
-  let there = true // whether she's still in there
-  let lit = 0
-  let flight = null // { from, to, time, then } on the way to his pocket
+  const keeper = createKeeper(body, pearl, bulbs, [0x5b3a2a, 0xfff0a8])
   let talking = 0
   let chatter = 0
   let clock = 4 // seconds until the next bubble
   let gapes = 0 // seconds he still stays open for this one
-  const [dim, bright] = [new THREE.Color(0x5b3a2a), new THREE.Color(0xfff0a8)]
-  const spot = V()
 
   return {
     body, pearl,
@@ -104,42 +98,22 @@ export function createChester({ lamps: count, onBubble }) {
         nod.speed += 15
         look.forEach((eye) => eye.kick(4 - Math.random() * 8, 6))
         world.sound.thud(0.3)
-        if (!opened) clock = Math.min(clock, 0.25)
+        if (!keeper.opened) clock = Math.min(clock, 0.25)
       },
     },
-    // How many pearls are lit. Says whether that's news.
-    light(many) {
-      if (many === lit) return false
-      const news = many > lit
-      lit = many
-      bulbs.forEach(({ material }, i) => material.color.copy(i < lit ? bright : dim))
-      return news
-    },
-    // open: wide open. full: with her still in it.
-    set(isOpen, full) {
-      opened = isOpen
-      open = isOpen && full ? 1 : 0
-      there = full
-      flight = null
-    },
+    light: keeper.light, set: keeper.set, release: keeper.release,
     open() {
-      opened = true
+      keeper.unlock()
       squash.speed = -4
       nod.speed += 30
     },
-    // She flies off to wherever that is.
-    release(to, then) {
-      flight = { from: pearl.getWorldPosition(V()), to, time: 0, then }
-      there = false
-    },
-    get waiting() { return opened && there && open > 0.9 },
+    get waiting() { return keeper.waiting },
     set talking(on) { talking = on },
     set chatter(on) { chatter = on },
     showAll: () => (pearl.visible = true),
     update(dt, t, { calm, lookAt, hop, particles }) {
-      const wide = opened && (there || flight) ? 1 : 0
-      open += clamp(wide - open, -dt * 2.4, dt * 1.6)
-      if (!wide && (clock -= dt) <= 0) {
+      const open = keeper.swings(dt, 2.4, 1.6)
+      if (!(keeper.opened && keeper.full) && (clock -= dt) <= 0) {
         clock = EVERY
         gapes = 0.9
         squash.speed += 2.2
@@ -155,30 +129,15 @@ export function createChester({ lamps: count, onBubble }) {
       keith.rotation.z = nod.update(dt) * 0.06 + (calm ? 0 : Math.sin(t * 0.8) * 0.04)
       look.forEach((eye) => eye.update(dt, lookAt))
       lips.scale.y = 0.4 + chatter * 1.6
-      pearl.visible = there || Boolean(flight)
-      if (flight) {
-        flight.time += dt
-        const k = clamp(flight.time / FLIES)
-        spot.lerpVectors(flight.from, flight.to(), smooth(0, 1, k))
-        spot.y += Math.sin(k * Math.PI) * 0.3
-        pearl.position.copy(body.worldToLocal(spot))
-        pearl.rotation.set(0, t * (calm ? 1 : 9), 0)
-        pearl.scale.setScalar(1 - 0.6 * k * k)
-        particles.stars(flight.from.clone().lerp(flight.to(), k), 2, 0.12)
-        if (k === 1) {
-          const { then } = flight
-          flight = null
-          then()
-        }
-        return
-      }
+      pearl.visible = keeper.full
+      if (keeper.flies(dt, t, { calm, particles })) return
       // Asleep on her cushion, until it's time.
       const out = smooth(0.45, 1, open)
       const snore = calm || out ? 0 : Math.sin(t * 1.9) * 0.035
       pearl.scale.setScalar(1 + snore)
       pearl.position.set(0, H + 0.085 + out * 0.2 + (calm ? 0 : Math.sin(t * 2.1) * 0.014 * out), D / 2 + out * 0.2)
       pearl.rotation.set(-0.5 * (1 - out) - 0.1 * out, calm ? 0.25 : Math.sin(t * 0.9) * 0.5 * out, 0)
-      if (there && out === 1 && Math.random() < dt * 5) particles.stars(pearl.getWorldPosition(spot), 1, 0.26)
+      keeper.sparkles(dt, out, particles)
     },
   }
 }
