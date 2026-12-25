@@ -503,6 +503,7 @@ function startOver() {
   if (seen) session.hearStory()
   opening = createOpening()
   lessons = null
+  strolled = 0
   describe()
 }
 

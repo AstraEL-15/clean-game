@@ -1,4 +1,4 @@
-// The first minutes of somebody new: alone, or invited by a friend and back home afterwards. node tests/robot/opening.mjs alone|again|invited|both [folder for pictures]
+// The first minutes of somebody new: alone, or invited by a friend and back home afterwards. node tests/robot/opening.mjs alone|again|anew|invited|both [folder for pictures]
 import { launch, log, serve, sitDown, wait } from './player.mjs'
 const [, , what = 'alone', pics] = process.argv
 const { url } = await serve()
@@ -80,6 +80,30 @@ if (what === 'alone' || what === 'again') {
     log('started over:', await menu(sam), await is(sam))
     await sam.play()
     log('wiped for', (await rubs(sam, 42, true)).toFixed(1), 'seconds, and no film:', await is(sam))
+  }
+}
+if (what === 'anew') {
+  // He walks a bit and starts over before he has seen the film, all without a reload. Then he's somebody new again.
+  const sam = await sit(url, 'sam', { wide: 900, tall: 560 })
+  await listens(sam)
+  for (const round of ['the first time', 'started over']) {
+    await sam.play()
+    await sam.page.mouse.move(450, 280)
+    await wait(3)
+    log(`${round}, standing still:`, await heard(sam))
+    await shot(sam, `opening-11-${round.replaceAll(' ', '-')}`)
+    await sam.page.keyboard.down('KeyW')
+    await wait(1.2)
+    await sam.page.keyboard.up('KeyW')
+    await wait(3)
+    log(`${round}, after walking:`, await heard(sam), 'knows the film:', (await is(sam)).knows)
+    await sam.do(() => { heard.length = 0 })
+    await sam.page.keyboard.press('Escape')
+    await wait(0.4)
+    if (round === 'started over') break
+    await sam.page.click('#again')
+    await sam.page.click('#again')
+    await wait(0.5)
   }
 }
 if (what === 'invited') {
