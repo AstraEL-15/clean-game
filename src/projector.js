@@ -3,8 +3,8 @@ import * as THREE from 'three'
 import { createCinema } from './cinema.js'
 import { NOON, setDaylight } from './daylight.js'
 import { DAYDREAM, THE_END } from './story.js'
+import { SUDS } from './trips.js'
 
-export const SUDS = 0.55 // seconds for the suds to close in, and to open up again
 const SNIFF = 1.1 // seconds with his nose in the rag
 const DOZES = 1.9 // and how long the suds stay closed after that
 

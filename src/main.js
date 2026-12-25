@@ -1,7 +1,7 @@
 // Puts it all together: input, the rules, the places to be, Clean and the sounds.
 import * as THREE from 'three'
 import { createSession } from './session.js'
-import { DREAMS, GLITTERY, MORNINGS, POSTER, RANKS, ROBBED } from './content.js'
+import { POSTER, RANKS } from './content.js'
 import { createPointer } from './bin.js'
 import { memory } from './memory.js'
 import { createLean } from './aura.js'
@@ -37,7 +37,7 @@ import { createSidekick } from './sidekick.js'
 import { createFlop, fetchPhysics } from './flop.js'
 import { LENS, createClean } from './clean.js'
 import { createParticles } from './particles.js'
-import { SUDS, createProjector } from './projector.js'
+import { createProjector } from './projector.js'
 import { createJet } from './jet.js'
 import { createJobList } from './joblist.js'
 import { PIERRE } from './shoplines.js'
@@ -50,10 +50,9 @@ import { createKeys } from './keys.js'
 import { createSettingsPage, sizeText } from './settings-page.js'
 import { createLessons, createOpening, tooSoon } from './opening.js'
 import { knowsNow } from './souvenirs.js'
-import { TOWN } from './townmap.js'
+import { createTrips, doorWords, placeName } from './trips.js'
 import { createTreats } from './treats.js'
 import { TROUBLES } from './munchlines.js'
-import { WAITING } from './crewlines.js'
 import { createTogether } from './together.js'
 
 let calm = matchMedia('(prefers-reduced-motion: reduce)').matches // less motion, see onSetting()
@@ -68,18 +67,6 @@ const reaction = (who) => (tool === 'washer' && !who.washed ? 'sprayed' : REACTI
 const FULL_WORD = { rag: 'dirty', vacuum: 'full', duster: 'full' }
 // Every place there is, by the name it's saved under. He starts in the first one.
 const PLACES = { room: createBackRoom, family: createFamilyPlace, germaphobe: createGermaphobePlace, floorunder: createFloorunderPlace, aquarium: createAquariumPlace, septic: createTemplePlace, slasher: createSlasherPlace, treehouse: createTreehousePlace, town: createTownPlace, shop: createShopPlace }
-// What the way to somewhere looks like, if nobody there is paying him.
-const WALKS = {
-  home: ['Home', "You didn't touch a single railing. She'd be proud."],
-  family: ['Home', 'It smells like lemons. It gets fizzier. Somebody is at the window.'],
-  room: ['The laundromat', 'You can hear Bin-jamin complaining through the door.'],
-  aquarium: ["Inside Mr. Floorunder's", 'Breathe in. Hold it. No, longer than that.'],
-  treehouse: ["Up in Mr. Slasher's tree", 'Do not look down. ...You looked. Everybody looks.'],
-  out: ['Up you go', 'Shake yourself off. Not on HIM.'],
-  shop: ["Sir Plus's shop", 'A bell rings. Then nine more bells ring. He bought a lot of bells.'],
-}
-// Going out for a walk. Muckingham has a few things to say about itself.
-const OUTINGS = ['Population: a lot, if you count the ducks.', 'Please keep off the ring. It is historical.', 'Twinned with a sink in Belgium.', 'Mind the plug.', 'Best kept bathtub, three years in a row. There was one bathtub.', 'Now with one (1) street.']
 const PUFFS = { dust: 260, crumbs: 90, cobwebs: 420, fog: 0, grime: 34 } // how much flies up as each kind of mess comes off
 const CLEAN_IT = { rag: 'toss the rag in the wash', vacuum: 'empty the vacuum', duster: 'shake out the duster' }
 
@@ -548,7 +535,7 @@ const projector = createProjector(game, {
     screen.hint(left.length ? nextUp(left) : home.words.allDone, 8)
   },
 })
-const watch = () => void (trip || projector.watch()) // or the suds are busy
+const watch = () => void (trips.now || projector.watch()) // or the suds are busy
 function daydream() {
   projector.daydream()
   together.tell('dreams')
@@ -611,35 +598,41 @@ function answer() {
   save()
 }
 
-const READING = 1.1 // seconds to read what it says on the suds
-let outings = Math.floor(Math.random() * OUTINGS.length)
-let trip = null // { to, time, there } while he's on his way
-function setOff(to) {
-  save()
+// Whatever he was doing, he puts it down.
+function rests() {
   treats.putBack()
   stopScrubbing()
   keys.clear()
-  sound.door()
-  together.goes(to)
-  const words = houseOf(at) === to && at !== to ? JOBS[to].inside.out ?? WALKS.out : to === 'town' ? [TOWN, pick(OUTINGS, outings++)] : JOBS[to]?.walk ?? WALKS[to === 'room' && homeOf(session.jobs()) === 'room' ? 'home' : to]
-  trip = { to, from: at, time: 0, there: false, words }
 }
-// A friend's town, or back to his own. pockets(): what he brings, if that isn't simply everything.
+const trips = createTrips(game, {
+  rests, together: () => together,
+  enters(to, brings) {
+    cash.catchAll()
+    owed = wages = 0
+    const pockets = brings?.() ?? together.pockets(session.theirs()) ?? session.pockets()
+    screen.hush()
+    screen.dismissHint()
+    enter(to, { through: true, pockets })
+    save()
+  },
+  arrives(from) {
+    if (aftermath.greets(at, from)) return
+    if (isNew()) return home.hello()
+    if (home.dozes?.()) return tiptoe()
+    if (!home.dozes) session.wake(houseOf(at)) // out there, nobody sleeps through him coming in
+    home.arrived?.(from)
+  },
+})
+// Off to a friend or back, whatever he was doing. Even in the middle of the film.
 function whisk(to, words, pockets) {
   projector.close()
-  treats.putBack()
-  stopScrubbing()
-  keys.clear()
   sound.start()
-  sound.door()
+  trips.whisk(to, words, pockets)
   playing = started = true
   screen.menu(false)
   document.activeElement?.blur()
   if (!locked) grabMouse()
-  clean.look.pitch = 0
-  trip = { to, from: '', time: 0, there: false, words, pockets }
 }
-const placeName = (place) => (place === 'town' ? TOWN : JOBS[houseOf(place)]?.place ?? WALKS[place]?.[0].replace(/^The /, 'the ') ?? 'the laundromat')
 const together = createTogether({
   game, scene: crew, records, wordsFor: placeName,
   packs: () => packs({ sharp: true }),
@@ -656,36 +649,6 @@ const together = createTogether({
   refresh: () => refresh(),
   wallsTo: aim.wallsTo,
 })
-function travel(dt) {
-  trip.time += dt
-  const { time: gone, there, to, words } = trip
-  if (!there) {
-    screen.trip(Math.min(1, gone / SUDS), words)
-    // One frame of nothing but suds first: building a whole house takes a moment.
-    if (gone < SUDS + 0.1 || !together.ready()) return
-    cash.catchAll()
-    owed = wages = 0
-    const pockets = trip.pockets?.() ?? together.pockets(session.theirs()) ?? session.pockets()
-    screen.hush()
-    screen.dismissHint()
-    enter(to, { through: true, pockets })
-    save()
-    Object.assign(trip, { there: true, time: 0 })
-    return
-  }
-  const left = 1 - Math.max(0, gone - READING) / SUDS
-  screen.trip(left, words)
-  if (left > 0) return
-  const { from } = trip
-  trip = null
-  sound.door()
-  screen.dismissHint()
-  if (aftermath.greets(at, from)) return
-  if (isNew()) return home.hello()
-  if (home.dozes?.()) return tiptoe()
-  if (!home.dozes) session.wake(houseOf(at)) // out there, nobody sleeps through him coming in
-  home.arrived?.(from)
-}
 // Picks the next problem on the list.
 function nextProblem() {
   // In a house, that's what is wrong there. Anywhere else, it's everybody's.
@@ -702,53 +665,9 @@ function nextProblem() {
 
 // --- Bed ---
 
-const DOZING = 1.15 // seconds for his eyes to close, and to open again
-const NIGHT = 3.1
-const MORNING = 2.2
-let dreams = 0
 function goToBed() {
   flop.reset()
-  save()
-  treats.putBack()
-  stopScrubbing()
-  keys.clear()
-  screen.hush()
-  screen.dismissHint()
-  sound.yawn()
-  trip = { night: true, time: 0, there: false, words: ['Good night', ''], waits: together.friends.length > 0 }
-  if (trip.waits) together.bed(true)
-}
-// Somebody else is still up, and he doesn't feel like waiting.
-function getUp() {
-  together.bed(false)
-  trip = null
-  screen.trip(0)
-  home.woke?.()
-}
-function sleep(dt) {
-  const before = trip.time
-  trip.time += dt
-  const { time: gone, there } = trip
-  clean.look.pitch += (0.75 - clean.look.pitch) * (1 - Math.exp(-2.4 * dt)) * (there ? 0 : 1) // up at the ceiling
-  if (!there) {
-    screen.trip(Math.min(1, gone / DOZING), trip.words, 'night')
-    for (const at of [1.3, 2.5]) if (before < at && gone >= at) sound.snore()
-    if (before < 1.7 && gone >= 1.7) trip.words = ['Good night', pick(DREAMS, session.day() + dreams++)]
-    if (gone < DOZING + NIGHT) return
-    if (trip.waits ? !trip.morning : !session.sleep()) return void (trip.words = WAITING)
-    save()
-    sound.dawn()
-    Object.assign(trip, { there: true, time: 0, words: [`Day ${session.day()}`, session.mischief()?.since === session.day() ? pick(session.mischief().kind === 'steals' ? ROBBED : GLITTERY, session.day()) : pick(MORNINGS, session.day())] })
-    clean.look.pitch = 0.75
-    home.wake?.()
-    return
-  }
-  const left = 1 - Math.max(0, gone - MORNING) / DOZING
-  screen.trip(left, trip.words, 'morning')
-  if (gone > MORNING) clean.look.pitch += (0 - clean.look.pitch) * (1 - Math.exp(-3 * dt))
-  if (left > 0) return
-  trip = null
-  home.woke?.()
+  trips.goToBed()
 }
 // A friend started something, or finished it.
 function changed({ what, by, about: [id] }) {
@@ -774,14 +693,14 @@ function firstNight() {
   if (session.clock().phase !== 'night' || !free() || screen.talking || screen.busy || !game.firstTime('first night')) return
   screen.hint('It\'s NIGHT! Everybody is snoring, but every door stays open and every job still counts. Tired of the dark? <b>Vroomhilda</b>, your bed at home, takes you straight to morning', 16)
 }
-const free = () => playing && !trip // whether Clean can do anything right now
+const free = () => playing && !trips.now // whether Clean can do anything right now
 const doorway = new THREE.Vector3()
 function doorJob(ray) {
   if (screen.talking) return null
   for (const { box, to: leads } of home.ways ?? [{ box: home.door.box, to: home.leadsTo }]) {
     const to = leads()
     if (!to || !ray.intersectBox(box, doorway) || doorway.distanceTo(ray.origin) > Math.min(2.4, sight(ray) + 0.2)) continue
-    return { words: houseOf(to) !== to ? JOBS[houseOf(to)].inside.goIn : houseOf(at) === to ? JOBS[to].inside.goOut : to === 'town' ? 'go out into town' : to === homeOf(session.jobs()) ? 'go home' : to === 'room' ? 'go to the laundromat' : `go into ${JOBS[to]?.place ?? WALKS[to][0]}`, run: () => setOff(to) }
+    return { words: doorWords(to, { at, jobs: session.jobs() }), run: () => trips.setOff(to) }
   }
   return null
 }
@@ -1146,8 +1065,8 @@ addEventListener('keydown', (event) => {
   if (event.code === 'Tab') event.preventDefault()
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.code)) event.preventDefault()
   if (code === 'KeyM' && !event.repeat) together.talkKey(true)
-  if (trip?.waits && !trip.there && code === 'KeyE') return getUp()
-  if (event.repeat || trip || !code) return
+  if (trips.waiting && code === 'KeyE') return trips.getUp()
+  if (event.repeat || trips.now || !code) return
   keys.add(code)
   if (code === 'Space') {
     const how = flop.down ? flop.hop() : home.riding ? home.leap() : clean.hop()
@@ -1466,13 +1385,8 @@ const HAPPENS = {
   tipped: (event) => home.hears?.(event),
   delivered: (event) => home.hears?.(event),
   changed,
-  'new day'() {
-    if (trip?.waits) trip.morning = true // his eyes are still closed
-  },
-  dawn({ day }) {
-    if (trip?.waits) trip.morning = true
-    else sunrise(day)
-  },
+  'new day': () => void trips.morning(), // his eyes are still closed
+  dawn: ({ day }) => trips.morning() || sunrise(day),
   perfect: () => void (unsaved = 9), // she'll want to say something about it herself
   turned: ({ problem }) => home.turned(problem),
   full(event) {
@@ -1675,7 +1589,7 @@ function tick(dt) {
     run: !scrub.on && down('ShiftLeft', 'ShiftRight') > 0,
     drag: armful()?.drag, // some things don't want to come along
   }
-  if (trip) (trip.night ? sleep : travel)(dt)
+  if (trips.now) trips.pass(dt)
   if (free() && !locked && !screen.wheel.open) edgesTurn(dt)
   if (!playing && !started) clean.look.yaw = calm ? 0.1 : Math.sin(time * 0.35) * 0.1
   flop.update(free() || flop.down ? dt : 0, { walk, soap: session.soap().left, free: free() })
@@ -1851,7 +1765,7 @@ if (['localhost', '127.0.0.1'].includes(location.hostname)) {
     session: () => session,
     get home() { return home },
     get at() { return at },
-    get trip() { return trip },
+    get trip() { return trips.now },
     get show() { return projector.show },
     get dream() { return projector.dream },
     daydream, watch,
@@ -1859,7 +1773,7 @@ if (['localhost', '127.0.0.1'].includes(location.hostname)) {
     play(seconds, fps = 60) {
       for (let i = 0; i < seconds * fps; i++) if (projector.busy) projector.pass(1 / fps)
     },
-    keyboard, memory, records, answer, together, sidekick, flop, setOff, goToBed, cash, haul, treats, jet, water, nose, serenade,
+    keyboard, memory, records, answer, together, sidekick, flop, setOff: trips.setOff, goToBed, cash, haul, treats, jet, water, nose, serenade,
     // What the crosshair is on right now.
     aimed() {
       const ray = gazeRay()
