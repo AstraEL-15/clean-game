@@ -1,5 +1,5 @@
 // A living rug. Real fluffy pile that bends the way it was vacuumed, with something spilled all over it.
-import { MARKS, STANDS_OUT } from './filth.js'
+import { STANDS_OUT, inked } from './filth.js'
 import * as THREE from 'three'
 import { GooglyEye, clamp, ease, group, lumpy, mesh, mix, smooth, toon } from './look.js'
 import { createBits } from './bits.js'
@@ -165,7 +165,7 @@ export function createRug({ who, size, at, colors, bits }) {
           float found = smoothstep(.06, .3, dust) * uFind * (.55 + .45 * vSlice);
           vec2 q = at * 13.;
           float marked = smoothstep(.06, .3, dust) * uPlain * (1. - found);
-          vec3 mark = mix(vec3(.05, .02, .1), vec3(1., .98, .92), ${MARKS.crumbs});
+          ${inked('crumbs')}
           vec3 findColor = vec3(1., .82, .06) * (.92 + .2 * sin(uTime * 9. - (at.x + at.y) * 14.));
           float ring = uSweep < 0. ? 0. : smoothstep(.16, 0., abs(distance(at, uSweepFrom) - uSweep));
           float front = uReveal > 50. || uReveal <= 0. ? 0. : smoothstep(.13, 0., abs(outward - uReveal));`)

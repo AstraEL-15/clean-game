@@ -1,5 +1,5 @@
 // The ceiling: cobwebs, dangly dust, and Webster, the spider who lives there and talks like a dictionary.
-import { MARKS, STANDS_OUT } from './filth.js'
+import { STANDS_OUT, inked } from './filth.js'
 import * as THREE from 'three'
 import { COLORS, GooglyEye, Spring, clamp, ease, group, lumpy, mesh, painting, smooth, toon } from './look.js'
 import { CEILING, WEBSTER } from './content.js'
@@ -106,7 +106,7 @@ export function createCeiling() {
           vec3 findColor = vec3(.25, 1., .35) * (.92 + .2 * sin(uTime * 9. - (at.x + at.y) * 14.));
           vec2 q = at * 12.;
           float marked = smoothstep(.1, .5, left) * uPlain * (1. - found);
-          vec3 mark = mix(vec3(.05, .02, .1), vec3(1., .98, .92), ${MARKS.cobwebs});
+          ${inked('cobwebs')}
           diffuseColor.a = max(diffuseColor.a, marked * .8);
           float ring = uSweep < 0. ? 0. : smoothstep(.2, 0., abs(distance(at, uSweepFrom) - uSweep));
           diffuseColor.a = max(max(diffuseColor.a, found * (.42 + .55 * step(.8, web.a))), ring * .7);`)

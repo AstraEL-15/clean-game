@@ -5,12 +5,14 @@ import { mesh, smooth, toon } from './look.js'
 // 1 for whoever can't tell colors apart, or just wants to see it better: every kind of dirt gets a black and white pattern of its own.
 export const STANDS_OUT = { value: 0 }
 // q: where, in pieces of 6 centimeters. glue: whether it needs spray first.
-export const MARKS = {
+const MARKS = {
   dust: 'mix(step(.5, fract((q.x + q.y) * .5)), mod(floor(q.x) + floor(q.y), 2.), step(.45, glue))',
   crumbs: '1. - step(.34, length(fract(q) - .5))',
   grime: 'step(.5, fract(q.y * .5 + .2 * sin(q.x * 1.5)))',
   cobwebs: 'step(.5, fract(q.y * .5 + abs(fract(q.x * .5) - .5)))',
 }
+// The same for a shader, in ink on paper.
+export const inked = (mark) => `vec3 mark = mix(vec3(.05, .02, .1), vec3(1., .98, .92), ${MARKS[mark]});`
 const EVERYWHERE = 99 // farther than any surface is wide
 const DRIES = 9 // seconds
 
@@ -113,7 +115,7 @@ export function createFilth({ width, height }, geometry, { fog = false, crumbs =
           diffuseColor.a = max(diffuseColor.a, found * .95);
           vec2 q = at * 16.;
           float marked = smoothstep(.03, .16, near) * uPlain * (uSweep < 0. ? 1. : 0.) * (1. - found);
-          vec3 mark = mix(vec3(.05, .02, .1), vec3(1., .98, .92), ${MARKS[mark]});
+          ${inked(mark)}
           diffuseColor.a = max(diffuseColor.a, marked * .92);
           // Dirt you couldn't see until a moment ago, spreading out from the middle.
           float outward = distance(at, uSize * .5);

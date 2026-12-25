@@ -175,12 +175,12 @@ export function createScreen({ settings, calm, onStart, onStartOver, onSetting, 
       who.textContent = line.speaker.name
       words.textContent = line.text.slice(0, line.shown)
     },
-    // What the menu says. saves: whether this browser remembers progress. fresh: there's none to lose yet.
     // For somebody who just got here, only the keys he needs, and not a word about a story.
     novice(is) {
       find('watch').hidden = is
       find('keys').classList.toggle('few', is)
     },
+    // What the menu says. saves: whether this browser remembers progress. fresh: there's none to lose yet. invited: by a friend's link.
     menuWords({ title, blurb, go, saves, fresh, invited = false }) {
       find('menu').toggleAttribute('data-invited', invited)
       find('title').textContent = title

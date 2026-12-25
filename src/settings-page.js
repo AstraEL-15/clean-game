@@ -15,7 +15,7 @@ const WHY = {
 const SMALLEST = [640, 400] // the smallest window everything fits in
 
 // Every kbd on the page, now and later, says the key he picked.
-export function nameKeys(keys) {
+function nameKeys(keys) {
   const name = (kbd) => {
     const now = keys.says((kbd.dataset.was ??= kbd.textContent))
     if (kbd.textContent !== now) kbd.textContent = now
@@ -39,7 +39,10 @@ let wanted = 1
 export function sizeText(much = wanted) {
   wanted = much
   const now = Math.max(1, Math.min(wanted, innerWidth / SMALLEST[0], innerHeight / SMALLEST[1]))
-  if (!rules.length) for (const sheet of document.styleSheets) for (const rule of sheet.href ? [] : sheet.cssRules) if (rule.media && /\d+px/.test(rule.media.mediaText)) rules.push({ rule, was: rule.media.mediaText })
+  if (!rules.length) {
+    const own = [...document.styleSheets].filter(({ href }) => !href).flatMap(({ cssRules }) => [...cssRules])
+    for (const rule of own) if (/\d+px/.test(rule.media?.mediaText)) rules.push({ rule, was: rule.media.mediaText })
+  }
   for (const { rule, was } of rules) rule.media.mediaText = was.replace(/([\d.]+)px/g, (_, wide) => `${Math.round(wide * now)}px`)
   document.documentElement.style.setProperty('--text', now)
 }
@@ -49,9 +52,10 @@ addEventListener('resize', () => sizeText())
 export function createSettingsPage({ keys, onKeys, keep }) {
   const page = find('settings')
   const rename = nameKeys(keys)
-  let waits = null // the key he's changing: { id, button }
+  let waits = null // the id of the key he's changing
   let novice = false
 
+  const buttonOf = (id) => find('keylist').children[keys.list().findIndex((each) => each.id === id)]
   const says = (words, bad = false) => {
     find('codewords').textContent = words
     find('codewords').classList.toggle('bad', bad)
@@ -64,11 +68,11 @@ export function createSettingsPage({ keys, onKeys, keep }) {
       button.setAttribute('aria-label', `${words}: ${label}. Press to change`)
       button.addEventListener('click', () => {
         draw()
-        const now = [...find('keylist').children][keys.list().findIndex((each) => each.id === id)]
+        const now = buttonOf(id)
         now.classList.add('waits')
         now.firstChild.textContent = '...'
         now.focus()
-        waits = { id }
+        waits = id
         find('keywords').textContent = `Press a key for "${words}". Esc leaves it the way it is`
       })
       return button
@@ -87,13 +91,13 @@ export function createSettingsPage({ keys, onKeys, keep }) {
     if (!waits) return
     event.preventDefault()
     event.stopImmediatePropagation()
-    const { id } = waits
+    const id = waits
     if (event.code === 'Escape') return changed('')
     const done = keys.set(id, event.code, event.key)
     if (!done) return void (find('keywords').textContent = 'That one belongs to your computer. Try another key')
     const other = done.swapped && keys.list().find((each) => each.id === done.swapped)
     changed(other ? `They swapped: "${other.words}" is ${other.label} now` : 'Done')
-    find('keylist').children[keys.list().findIndex((each) => each.id === id)]?.focus()
+    buttonOf(id)?.focus()
   }, true)
 
   find('settle').addEventListener('click', () => {
