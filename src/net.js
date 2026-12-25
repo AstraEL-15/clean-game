@@ -33,7 +33,6 @@ export function openDoor({ code, id, hosting, onMeets, onLoses, onHears, onTroub
   let sockets = () => ({})
   const voices = new Map() // by id, his own too: what everybody says into a microphone
   const wants = (them) => hosting !== them.hosting // guests only talk to the inviter
-  const best = (who) => ways.get(who)?.[0]
 
   function found(who, way) {
     if (closed) return
@@ -151,10 +150,7 @@ export function openDoor({ code, id, hosting, onMeets, onLoses, onHears, onTroub
   }, 1000)
 
   return {
-    send: (who, raw, fast) => best(who)?.put(raw, fast),
-    // Which way they came: 'tab' or 'net'.
-    how: (who) => best(who)?.how ?? null,
-    room: () => room,
+    send: (who, raw, fast) => ways.get(who)?.[0].put(raw, fast),
     // His own microphone, or null to close it.
     voice(stream) {
       shuts(id)

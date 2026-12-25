@@ -107,6 +107,26 @@ function somebody(name, look) {
   let points = null // { at, left }
   let puffs = 0
   let shown = ''
+
+  // He lies there however he lies there. His arms and legs hang wherever down is.
+  function lie(dt, [x, y, z, yaw, pitch, , , rx, ry, rz], time) {
+    lies.set(rx, ry, rz, Math.sqrt(Math.max(0, 1 - rx * rx - ry * ry - rz * rz)))
+    if (wasLimp) him.quaternion.slerp(lies, 1 - Math.exp(-14 * dt))
+    else him.quaternion.copy(lies)
+    him.position.lerp(goal.set(x, y, z).sub(falls.set(0, 0.72, 0).applyQuaternion(him.quaternion)), wasLimp ? 1 - Math.exp(-14 * dt) : 1)
+    wasLimp = true
+    him.updateMatrixWorld()
+    falls.set(0, -1, 0).applyQuaternion(lies.copy(him.quaternion).invert())
+    him.hands.forEach((each, i) => each.set((i ? 1 : -1) * 0.3, 0.86, 0).addScaledVector(falls, 0.42 + 0.05 * Math.sin(time * 5 + i)))
+    him.feet.forEach((each, i) => each.set((i ? 1 : -1) * 0.15, 0.12, 0).addScaledVector(falls, 0.16))
+    him.look.set(x - Math.sin(yaw) * Math.cos(pitch) * 4, y + Math.sin(pitch) * 4, z - Math.cos(yaw) * Math.cos(pitch) * 4)
+    him.smile = -0.4
+    him.curl = 0
+    for (const part of [rag, bottle.bottle, pole.lance, load, vacuum?.root, duster?.root]) if (part) part.visible = false
+    him.update(dt, time)
+    tag.sprite.position.set(x, y + 1.3, z)
+  }
+
   return {
     root, him,
     // Where he holds something small.
@@ -137,29 +157,9 @@ function somebody(name, look) {
       const speed = Math.hypot(him.position.x - before.x, him.position.z - before.z) / Math.max(dt, 0.001)
       turn += Math.atan2(Math.sin(yaw - turn), Math.cos(yaw - turn)) * (1 - Math.exp(-12 * dt))
       him.rest()
-      const limp = is('limp') && Number.isFinite(rx)
-      // He lies there however he lies there. His arms and legs hang wherever down is.
-      if (limp) {
-        lies.set(rx, ry, rz, Math.sqrt(Math.max(0, 1 - rx * rx - ry * ry - rz * rz)))
-        if (wasLimp) him.quaternion.slerp(lies, 1 - Math.exp(-14 * dt))
-        else him.quaternion.copy(lies)
-        him.position.lerp(goal.set(x, y, z).sub(falls.set(0, 0.72, 0).applyQuaternion(him.quaternion)), wasLimp ? 1 - Math.exp(-14 * dt) : 1)
-        wasLimp = true
-        him.updateMatrixWorld()
-        falls.set(0, -1, 0).applyQuaternion(lies.copy(him.quaternion).invert())
-        him.hands.forEach((hand, i) => hand.set((i ? 1 : -1) * 0.3, 0.86, 0).addScaledVector(falls, 0.42 + 0.05 * Math.sin(time * 5 + i)))
-        him.feet.forEach((foot, i) => foot.set((i ? 1 : -1) * 0.15, 0.12, 0).addScaledVector(falls, 0.16))
-        him.look.set(x - Math.sin(yaw) * Math.cos(pitch) * 4, y + Math.sin(pitch) * 4, z - Math.cos(yaw) * Math.cos(pitch) * 4)
-        him.open = talking
-        him.smile = -0.4
-        him.curl = 0
-        for (const part of [rag, bottle.bottle, pole.lance, load]) part.visible = false
-        for (const made of [vacuum, duster]) if (made) made.root.visible = false
-        him.update(dt, time)
-        tag.sprite.position.set(x, y + 1.3, z)
-        if (status !== shown) tag.draw((shown = status))
-        return
-      }
+      him.open = talking
+      if (status !== shown) tag.draw((shown = status))
+      if (is('limp') && Number.isFinite(rx)) return lie(dt, pose, time)
       if (wasLimp) him.quaternion.identity()
       wasLimp = false
       him.rotation.y = turn + Math.PI
@@ -173,7 +173,6 @@ function somebody(name, look) {
       if (is('sways') && !calm) him.body.rotation.z += Math.sin(time * 1.9) * 0.13 + Math.sin(time * 3.1) * 0.06
       him.updateMatrixWorld()
       him.look.set(x - Math.sin(yaw) * Math.cos(pitch) * 4, y + 1.36 + Math.sin(pitch) * 4, z - Math.cos(yaw) * Math.cos(pitch) * 4)
-      him.open = talking
       him.sleep = is('away') ? 0.85 : 0
 
       const tool = TOOLS[held]
@@ -226,7 +225,6 @@ function somebody(name, look) {
       }
       him.update(dt, time)
       tag.sprite.position.copy(him.position).setY(him.position.y + (is('slides') ? 1.05 : 2.42) + (calm ? 0 : Math.sin(time * 1.8) * 0.012))
-      if (status !== shown) tag.draw((shown = status))
     },
   }
 }

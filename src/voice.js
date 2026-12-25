@@ -6,7 +6,7 @@ const SOON = 0.07 // seconds until a change is through, so nothing clicks
 // sound: from createSound().
 export function createVoices(sound) {
   const all = new Map() // by friend
-  let ways = null // { audio, out, echo, back }
+  let ways = null // { audio, out, echo, slap, back }
   let ringing = ''
 
   function start() {
@@ -71,11 +71,7 @@ export function createVoices(sound) {
       near.gain.value = 0
       source.connect(edge).connect(near).connect(side).connect(out)
       near.connect(slap)
-      all.set(id, { element, source, edge, near, side, speaks: listenAt(source), arrives: listenAt(near), level: 0, volume: was?.volume ?? 1 })
-    },
-    volume(id, much) {
-      const one = all.get(id)
-      if (one) one.volume = much
+      all.set(id, { element, source, edge, near, side, speaks: listenAt(source), arrives: listenAt(near), level: 0 })
     },
     // place: where he is. each: [{ id, away, walls, here, side, volume }]. side: -1 is all the way left, 1 is right.
     update(dt, place, each) {
@@ -97,6 +93,5 @@ export function createVoices(sound) {
     level: (id) => all.get(id)?.level ?? 0,
     // How loud somebody is by the time it gets to his ears, for measuring.
     arrives: (id) => (all.has(id) ? loudnessOf(all.get(id).arrives) : null),
-    get size() { return all.size },
   }
 }

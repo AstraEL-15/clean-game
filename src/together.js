@@ -14,6 +14,7 @@ import { createMic } from './voices.js'
 
 const APART = 0.9 // meters between two of them, or somebody's nose is in the picture
 const round = (value) => Math.round(value * 1000) / 1000
+const TELL_THEM = 'Tell a friend this code. They can come in whenever they like'
 const pick = (lines) => lines[Math.floor(Math.random() * lines.length)]
 
 // game: see main.js. scene: what comes along from place to place. wordsFor(place): what somewhere is called.
@@ -59,15 +60,19 @@ export function createTogether({ game, scene, records, wordsFor, begin, packs, h
   let folkTold = '' // and what the others heard about that last
   let retell = 0
 
+  const on = () => Boolean(crew) && !crew.over()
+  const mates = () => crew?.friends() ?? []
+  const does = (pose, what) => Boolean(pose && pose[6] & DOES[what]) // see pose() below
+  const volumeOf = (friend) => talks.volume?.[nameFor(friend)] ?? 1
   const nameFor = (friend) => {
-    if (!names.has(friend)) names.set(friend, called(crew?.friends().find((each) => each.id === friend)?.card.look, [nameOf(look), ...names.values()]))
+    if (!names.has(friend)) names.set(friend, called(mates().find((each) => each.id === friend)?.card.look, [nameOf(look), ...names.values()]))
     return names.get(friend)
   }
   const about = (lines, friend, more = '') => (Array.isArray(lines) ? pick(lines) : lines).replace('NAME', nameFor(friend)) + more
   // A link only helps if this page is somewhere a friend can open it.
   const link = () => (/^https?:$/.test(location.protocol) && !['localhost', '127.0.0.1'].includes(location.hostname) && window.top === window ? `${location.origin}${location.pathname}#crew=${code}` : code)
-  const state = () => (!door ? 'alone' : hosting ? 'hosting' : crew?.friends().length ? 'guest' : 'knocking')
-  const show = () => panel.show({ state: state(), code, link: link() === code ? '' : link(), words, bad, crew: (crew?.friends() ?? []).map((each) => ({ id: each.id, name: nameFor(each.id), where: each.wobbly ? 'has a bad line' : `is ${whereIs(each.place, wordsFor(each.place), game.at())}` })) })
+  const state = () => (!door ? 'alone' : hosting ? 'hosting' : mates().length ? 'guest' : 'knocking')
+  const show = () => panel.show({ state: state(), code, link: link() === code ? '' : link(), words, bad, crew: mates().map((each) => ({ id: each.id, name: nameFor(each.id), where: each.wobbly ? 'has a bad line' : `is ${whereIs(each.place, wordsFor(each.place), game.at())}` })) })
   function says(what, wrong = false) {
     words = what
     bad = wrong
@@ -115,7 +120,7 @@ export function createTogether({ game, scene, records, wordsFor, begin, packs, h
     if (door) return
     code = readCode(wanted) ?? newCode()
     opens(true)
-    says('Tell a friend this code. They can come in whenever they like')
+    says(TELL_THEM)
   }
   function join(text) {
     if (door) return
@@ -165,7 +170,7 @@ export function createTogether({ game, scene, records, wordsFor, begin, packs, h
     panel.mic(mic.state())
   }
   function talkKey(down) {
-    if (!crew?.friends().length && !ear) return
+    if (!mates().length && !ear) return
     if (!down) {
       if (!mic.holds) return
       mic.release()
@@ -187,8 +192,7 @@ export function createTogether({ game, scene, records, wordsFor, begin, packs, h
       talks.volume = { ...talks.volume, [nameFor(friend)]: much }
       memory.write('voice', talks)
     },
-    volumeOf: (friend) => talks.volume?.[nameFor(friend)] ?? 1,
-    invite, join, leave, link,
+    volumeOf, invite, join, leave, link,
     sendHome: (friend) => crew?.sendHome(friend),
     look: wear,
   })
@@ -216,7 +220,7 @@ export function createTogether({ game, scene, records, wordsFor, begin, packs, h
           setTimeout(() => crew && mic.state() === 'off' && screen.hint('Want to talk to each other? <kbd>M</kbd> asks for your microphone. Only your crew hears it, and nothing is recorded', 14), 7500)
         }
         panel.mic(mic.state())
-        says(hosting ? 'Tell a friend this code. They can come in whenever they like' : '')
+        says(hosting ? TELL_THEM : '')
       } else if (type === 'left') {
         screen.hint(about(LEFT[event.why] ?? LEFT.home, who), 7)
         sound.sploort()
@@ -285,20 +289,29 @@ export function createTogether({ game, scene, records, wordsFor, begin, packs, h
     const { body, look: { yaw, pitch }, sliding } = clean
     const session = game.session()
     const busy = session.emergency(session.chosen())?.underway
-    const does = (reach ? DOES.reaches : 0) | (session.held() || game.home().holding ? DOES.carries : 0) | (session.carryingBin() ? DOES.hauls : 0) | (session.end() !== null ? DOES.lifts : 0) | (sliding ? DOES.slides : 0) | (game.flop?.down ? DOES.limp : 0) | (game.flop?.unsteady(session.soap().left) > 0.3 ? DOES.sways : 0) | (busy ? DOES.busy : 0) | (free ? 0 : DOES.away) | (session.bare() ? DOES.bare : 0)
+    const all = (reach ? DOES.reaches : 0)
+      | (session.held() || game.home().holding ? DOES.carries : 0)
+      | (session.carryingBin() ? DOES.hauls : 0)
+      | (session.end() !== null ? DOES.lifts : 0)
+      | (sliding ? DOES.slides : 0)
+      | (game.flop?.down ? DOES.limp : 0)
+      | (game.flop?.unsteady(session.soap().left) > 0.3 ? DOES.sways : 0)
+      | (busy ? DOES.busy : 0)
+      | (free ? 0 : DOES.away)
+      | (session.bare() ? DOES.bare : 0)
     const lies = game.flop?.down ? game.flop.lies() : null
-    if (lies) return [...lies.slice(0, 3), yaw, pitch].map(round).concat(-1, does, lies.slice(3).map(round))
-    return [body.x, body.y, body.z, yaw, pitch].map(round).concat(TOOLS.indexOf(tool), does, reach ? [reach.x, reach.y, reach.z].map(round) : [])
+    if (lies) return [...lies.slice(0, 3), yaw, pitch].map(round).concat(-1, all, lies.slice(3).map(round))
+    return [body.x, body.y, body.z, yaw, pitch].map(round).concat(TOOLS.indexOf(tool), all, reach ? [reach.x, reach.y, reach.z].map(round) : [])
   }
 
   return {
-    get on() { return Boolean(crew) && !crew.over() },
+    get on() { return on() },
     // Whether he's in somebody else's town, so nothing of that goes into his own.
     get guest() { return Boolean(own) },
-    get friends() { return crew?.friends() ?? [] },
+    get friends() { return mates() },
     get here() { return crew?.here() ?? [] },
     // Whether anybody is in the middle of something the morning should wait for.
-    get waits() { return (crew?.friends() ?? []).some(({ pose: is }) => is && is[6] & DOES.busy) },
+    get waits() { return mates().some(({ pose: is }) => does(is, 'busy')) },
     own: () => own,
     // Something got finished while he was there. If he had got that far at home, it's finished there too. Says so once.
     brings(event, place, record) {
@@ -315,25 +328,24 @@ export function createTogether({ game, scene, records, wordsFor, begin, packs, h
     get waving() { return time - (waved.get(id) ?? -9) < 0.3 },
     nameFor,
     // Who's lying around in here: { who, name, at }.
-    limp: () => (crew && !crew.over() ? crew.here().filter(({ pose: is }) => is && is[6] & DOES.limp).map(({ id: who, pose: is }) => ({ who, name: nameFor(who), at: aside.clone().set(is[0], is[1], is[2]) })) : []),
-    tell: (what, more) => crew && !crew.over() && crew.show(what, more),
+    limp: () => (on() ? crew.here().filter(({ pose: is }) => does(is, 'limp')).map(({ id: who, pose: is }) => ({ who, name: nameFor(who), at: aside.clone().set(is[0], is[1], is[2]) })) : []),
+    tell: (what, more) => on() && crew.show(what, more),
     // Where everybody else in here stands, by who they are: { id: [x, z] }.
-    spots: () => (crew && !crew.over() ? Object.fromEntries(crew.here().filter(({ pose: is }) => is).map(({ id: who, pose: is }) => [who, [is[0], is[2]]])) : {}),
+    spots: () => (on() ? Object.fromEntries(crew.here().filter(({ pose: is }) => is).map(({ id: who, pose: is }) => [who, [is[0], is[2]]])) : {}),
     invite, join, leave, talkKey, voices, mic,
-    code: () => code,
     crew: () => crew,
     body: (who) => friends.get(who),
     // He's somewhere else now, with a fresh session.
     entered(session, place) {
       folk = {}
-      if (crew && !crew.over()) crew.enter(session, place)
+      if (on()) crew.enter(session, place)
     },
     goes(to) {
-      if (crew && !crew.over()) crew.goes(to)
+      if (on()) crew.goes(to)
     },
     // Whether the next place is ready for him. If it is, that's what records say from now on.
     ready() {
-      if (!crew || crew.over()) return true
+      if (!on()) return true
       const came = crew.arrival()
       if (!came) return false
       records[came.place] = came.record ?? {}
@@ -341,7 +353,7 @@ export function createTogether({ game, scene, records, wordsFor, begin, packs, h
     },
     // What he takes along: what's his, and the town everybody shares.
     pockets(theirs) {
-      const came = crew && !crew.over() ? crew.arrival() : null
+      const came = on() ? crew.arrival() : null
       return came && !hosting ? { ...theirs, ...came.town } : null
     },
     bed: (on) => crew?.bed(on),
@@ -353,7 +365,7 @@ export function createTogether({ game, scene, records, wordsFor, begin, packs, h
       return null
     },
     wave() {
-      if (!crew?.friends().length) return screen.hint('Nobody to wave at. Invite a friend from the menu', 4)
+      if (!mates().length) return screen.hint('Nobody to wave at. Invite a friend from the menu', 4)
       crew.show('wave')
       sound.giggle(360)
       waved.set(id, time)
@@ -361,7 +373,7 @@ export function createTogether({ game, scene, records, wordsFor, begin, packs, h
       return true
     },
     point(at) {
-      if (!crew?.friends().length) return false
+      if (!mates().length) return false
       crew.show('point', [at.x, at.y, at.z].map(round))
       particles.stars(at, 6, 0.15)
       sound.pop()
@@ -386,32 +398,31 @@ export function createTogether({ game, scene, records, wordsFor, begin, packs, h
     draw(dt, { camera, calm }) {
       if (!crew) return
       time += dt
-      const mates = crew.friends().map((each) => ({ name: nameFor(each.id), color: SOAPS[readLook(each.card.look)[0]], where: each.wobbly ? 'has a bad line' : each.bed ? 'in bed' : whereIs(each.place, wordsFor(each.place), game.at()) }))
-      if (JSON.stringify(mates) !== shown) {
-        shown = JSON.stringify(mates)
-        panel.mates(mates)
+      const seen = mates().map((each) => ({ name: nameFor(each.id), color: SOAPS[readLook(each.card.look)[0]], where: each.wobbly ? 'has a bad line' : each.bed ? 'in bed' : whereIs(each.place, wordsFor(each.place), game.at()) }))
+      if (shown !== (shown = JSON.stringify(seen))) {
+        panel.mates(seen)
         show()
       }
       // Nobody stands inside anybody else. They slide off each other, like soap does.
       for (const { id: who, pose: is } of crew.here()) {
         if (!is) continue
         aside.set(clean.body.x - is[0], 0, clean.body.z - is[2])
-        const far = aside.length()
-        if (far > APART || Math.abs(clean.body.y - is[1]) > 1) continue
-        if (far < 0.02) aside.set(who < id ? 1 : -1, 0, 0.3)
-        clean.drift(aside.normalize(), (APART - far) * 7 * dt)
+        const gap = aside.length()
+        if (gap > APART || Math.abs(clean.body.y - is[1]) > 1) continue
+        if (gap < 0.02) aside.set(who < id ? 1 : -1, 0, 0.3)
+        clean.drift(aside.normalize(), (APART - gap) * 7 * dt)
       }
-      const here = crew.here().map((each) => ({ id: each.id, name: nameFor(each.id), look: each.card.look, pose: each.pose, talking: voices.level(each.id), status: each.wobbly ? 'bad line...' : each.pose && each.pose[6] & DOES.away ? 'on a tea break' : each.bed ? 'zzz...' : '' }))
+      const here = crew.here().map((each) => ({ id: each.id, name: nameFor(each.id), look: each.card.look, pose: each.pose, talking: voices.level(each.id), status: each.wobbly ? 'bad line...' : does(each.pose, 'away') ? 'on a tea break' : each.bed ? 'zzz...' : '' }))
       friends.update(dt, here, { time, calm, camera, particles })
       if (ear) panel.loud(mic.open() ? ear.level() : 0)
       if ((listens -= dt) < 0) {
         listens = 0.1
-        far = crew.friends().map(({ id: who, pose: is, place }) => {
+        far = mates().map(({ id: who, pose: is, place }) => {
           if (!is || place !== game.at()) return { id: who, away: 99, walls: 0, here: false, side: 0, volume: 1 }
           aside.set(is[0], is[1] + 1.35, is[2])
           const walls = wallsTo(aside)
           const away = aside.distanceTo(camera.position)
-          return { id: who, away, walls, here: true, side: (away > 0.2 ? aside.sub(camera.position).normalize().dot(ears.set(1, 0, 0).applyQuaternion(camera.quaternion)) : 0), volume: talks.volume?.[nameFor(who)] ?? 1 }
+          return { id: who, away, walls, here: true, side: (away > 0.2 ? aside.sub(camera.position).normalize().dot(ears.set(1, 0, 0).applyQuaternion(camera.quaternion)) : 0), volume: volumeOf(who) }
         })
       }
       voices.update(dt, game.at(), far)

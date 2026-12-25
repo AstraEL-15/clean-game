@@ -15,11 +15,12 @@ const PATIENCE = 4 // seconds until somebody else's copy has to do
 // What counts for everybody, wherever they are. Anything else only matters to whoever is in the same place.
 const TOWNWIDE = new Set(['settled', 'accept', 'party', 'note', 'bless', 'find', 'out', 'met', 'soaped', 'cameBy', 'rings', 'missed', 'answer', 'dawn', 'slept', 'wake', 'over', 'beaten'])
 
+// What somebody has with them that matters to the others: how good they are, and the tools they share.
+const brings = ({ practice, kept }) => ({ practice, kept })
+
 // id: what this computer is called. host: the inviter's, which can be the same one. card: what the others may know about him: { name, look, practice, kept }.
 // send(to, raw, fast): puts something on the wire.
 // pack(): the place he's in, for somebody who comes in. recordOf(place): what the inviter remembers of a place nobody is in.
-// What somebody has with them that matters to the others: how good they are, and the tools they share.
-const brings = ({ practice, kept }) => ({ practice, kept })
 export function createCrew({ id, host, card, send, pack, recordOf = () => null }) {
   const hosting = id === host
   const lines = new Map() // by name: the computers this one talks to
@@ -118,10 +119,10 @@ export function createCrew({ id, host, card, send, pack, recordOf = () => null }
   // Two of them can only compare when both know exactly the same.
   const level = (theirs) => Object.entries(theirs).every(([who, count]) => (who === id ? mine : counts.get(who) ?? 0) === count) && !session.hasDeeds()
   function check() {
-    const [about, town] = [session.checkup(id), hosting]
-    const { town: book, ...rest } = about
-    if (runs(place) === id) say({ is: 'check', from: id, at: place, seen: seen(), about: town ? about : rest })
-    else if (town) say({ is: 'check', from: id, at: null, seen: seen(), about: { town: book } })
+    const about = session.checkup(id)
+    const { town, ...here } = about
+    if (runs(place) === id) say({ is: 'check', from: id, at: place, seen: seen(), about: hosting ? about : here })
+    else if (hosting) say({ is: 'check', from: id, at: null, seen: seen(), about: { town } })
   }
   function checked({ from, at, seen: theirs, about }) {
     if (!session || !level(theirs)) return

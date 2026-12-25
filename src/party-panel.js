@@ -11,8 +11,9 @@ const MIC = {
   holding: '<b>Nobody can hear you.</b> Hold <kbd>M</kbd> to talk',
 }
 const find = (id) => document.getElementById(id)
+const css = (color) => `#${color.toString(16).padStart(6, '0')}`
 
-// on: { invite, join(text), leave, look(look), sendHome(id), copy }.
+// on: { invite, join(text), leave, link(), look(look), sendHome(id), hold(on), volume(id, much), volumeOf(id) }.
 export function createPanel(on) {
   const panel = find('crew')
   let look = [0, 0, 0]
@@ -32,14 +33,14 @@ export function createPanel(on) {
   }
   const mark = () => [0, 1, 2].forEach((i) => [...panel.querySelector(`[data-pick="${i}"]`).children].forEach((one, k) => one.setAttribute('aria-pressed', String(look[i] === k))))
   row(SOAPS, 0, (one, color) => {
-    one.style.background = `#${color.toString(16).padStart(6, '0')}`
+    one.style.background = css(color)
     one.setAttribute('aria-label', 'Soap color')
     one.classList.add('round')
   })
   row(FOAMS, 1, (one, name) => (one.textContent = name))
   row(SCENTS, 2, (one, { name, puff }) => {
     one.textContent = name
-    one.style.background = `#${puff.toString(16).padStart(6, '0')}`
+    one.style.background = css(puff)
   })
   find('friends').addEventListener('click', () => {
     panel.hidden = !panel.hidden
@@ -57,7 +58,7 @@ export function createPanel(on) {
     setTimeout(() => (find('copy').textContent = 'Copy it'), 1800)
   })
   find('hold').addEventListener('change', () => on.hold(find('hold').checked))
-  for (const box of [find('code')]) box.addEventListener('keydown', (event) => event.stopPropagation())
+  find('code').addEventListener('keydown', (event) => event.stopPropagation())
 
   return {
     open: () => (panel.hidden = false),
@@ -77,11 +78,11 @@ export function createPanel(on) {
     mates(all) {
       find('mic').hidden = !all.length
       find('mates').replaceChildren(...all.map(({ name, color, where }) => {
-      const one = document.createElement('li')
-      const dot = document.createElement('i')
-      dot.style.background = `#${color.toString(16).padStart(6, '0')}`
-      one.append(dot, Object.assign(document.createElement('b'), { textContent: name }), ` ${where}`)
-      return one
+        const one = document.createElement('li')
+        const dot = document.createElement('i')
+        dot.style.background = css(color)
+        one.append(dot, Object.assign(document.createElement('b'), { textContent: name }), ` ${where}`)
+        return one
       }))
     },
     // state: 'alone', 'knocking', 'hosting' or 'guest'. crew: [{ id, name, where }]. words: what's going on, and bad if that's no good.

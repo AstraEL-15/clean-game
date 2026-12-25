@@ -2114,7 +2114,7 @@ function tick(dt) {
     place.update(dt, { lookAt: world.lookAt, camera, calm, nozzle })
   }
   home.update(dt, { calm, helper, job, lookAt: world.lookAt, mouth, stuffed, things, time, weary })
-  together.draw(dt, { camera, calm, mouth })
+  together.draw(dt, { camera, calm })
   binNews = Math.max(0, binNews - dt)
   const over = (someone) => pointAt.copy(someone.center).setY(someone.top)
   const pointing = !free() ? null
