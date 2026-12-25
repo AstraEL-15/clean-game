@@ -33,6 +33,7 @@ export function block(w, h, d, edge) {
   return list
 }
 
+const share = (value) => Math.min(1, Math.max(0, value))
 const parts = (hex) => [16, 8, 0].map((shift) => ((hex >> shift) & 255) / 255)
 // How much a color shouts, from 0 to 1.
 export function loudness(hex) {
@@ -46,18 +47,18 @@ export function quiet(hex) {
   const gray = all[0] * 0.3 + all[1] * 0.55 + all[2] * 0.15
   const keeps = Math.min(0.74, LOUDEST / (loudness(hex) || 1))
   const pale = gray * 0.8 + 0.2 * Math.max(...all) // or dark colors would turn to mud
-  return all.reduce((sum, value) => sum * 256 + Math.round(255 * Math.min(1, Math.max(0, pale + (value - gray) * keeps))), 0)
+  return all.reduce((sum, value) => sum * 256 + Math.round(255 * share(pale + (value - gray) * keeps)), 0)
 }
 
 // What the height does to a color. up: 0 at its foot, 1 at the top. Times red, green and blue.
 export function shade(up) {
-  const k = Math.min(1, Math.max(0, up))
+  const k = share(up)
   return [0.78 + 0.28 * k, 0.77 + 0.26 * k, 0.9 + 0.11 * k]
 }
 
 // The street that has the new look already. z: how far south. 1 is new, 0 is old.
 export const NEW = { from: -18, to: -13 }
 export function fresh(z) {
-  const k = Math.min(1, Math.max(0, (NEW.to - z) / (NEW.to - NEW.from)))
+  const k = share((NEW.to - z) / (NEW.to - NEW.from))
   return k * k * (3 - 2 * k)
 }

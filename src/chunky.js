@@ -62,9 +62,8 @@ const chunkyShape = {
   },
   ConeGeometry: (geometry, bounds) => into(new THREE.ConeGeometry(1, 1, 7), bounds),
   TorusGeometry({ parameters: { radius, tube, arc } }, bounds) {
-    const simple = new THREE.TorusGeometry(radius, tube, 5, Math.max(4, Math.round((radius > 1 ? 12 : 8) * (arc / 6.283))), arc)
     if (Math.abs(bounds[0][2] - 2 * tube) > 0.02) return null
-    return into(simple, bounds)
+    return into(new THREE.TorusGeometry(radius, tube, 5, Math.max(4, Math.round((radius > 1 ? 12 : 8) * (arc / 6.283))), arc), bounds)
   },
   CircleGeometry(geometry, bounds) {
     return geometry.parameters.thetaLength < 6 || bounds[0][2] > 0.01 ? null : new THREE.CircleGeometry(geometry.parameters.radius, 8, Math.PI / 8).translate(...bounds[1])
@@ -129,8 +128,9 @@ export function chunky(root, { walls = new Map(), bend = 0.012 } = {}) {
       if (child.isInstancedMesh || !child.isMesh || !child.material.isMeshToonMaterial) continue
       const m = child.material
       const plain = walls.get(m)
-      if (plain === undefined && (m.map || m.transparent || m.vertexColors || !PLAIN.test(m.customProgramCacheKey()))) continue
-      const night = PLAIN.exec(m.customProgramCacheKey())?.[1] === '-1'
+      const recipe = PLAIN.exec(m.customProgramCacheKey())
+      if (plain === undefined && (m.map || m.transparent || m.vertexColors || !recipe)) continue
+      const night = recipe?.[1] === '-1'
       const hex = plain ?? m.color.getHex()
       const geometry = crooked(flatten(child.geometry), bend)
       const { position } = geometry.attributes
