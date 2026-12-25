@@ -13,7 +13,7 @@ const houses = { aunt: { bonus: 50, treasure: 'pearl' }, uncle: { bonus: 60, tre
 const PLACES = {
   aunt: { surfaces: [surface('table'), surface('shelf'), surface('rug', { problem: 'attic', mess: 'crumbs' })], things: [{ id: 'sock', goes: 'basket', at: [0, 0, 0] }], room, job: { id: 'aunt', pays: 45, lends: [], tasks: ['table', 'shelf'] } },
   uncle: { surfaces: [surface('desk')], things: [], room, job: { id: 'uncle', pays: 30, lends: [], tasks: ['desk'] } },
-  shed: { surfaces: [surface('floor', { mess: 'crumbs' })], things: [], room, tools: [] },
+  shed: { surfaces: [surface('floor', { mess: 'crumbs' })], things: [], room, tools: [], folks: { floorunder: { chats: { small: [], paid: [] }, words: [], power: { name: 'Belly Slide', slides: true } } } },
   attic: { surfaces: [surface('beam', { mess: 'crumbs' })], things: [], room, tools: [] },
   town: { surfaces: [], things: [], room: { ...room, street: true } },
 }
@@ -102,6 +102,21 @@ test('three of them clean one house over a slow line that loses a quarter of eve
   assert.deepEqual(all.map((each) => each.session.jobs().aunt), ['done', 'done', 'done'])
   assert.deepEqual(all.map((each) => each.session.money()), [45, 45, 45])
   assert.ok(network.sent > 100)
+})
+
+test('whoever slides over a floor on their belly, it is clean for everybody right away, and it stays that way', () => {
+  const pockets = { friends: { floorunder: { points: 10, best: true } } }
+  for (const slider of ['ellie', 'sam']) {
+    const { all: [ellie, sam], wait } = crew({ ellie: { at: 'shed', pockets }, sam: { at: 'shed', pockets } }, 'ellie', 'sam')
+    const { session } = [ellie, sam].find(({ id }) => id === slider)
+    assert.equal(session.slide({ surface: 'floor', from: [0, 0.3], to: [1, 0.3] }), true)
+    const cleaned = session.cleanliness('floor')
+    assert.ok(cleaned > 0.3 && cleaned < 0.95, `a wide strip: ${cleaned}`)
+    wait(0.4)
+    for (const { id, session: { cleanliness } } of [ellie, sam]) assert.ok(Math.abs(cleanliness('floor') - cleaned) < 1e-3, `${slider} slid, and ${id} sees ${cleanliness('floor')} instead of ${cleaned}`)
+    wait(9)
+    for (const { id, session: { cleanliness } } of [ellie, sam]) assert.ok(Math.abs(cleanliness('floor') - cleaned) < 1e-3, `${slider} slid, and later ${id} has ${cleanliness('floor')} instead of ${cleaned}`)
+  }
 })
 
 test('when somebody drops out nothing is lost, and what they were holding falls down', () => {

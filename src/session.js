@@ -416,6 +416,23 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
     if (underwater && tool === 'spray') soapy.add(surface)
     return { held, cleaned: (before - grid.left) / grid.fine ** 2 }
   }
+  // They slide over it on their belly, from one spot to another. Says how much that took off it, in square meters.
+  function slides(who, surface, from, to) {
+    const grid = grids.get(surface)
+    const before = grid.left
+    grid.note = null
+    const distance = Math.hypot(to[0] - from[0], to[1] - from[1])
+    const steps = Math.max(1, Math.ceil(distance / (BELLY.radius / 5)))
+    for (let step = 1; step <= steps; step++) press(grid, from[0] + ((to[0] - from[0]) * step) / steps, from[1] + ((to[1] - from[1]) * step) / steps, BELLY, (BELLY.perMeter * distance) / steps)
+    looksNew(surface, who)
+    return (before - grid.left) / grid.fine ** 2
+  }
+  // They sneeze at it: soap for everything within reach meters of a spot.
+  function soaps(who, surface, [x, y], reach) {
+    press(grids.get(surface), x, y, { radius: reach, touch: soak }, 1)
+    looksNew(surface, who)
+    if (underwater) soapy.add(surface)
+  }
   // Enough of it is gone, or somebody is talking about it.
   function checkOn(grid) {
     if (!grid.finished && nearlyDone(grid)) finish(grid)
@@ -430,6 +447,17 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
       const { cleaned } = rubs(who, surface, tool, special, from, to, dt, strength)
       if (grid.deep) boss.wiped(cleaned, stall)
       checkOn(grid)
+    },
+    slide(who, [surface, from, to]) {
+      const grid = grids.get(surface)
+      if (!grid || grid.finished) return
+      const cleaned = slides(who, surface, from, to)
+      if (grid.deep) boss.wiped(cleaned, stall)
+      checkOn(grid)
+    },
+    sneeze(who, [surface, spot, reach]) {
+      const grid = grids.get(surface)
+      if (grid && !grid.finished) soaps(who, surface, spot, reach)
     },
     finish(who, [surface]) {
       const grid = grids.get(surface)
@@ -625,26 +653,19 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
         if (!grid || grid.finished || !me.friendship.can('slides') || carries(who) || grid.up > BELLY.reachesUp) return false
         if (mustWait(grid.problem)) return false
         if (grid.problem) choose(grid.problem)
-        const before = grid.left
-        grid.note = null
-        const distance = Math.hypot(to[0] - from[0], to[1] - from[1])
-        const steps = Math.max(1, Math.ceil(distance / (BELLY.radius / 5)))
-        for (let step = 1; step <= steps; step++) press(grid, from[0] + ((to[0] - from[0]) * step) / steps, from[1] + ((to[1] - from[1]) * step) / steps, BELLY, (BELLY.perMeter * distance) / steps)
-        const cleaned = grid.left < before
-        looksNew(surface, who)
-        if (grid.deep) boss.wiped((before - grid.left) / grid.fine ** 2, stall)
-        if (nearlyDone(grid)) finish(grid)
-        speak(grid)
-        return cleaned
+        const cleaned = slides(who, surface, from, to)
+        did(who, 'slide', surface, short(from), short(to))
+        if (grid.deep) boss.wiped(cleaned, stall)
+        checkOn(grid)
+        return cleaned > 0
       },
 
       // He sneezes at a surface: soap for everything within reach meters of a spot. Says whether there was anything to soap.
-      sneeze(surface, [x, y], reach) {
+      sneeze(surface, spot, reach) {
         const grid = grids.get(surface)
         if (!grid || grid.finished || grid.mess !== TOOLS.spray.suits) return false
-        press(grid, x, y, { radius: reach, touch: soak }, 1)
-        looksNew(surface, who)
-        if (underwater) soapy.add(surface)
+        soaps(who, surface, spot, reach)
+        did(who, 'sneeze', surface, short(spot), reach)
         return true
       },
 

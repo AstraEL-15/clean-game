@@ -51,6 +51,21 @@ test('what one of them wipes off is gone at the other one\'s too, however strong
   assert.deepEqual(ellie.takeDeeds(), [], 'and nobody tells what they were told')
 })
 
+test('the soap from a sneeze is at the other one\'s too, and it still picks nothing', () => {
+  const { ellie, sam, tell } = two({ surfaces: [table({ sticky: () => true }), rug()] })
+  for (const [who, other, x] of [[ellie, sam, 0.2], [sam, ellie, 0.8]]) {
+    assert.equal(who.sneeze('table', [x, 0.5], 0.15), true)
+    assert.equal(other.foamAt('table', x, 0.5), 0, 'nobody told them yet')
+    tell()
+    assert.equal(other.foamAt('table', x, 0.5), who.foamAt('table', x, 0.5))
+    assert.ok(other.foamAt('table', x, 0.5) >= 0.3, 'enough to get something sticky off')
+    assert.deepEqual(other.scrubbed(), ['table'], 'so they know what to draw again')
+    assert.equal(other.chosen(), null)
+  }
+  assert.equal(ellie.foamAt('table', 0.5, 0.05), 0, 'only where it landed')
+  assert.equal(ellie.cleanliness('table'), 0, 'soap alone cleans nothing')
+})
+
 const job = { id: 'aunt', pays: 45, lends: [], tasks: ['table', 'laundry'] }
 const problems = [{ id: 'attic', house: 'aunt', pays: 25, tasks: ['rug'] }]
 const houses = { aunt: { bonus: 50, treasure: 'pearl', snack: 'popcorn' } }

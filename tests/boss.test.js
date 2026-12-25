@@ -278,3 +278,19 @@ test('a belly-slide through the juice counts too, but not on a clean street', ()
   assert.ok(game.boss().health < 1)
   assert.equal(watch(game, 0.1).some(({ type }) => type === 'finished'), false)
 })
+
+test('a friend\'s belly-slide hurts him just as much at everybody\'s computer', () => {
+  const folks = { floorunder: { chats: { small: [], paid: [] }, words: [], power: { name: 'Belly Slide', slides: true } } }
+  const [one, two] = [1, 2].map(() => town({ friends: { floorunder: { points: 10, best: true } } }, { folks }))
+  one.join('two'), two.join('one')
+  one.share(), two.share()
+  two.follows({ place: true }) // what he slices is decided at the first one
+  const tell = () => [[one, 'one', two], [two, 'two', one]].map(([from, name, to]) => [name, to, from.takeDeeds()]).forEach(([name, to, deeds]) => JSON.parse(JSON.stringify(deeds)).forEach((deed) => to.happened(name, deed)))
+  one.fight()
+  for (let i = 0; i < 720; i++) one.pass(1 / 60), two.pass(1 / 60), tell()
+  const before = one.boss().health
+  assert.equal(two.slide({ surface: STREET, from: [0.2, 1], to: [4.4, 1] }), true)
+  tell()
+  assert.ok(two.boss().health < before)
+  assert.ok(Math.abs(one.boss().health - two.boss().health) < 1e-3, `${one.boss().health} and ${two.boss().health}`)
+})
