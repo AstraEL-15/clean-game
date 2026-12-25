@@ -567,7 +567,6 @@ function firstSteps(dt, { walk, wiping }) {
 }
 // Friends share their tools, so what he can use changes as they come and go.
 let toolbox = ''
-const PATTERNS = '<b>Stripes</b>: rag. <b>Checks</b>: spray, then rag. <b>Dots</b>: vacuum. <b>Zigzag</b>: duster. <b>Waves</b>: power washer.'
 function sorts() {
   const now = session.tools()
   if (toolbox === (toolbox = now.join())) return
@@ -734,9 +733,7 @@ function play() {
 
 function letGo() {
   pressed = false
-  treats.putBack()
-  stopScrubbing()
-  keys.clear()
+  rests()
   sound.scrub(0, 0)
   sound.vacuum(false, 0)
   sound.washer(false, 0)
@@ -1068,48 +1065,55 @@ addEventListener('keydown', (event) => {
   if (trips.waiting && code === 'KeyE') return trips.getUp()
   if (event.repeat || trips.now || !code) return
   keys.add(code)
-  if (code === 'Space') {
+  const digit = /^Digit([1-9])$/.exec(code)?.[1]
+  if (!digit) return PRESSES[code]?.()
+  if (screen.wheel.open) return screen.wheel.pick(digit - 1) && treats.choose()
+  if (screen.asking) return screen.reply(digit - 1)
+  if (digit > 5) return
+  if (home.armful?.holding) home.armful.leave()
+  choose(TOOLS[digit - 1])
+})
+// What every other key does the moment it goes down. Walking only needs to know which ones are still down.
+const PRESSES = {
+  Space() {
     const how = flop.down ? flop.hop() : home.riding ? home.leap() : clean.hop()
     if (how) sound[how === 'flap' ? 'flap' : 'boing']()
-  }
-  if (screen.wheel.open && /^Digit[1-9]$/.test(code)) return screen.wheel.pick(code.at(-1) - 1) && treats.choose()
-  if (screen.asking && /^Digit[1-9]$/.test(code)) return screen.reply(code.at(-1) - 1)
-  if (/^Digit[1-5]$/.test(code)) {
-    if (home.armful?.holding) home.armful.leave()
-    choose(TOOLS[code.at(-1) - 1])
-  }
-  if (code === 'KeyC' && !flop.down) bellySlide()
-  if (code === 'KeyL') lieDown()
-  if (code === 'KeyE') useHand()
-  if (code === 'KeyF') treats.press()
-  if (code === 'KeyH' && !home.riding) highNote.use()
-  if (code === 'KeyG') serenade.sing()
-  if (code === 'KeyT') nose.tickle()
-  if (code === 'KeyV' && together.wave()) clean.cheer()
-  if (code === 'KeyX') pointOut()
-  if (code === 'KeyZ' && free() && !screen.talking) sidekick.call(gazeRay())
-  if (code === 'KeyB' && !screen.talking) blessing.use(houseOf(at), JOBS[houseOf(at)]?.place)
-  if (code === 'Tab') nextProblem()
-  if (code === 'KeyP') screen.talking && !onCall ? screen.hurry() : answer()
-  if (code === 'KeyQ' && home.ask) home.ask()
-  else if (code === 'KeyQ' && !home.ready()) screen.hint(home.words.meet, 6)
-  else if (code === 'KeyQ') {
-    const left = unfinished()
-    if (left.length) {
-      for (const id of left) home.chores[id].find()
-      home.seek?.()
-      sound.chime()
-      screen.hint([...new Set(left.map((id) => home.words.legend[id]))].join(' ') + (settings.plain ? `<br>${PATTERNS}` : ''), settings.plain ? 10 : 6)
-    } else screen.hint(home.words.nothing ?? 'Nothing left to find. The whole room is spotless.', 6)
-  }
-  if (code === 'KeyR' && together.friends.length) screen.hint('Messing it all up again? Not while your friends are cleaning it', 4)
-  else if (code === 'KeyR' && !screen.talking && home.mayMess()) {
-    stopScrubbing()
-    messUp()
-    save()
-    home.messAgain(mess)
-  }
-})
+  },
+  Tab: () => nextProblem(),
+  KeyB: () => screen.talking || blessing.use(houseOf(at), JOBS[houseOf(at)]?.place),
+  KeyC: () => flop.down || bellySlide(),
+  KeyE: () => useHand(),
+  KeyF: () => treats.press(),
+  KeyG: () => serenade.sing(),
+  KeyH: () => home.riding || highNote.use(),
+  KeyL: () => lieDown(),
+  KeyP: () => (screen.talking && !onCall ? screen.hurry() : answer()),
+  KeyQ: () => (home.ask ? home.ask() : seeks()),
+  KeyR: () => messAgain(),
+  KeyT: () => nose.tickle(),
+  KeyV: () => together.wave() && clean.cheer(),
+  KeyX: () => pointOut(),
+  KeyZ: () => free() && !screen.talking && sidekick.call(gazeRay()),
+}
+const PATTERNS = '<b>Stripes</b>: rag. <b>Checks</b>: spray, then rag. <b>Dots</b>: vacuum. <b>Zigzag</b>: duster. <b>Waves</b>: power washer.'
+// Where is the rest of it?
+function seeks() {
+  if (!home.ready()) return screen.hint(home.words.meet, 6)
+  const left = unfinished()
+  if (!left.length) return screen.hint(home.words.nothing ?? 'Nothing left to find. The whole room is spotless.', 6)
+  for (const id of left) home.chores[id].find()
+  home.seek?.()
+  sound.chime()
+  screen.hint([...new Set(left.map((id) => home.words.legend[id]))].join(' ') + (settings.plain ? `<br>${PATTERNS}` : ''), settings.plain ? 10 : 6)
+}
+function messAgain() {
+  if (together.friends.length) return screen.hint('Messing it all up again? Not while your friends are cleaning it', 4)
+  if (screen.talking || !home.mayMess()) return
+  stopScrubbing()
+  messUp()
+  save()
+  home.messAgain(mess)
+}
 // Shows the others where: whatever he's looking at.
 function pointOut() {
   const ray = gazeRay()
