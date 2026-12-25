@@ -2095,7 +2095,7 @@ function tick(dt) {
   const fallen = free() && !flop.down ? flop.before(ray) : null
   const rubs = pressed && tool === 'rag' && !session.bare() ? fallen : null
   flop.helps(dt, rubs)
-  sidekick.update(dt, { mouth, time, free: free() })
+  sidekick.update(dt, { mouth, free: free() })
   if (together.on) sorts()
   firstSteps(dt, { walk, wiping: Boolean(wipe) && speed > 0.05 })
   screen.sends(fallen ? rubs ? `Rubbing ${fallen.name}` : `Hold the mouse to rub ${fallen.name} back to life` : free() && !scrub.on && !flop.down ? sidekick.offer(ray, dt, Boolean(wipe) || hosing) : '')

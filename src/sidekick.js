@@ -19,6 +19,7 @@ const CORNERS = {
   family: { x: 1.72, y: UPSTAIRS, z: -4.3, turn: -1.2 },
 }
 const NAME = 'smidge'
+const STILL = { reach: 0, toward: [0, 0], hands: null } // his body, when he isn't doing anything
 
 // crew: whatever comes along from place to place. lookedAt(ray, reach): the dirt he points at. loose(ray, reach): the thing lying there.
 // inside(x, z, y): whether that's in a wall or in furniture. grab(thing): puts it into Clean's hand. friends(): who's here instead of him, by name.
@@ -58,6 +59,13 @@ export function createSidekick(game, { crew, lookedAt, loose, inside, grab, frie
     quiet = wait
     say(SMIDGE, kind)
   }
+  // Something he can't keep to himself.
+  const blurts = (kind, wait) => {
+    quiet = 0
+    talk(kind, wait)
+  }
+  const helps = () => here && met() && !writing
+  const apart = () => Math.hypot(it.at.x - clean.body.x, it.at.z - clean.body.z)
   const corner = () => CORNERS[game.at()]
   const lives = () => (homeOf(session().jobs()) === 'family' ? 'family' : 'room')
   const ground = (x, z, near) => home().plan.ground?.(x, z, near) ?? 0
@@ -154,7 +162,7 @@ export function createSidekick(game, { crew, lookedAt, loose, inside, grab, frie
 
   // What Z would send him to do, or null if there's nothing to say about it: { words, run }.
   function order(ray) {
-    if (!here || writing || !met() || !does || screen.talking || home().riding) return null
+    if (!helps() || !does || screen.talking || home().riding) return null
     const is = sofa()
     if (is?.carry) {
       if (is.by.includes('me') && is.by.some((by) => !by)) return holdsEnd(is.by.indexOf(null))
@@ -177,24 +185,21 @@ export function createSidekick(game, { crew, lookedAt, loose, inside, grab, frie
   }
   const holdsEnd = (end) => ({ words: "hold Sofia's other end", run: () => goes('holds', { ...beside(end), y: 0, id: `end ${end}` }) })
   function goes(what, target) {
-    letsGo()
-    it.put(it.at)
-    bite = null
+    comes()
     if (!it.tell(what, target)) return talk(it.full >= 1 ? 'stuffed' : 'done')
     sound.pop()
     body.squash(4)
-    quiet = 0
-    talk(what)
+    blurts(what)
   }
   function eats(hit, at) {
-    const clean1 = session().cleanliness(hit.id)
     const low = ground(at.x, at.z, clean.body.y)
     // On the floor he sits right behind it, so you can watch him eat. Anywhere else he has to stand in front, on Clean's side.
-    const far = Math.hypot(clean.body.x - at.x, clean.body.z - at.z) || 1
-    const side = (off) => [at.x + ((clean.body.x - at.x) / far) * off, at.z + ((clean.body.z - at.z) / far) * off]
+    const [dx, dz] = [clean.body.x - at.x, clean.body.z - at.z]
+    const far = Math.hypot(dx, dz) || 1
+    const side = (off) => [at.x + (dx / far) * off, at.z + (dz / far) * off]
     const behind = at.y - low < 0.25 && !inside(...side(-0.36), low)
     const [x, z] = side(behind ? -0.36 : 0.42)
-    goes('cleans', { x, z, y: at.y, id: hit.id, clean: clean1 })
+    goes('cleans', { x, z, y: at.y, id: hit.id, clean: session().cleanliness(hit.id) })
     if (it.doing === 'cleans') bite = { id: hit.id, at: [...hit.spot], stuck: 0, shown: 0, chew: 0 }
   }
   // The closest dirt to where his mouth is.
@@ -263,24 +268,83 @@ export function createSidekick(game, { crew, lookedAt, loose, inside, grab, frie
       sound.eek()
       body.squash(8)
       letsGo()
-      quiet = 0
-      talk('panics', 7)
+      blurts('panics', 7)
       home().smells?.()
     },
     full() {
       sound.stuffed()
       body.swell(4)
       bite = null
-      quiet = 0
-      talk('full')
+      blurts('full')
       if (game.firstTime('Smidge is full')) screen.hint('Smidge is FULL. Point at him and press <kbd>E</kbd> to wring him out', 10)
     },
     'leaves the rest'() {
       bite = null
       sound.chime()
-      quiet = 0
-      talk('rest')
+      blurts('rest')
     },
+  }
+
+  // He follows, fetches, eats and holds on. Says what his body has to do for that, see smidgebody.js.
+  function works(dt, free) {
+    const { x: bx, y: by, z: bz } = clean.body
+    const swims = Boolean(home().water)
+    const rides = Boolean(home().riding)
+    let { reach, toward, hands: holds } = STILL
+    // On the way he's thin enough for any wall. Standing in one is another matter.
+    const door = inside(it.at.x, it.at.z, y)
+    const end = it.doing === 'holds' ? endOf(it.target.id) : null
+    if (end !== null) {
+      if (!sofa() || (does.end() === null && sofa().by[end])) comes()
+      else it.drag(...Object.values(beside(end)))
+    }
+    const target = it.target
+    const events = it.pass(free || end !== null ? dt : 0, {
+      boss: clean.body, door, clean: it.doing === 'cleans' ? session().cleanliness(target.id) : 0,
+      sponges: screen.talking ? [] : sponges(), // he won't scream through somebody else's story
+    })
+    for (const event of events) reacts[event.type]?.(event)
+    if (rides) Object.assign(it.at, { x: bx + Math.sin(clean.look.yaw) * 0.6, z: bz + Math.cos(clean.look.yaw) * 0.6 })
+    else if (apart() > LOST && it.doing !== 'holds') {
+      const from = it.doing
+      appears(nearby(), by)
+      body.squash(6)
+      sound.pop()
+      if (from !== 'comes' || Math.random() < 0.4) talk('lost', 20)
+    }
+    blocked = door && !it.pace ? blocked + dt : 0
+    if (blocked > 0.3 && it.doing === 'comes') appears(nearby(), by)
+    // How high up he is: the floor under him, or wherever Clean floats.
+    const aims = it.doing === 'comes' || !it.target ? by : it.target.y
+    const floor = swims ? Math.max(ground(it.at.x, it.at.z, aims), aims - 0.35) : rides ? by + 0.3 : ground(it.at.x, it.at.z, aims + 0.1)
+    y = Math.abs(floor - y) > 3 ? floor : ease(y, floor, 12, dt)
+
+    const mouthful = it.eating && bite && free ? chews(dt) : null
+    const goal = mouthful ?? (it.doing === 'fetches' && !it.carries ? spot.set(target.x, target.y, target.z) : null)
+    if (goal && Math.hypot(goal.x - it.at.x, goal.z - it.at.z) < 1.2) {
+      reach = Math.max(0, goal.y - y + 0.1)
+      const [dx, dz] = [goal.x - it.at.x, goal.z - it.at.z]
+      const [s, c] = [Math.sin(turn), Math.cos(turn)]
+      toward = [(dx * c - dz * s) * 0.7, (dx * s + dz * c) * 0.7]
+      looks.copy(goal)
+    }
+    if (does?.end() != null) {
+      const [x, z] = does.end() ? sofa().b : sofa().a
+      const [dx, dz] = [x - it.at.x, z - it.at.z]
+      const long = Math.hypot(dx, dz) || 1
+      holds = hands
+      reach = 0.86 // so he can look over her
+      hands.forEach((hand, i) => hand.set(x - (dz / long) * (i ? -0.26 : 0.26), y + 0.4, z + (dx / long) * (i ? -0.26 : 0.26)))
+    }
+    const facing = it.pace > 0.05 ? it.turn : holds || goal ? Math.atan2((goal ?? hands[0]).x - it.at.x, (goal ?? hands[0]).z - it.at.z) : Math.atan2(bx - it.at.x, bz - it.at.z)
+    turn += Math.atan2(Math.sin(facing - turn), Math.cos(facing - turn)) * (1 - Math.exp(-9 * dt))
+    // Somebody stepped on him.
+    if (it.doing === 'comes' && apart() < 0.34 && Math.abs(by - y) < 0.4 && body.tall > 0.35 && !rides) {
+      body.squash(-9)
+      sound.squeak(8)
+      talk('stepped', 9)
+    }
+    return { reach, toward, hands: holds }
   }
 
   const pokeable = {
@@ -305,7 +369,7 @@ export function createSidekick(game, { crew, lookedAt, loose, inside, grab, frie
     get doing() { return it.doing },
     get full() { return it.full },
     // Whether somebody could take the other end of something.
-    get helps() { return here && met() && !writing },
+    get helps() { return helps() },
     get at() { return { ...it.at, y } },
     novel: () => novel,
     // What E would do with him.
@@ -330,7 +394,7 @@ export function createSidekick(game, { crew, lookedAt, loose, inside, grab, frie
       if (job) return job.run()
       sound.pop()
       talk('comes')
-      if (Math.hypot(it.at.x - clean.body.x, it.at.z - clean.body.z) > 4) appears(nearby(), clean.body.y)
+      if (apart() > 4) appears(nearby(), clean.body.y)
     },
     // Something happened that belongs in a novel.
     hears(event) {
@@ -343,7 +407,7 @@ export function createSidekick(game, { crew, lookedAt, loose, inside, grab, frie
       if (event.type === 'crash') novel.note('crash')
       if (event.type === 'flopped') {
         novel.note('flop')
-        if (here && met() && !writing) quiet = 0, talk('flopped', 8)
+        if (helps()) blurts('flopped', 8)
       }
       if (event.type === 'finished' && session().clock().phase === 'night') novel.note('night')
       if (event.type === 'delivered' || event.type === 'tipped') if (it.doing === 'holds') comes()
@@ -370,7 +434,7 @@ export function createSidekick(game, { crew, lookedAt, loose, inside, grab, frie
     },
     save: () => ({ body: it.save(), novel: novel.save(), today, company: [...company] }),
 
-    update(dt, { mouth, time, free }) {
+    update(dt, { mouth, free }) {
       const calm = world.calm
       const day = session().day()
       today ??= day
@@ -380,11 +444,10 @@ export function createSidekick(game, { crew, lookedAt, loose, inside, grab, frie
         if (met()) novel.write({ day: today, friends: [...company] })
         today = day
         company = new Set(others)
-        if (met() && here && !writing) quiet = 0, talk('page')
+        if (helps()) blurts('page')
       }
       if (others.length > 0 !== joined) {
-        const was = here
-        if (others.length && met() && was) {
+        if (others.length && met() && here) {
           letsGo()
           quiet = 0
           say(SMIDGE, 'home', false)
@@ -393,11 +456,11 @@ export function createSidekick(game, { crew, lookedAt, loose, inside, grab, frie
       }
       if (of !== session()) {
         of = session()
-        does = met() && here && !writing ? of.helper(NAME) : null
+        does = helps() ? of.helper(NAME) : null
       } else if (does && writing) {
         of.dismiss(NAME)
         does = null
-      } else if (!does && met() && here && !writing) does = of.helper(NAME)
+      } else if (!does && helps()) does = of.helper(NAME)
       body.root.visible = here
       if (!here) body.drops.visible = false
       const at = corner()
@@ -409,70 +472,12 @@ export function createSidekick(game, { crew, lookedAt, loose, inside, grab, frie
       }
       if (!here) return
       quiet = Math.max(0, quiet - dt)
-      if (home().water && met() && !writing && free && !screen.busy && !screen.talking && game.firstTime('Smidge in a bubble')) talk('bubble')
+      if (home().water && helps() && free && !screen.busy && !screen.talking && game.firstTime('Smidge in a bubble')) talk('bubble')
 
-      const { x: bx, y: by, z: bz } = clean.body
-      const swims = Boolean(home().water)
-      const rides = Boolean(home().riding)
-      let reach = 0
-      let toward = [0, 0]
-      let holds = null
       looks.copy(world.camera.position)
-      if (!writing && met()) {
-        // On the way he's thin enough for any wall. Standing in one is another matter.
-        const door = inside(it.at.x, it.at.z, y)
-        const end = it.doing === 'holds' ? endOf(it.target.id) : null
-        if (end !== null) {
-          if (!sofa() || (does.end() === null && sofa().by[end])) comes()
-          else it.drag(...Object.values(beside(end)))
-        }
-        const target = it.target
-        const events = it.pass(free || end !== null ? dt : 0, {
-          boss: clean.body, door, clean: it.doing === 'cleans' ? session().cleanliness(target.id) : 0,
-          sponges: screen.talking ? [] : sponges(), // he won't scream through somebody else's story
-        })
-        for (const event of events) reacts[event.type]?.(event)
-        if (rides) Object.assign(it.at, { x: bx + Math.sin(clean.look.yaw) * 0.6, z: bz + Math.cos(clean.look.yaw) * 0.6 })
-        else if (Math.hypot(it.at.x - bx, it.at.z - bz) > LOST && it.doing !== 'holds') {
-          const from = it.doing
-          appears(nearby(), by)
-          body.squash(6)
-          sound.pop()
-          if (from !== 'comes' || Math.random() < 0.4) talk('lost', 20)
-        }
-        blocked = door && !it.pace ? blocked + dt : 0
-        if (blocked > 0.3 && it.doing === 'comes') appears(nearby(), by)
-        // How high up he is: the floor under him, or wherever Clean floats.
-        const aims = it.doing === 'comes' || !it.target ? by : it.target.y
-        const floor = swims ? Math.max(ground(it.at.x, it.at.z, aims), aims - 0.35) : rides ? by + 0.3 : ground(it.at.x, it.at.z, aims + 0.1)
-        y = Math.abs(floor - y) > 3 ? floor : ease(y, floor, 12, dt)
-
-        const mouthful = it.eating && bite && free ? chews(dt) : null
-        const goal = mouthful ?? (it.doing === 'fetches' && !it.carries ? spot.set(target.x, target.y, target.z) : null)
-        if (goal && Math.hypot(goal.x - it.at.x, goal.z - it.at.z) < 1.2) {
-          reach = Math.max(0, goal.y - y + 0.1)
-          const [dx, dz] = [goal.x - it.at.x, goal.z - it.at.z]
-          const [s, c] = [Math.sin(turn), Math.cos(turn)]
-          toward = [(dx * c - dz * s) * 0.7, (dx * s + dz * c) * 0.7]
-          looks.copy(goal)
-        }
-        if (does?.end() != null) {
-          const [x, z] = does.end() ? sofa().b : sofa().a
-          const [dx, dz] = [x - it.at.x, z - it.at.z]
-          const long = Math.hypot(dx, dz) || 1
-          holds = hands
-          reach = 0.86 // so he can look over her
-          hands.forEach((hand, i) => hand.set(x - (dz / long) * (i ? -0.26 : 0.26), y + 0.4, z + (dx / long) * (i ? -0.26 : 0.26)))
-        }
-        const facing = it.pace > 0.05 ? it.turn : holds || goal ? Math.atan2((goal ?? hands[0]).x - it.at.x, (goal ?? hands[0]).z - it.at.z) : Math.atan2(bx - it.at.x, bz - it.at.z)
-        turn += Math.atan2(Math.sin(facing - turn), Math.cos(facing - turn)) * (1 - Math.exp(-9 * dt))
-        // Somebody stepped on him.
-        if (it.doing === 'comes' && Math.hypot(bx - it.at.x, bz - it.at.z) < 0.34 && Math.abs(by - y) < 0.4 && body.tall > 0.35 && !rides) {
-          body.squash(-9)
-          sound.squeak(8)
-          talk('stepped', 9)
-        }
-      } else if (!met() && free && !screen.talking && !screen.busy && session().practice() > 0 && (calls -= dt) < 0) {
+      let pose = STILL
+      if (helps()) pose = works(dt, free)
+      else if (!met() && free && !screen.talking && !screen.busy && session().practice() > 0 && (calls -= dt) < 0) {
         calls = 45
         say(SMIDGE, 'psst')
         body.squash(6)
@@ -481,11 +486,12 @@ export function createSidekick(game, { crew, lookedAt, loose, inside, grab, frie
       body.root.rotation.y = turn
       if (writing) looks.copy(book.root.position)
       const speaks = mouth.speaker === SMIDGE
+      const chewing = Boolean(it.eating && bite)
       if (speaks) looks.copy(world.camera.position)
       body.update(dt, {
-        flat: (it.flat && it.pace > 0) || (!met() && !speaks && !screen.talking && Math.hypot(bx - it.at.x, bz - it.at.z) > 2.4),
-        size: it.size, full: it.full, walking: it.pace, reach, toward, hands: holds, open: speaks ? mouth.open : 0,
-        chewing: Boolean(it.eating && bite), bows: Boolean(it.eating && bite) && reach < 0.3, scared: it.scared, happy: false, lookAt: looks, bubble: swims, calm, time,
+        flat: (it.flat && it.pace > 0) || (!met() && !speaks && !screen.talking && apart() > 2.4),
+        size: it.size, full: it.full, walking: it.pace, ...pose, open: speaks ? mouth.open : 0,
+        chewing, bows: chewing && pose.reach < 0.3, scared: it.scared, lookAt: looks, bubble: Boolean(home().water), calm,
       })
     },
   }

@@ -51,10 +51,15 @@ export function createSofaTrip(game, { couch, roots, house, ready }) {
   function take(end) {
     if (!session().takeEnd(end)) return
     clean.hold(null)
-    screen.hint(!now().by.every(Boolean) && game.sidekick?.helps ? `${now().wants === 'pool' ? 'Off to the pool' : now().wants === 'home' ? 'Back to the living room' : 'She\'s heavy'}! Press <kbd>Z</kbd>, and <b>Smidge</b> takes the other end. <kbd>E</kbd> lets go`
-      : now().by.every(Boolean) ? 'Together! Stay close to each other, or she tips over. <kbd>E</kbd> lets go'
-      : now().wants === 'pool' ? 'Off to the pool! Follow the arrow. With a friend on the other end she is twice as fast. <kbd>E</kbd> lets go'
-        : now().wants === 'home' ? 'Back to the living room! Follow the arrow. <kbd>E</kbd> lets go' : '<kbd>E</kbd> lets go of her', 11)
+    screen.hint(explains(now()), 11)
+  }
+  // What he should know, with an end of her in his arms.
+  function explains({ by: held, wants }) {
+    if (held.every(Boolean)) return 'Together! Stay close to each other, or she tips over. <kbd>E</kbd> lets go'
+    const off = { pool: 'Off to the pool', home: 'Back to the living room' }[wants]
+    if (game.sidekick?.helps) return `${off ?? 'She\'s heavy'}! Press <kbd>Z</kbd>, and <b>Smidge</b> takes the other end. <kbd>E</kbd> lets go`
+    if (!off) return '<kbd>E</kbd> lets go of her'
+    return `${off}! Follow the arrow. ${wants === 'pool' ? 'With a friend on the other end she is twice as fast. ' : ''}<kbd>E</kbd> lets go`
   }
   function drop() {
     if (session().letGo()) game.handsFree()
@@ -84,7 +89,7 @@ export function createSofaTrip(game, { couch, roots, house, ready }) {
     get away() { return Boolean(now()) && (by.some(Boolean) || ends[0].distanceTo(couch.home[0]) > 0.12) },
     // Whoever opens doors by walking up to them. She does, too.
     get visitor() { return by.some(Boolean) ? [{ x: middle.x, y: 0, z: middle.z, outdoors: true }] : [] },
-    guide: () => (mine() !== null && goal() ? spot.set(goal().x, 0.6, goal().z).clone() : null),
+    guide: () => (mine() !== null && goal() ? new THREE.Vector3(goal().x, 0.6, goal().z) : null),
     hand(ray, far) {
       const sofa = now()
       if (!sofa?.carry || !ready() || mine() !== null || lying || session().held()) return null
@@ -150,7 +155,7 @@ export function createSofaTrip(game, { couch, roots, house, ready }) {
       const calm = world.calm
       const targets = [sofa.a, sofa.b]
       const pace = fresh ? 1 : 1 - Math.exp(-(glide > 0 ? 5 : 26) * dt)
-      const before = spot.copy(middle).clone()
+      const before = middle.clone()
       ends.forEach((end, i) => {
         end.x += (targets[i][0] - end.x) * pace
         end.z += (targets[i][1] - end.z) * pace

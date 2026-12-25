@@ -90,8 +90,7 @@ export function createSmidge({ at, saved }) {
         if (closer) {
           pace = 0
           notices()
-        }
-        else if (far(spot, boss) > NEAR[1] || pace > 0) walk(dt, boss, way, NEAR[0])
+        } else if (far(spot, boss) > NEAR[1] || pace > 0) walk(dt, boss, way, NEAR[0])
       } else if (doing === 'fetches') {
         if (!carries) {
           if (walk(dt, target, way)) {

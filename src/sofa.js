@@ -132,10 +132,11 @@ export function createSofa({ lies, goal, saved, open = () => true }) {
     },
     // Which way she pulls somebody, and how hard: 0 is not at all, 1 is just before she tips.
     tugs(who) {
-      const end = ends[endOf(who)]
-      const hard = end && held() === 2 ? Math.min(1, Math.max(0, (between(ends[0].at, ends[1].at) - LONG - TUGS) / (TIPS - TUGS))) : 0
+      const mine = ends[endOf(who)]
+      const hard = mine && held() === 2 ? Math.min(1, Math.max(0, (between(ends[0].at, ends[1].at) - LONG - TUGS) / (TIPS - TUGS))) : 0
       if (!hard) return { x: 0, z: 0, hard: 0 }
-      const [x, z] = towards([0, 0], [ends[1 - endOf(who)].at[0] - end.at[0], ends[1 - endOf(who)].at[1] - end.at[1]], 1)
+      const other = ends[1 - endOf(who)]
+      const [x, z] = towards([0, 0], [other.at[0] - mine.at[0], other.at[1] - mine.at[1]], 1)
       return { x, z, hard }
     },
     holds: (who) => (endOf(who) < 0 ? null : endOf(who)),

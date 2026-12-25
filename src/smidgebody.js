@@ -78,7 +78,7 @@ export function createSmidgeBody() {
     },
     // flat: like a puddle. size: how full he is. walking: meters per second. reach: how high he has to get, in meters above where he stands.
     // toward: which way his head hangs, [x, z] in his own space. hands: two spots in the world to hold on to, or null. open: how far his mouth is.
-    update(dt, { flat, size, walking, reach = 0, toward = [0, 0], hands = null, open = 0, chewing = false, scared = false, asleep = false, happy = false, bows = false, lookAt, bubble = false, full = 0, calm }) {
+    update(dt, { flat, size, walking, reach = 0, toward = [0, 0], hands = null, open = 0, chewing = false, scared = false, bows = false, lookAt, bubble = false, full = 0, calm }) {
       time += dt
       up.target = flat ? 0.02 : scared ? 1.25 : bows ? 0.62 : 1
       up.stiffness = flat ? 260 : 120
@@ -130,9 +130,8 @@ export function createSmidgeBody() {
       face.rotation.x = mix(-0.5, 0, is)
       face.scale.setScalar(mix(1, fat, 0.6))
       for (const eye of eyes) {
-        eye.squint = asleep ? 1 : chewing ? 0.35 : 0
+        eye.squint = chewing ? 0.35 : 0
         eye.awake = scared
-        eye.happy = happy
         eye.scale.setScalar(scared ? 1.35 : 1)
       }
       const bite = chewing ? 0.5 + 0.5 * Math.sin(chews * 13) : scared ? 1 : open
