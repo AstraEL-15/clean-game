@@ -168,7 +168,6 @@ const [NORTH, EAST, WEST] = [Math.PI, Math.PI / 2, -Math.PI / 2]
 // How much room they like, and how little they can squeeze through. Nobody goes out in the rain gutter years.
 const WIDE = { wide: 0.6, least: 0.34, keepOut: ['outside'] }
 export const HER_WAY = { from: { x: 0.6, z: -0.6, y: 0 }, ...WIDE }
-export const HIS_WAY = HER_WAY
 // at: where they stop. turn: which way they look. sits: where they end up, if that's on something, and how high. lies: on their back.
 // night: only when it's dark. The middle of the bed is a science experiment, so they each have a side.
 export const LEMOM_HABITS = [
@@ -193,7 +192,7 @@ export const WELCOME = { lemom: 'stretch', soda: 'tape' }
 // --- It gets nicer as he earns ---
 
 // What's fixed so far, in the order things get fixed: one for every job that's paid and every problem he solves.
-export const FIXES = ['lights', 'roof', 'flowers', 'rug', 'telly', 'paint']
+const FIXES = ['lights', 'roof', 'flowers', 'rug', 'telly', 'paint']
 export function fixed({ jobs = {}, solved = [] }) {
   const earned = Object.values(jobs).filter((state) => state === 'done').length + solved.length
   return FIXES.slice(0, earned)

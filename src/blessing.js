@@ -11,7 +11,7 @@ const LASTS = 3.2
 const POWER = SEPTIC_FRIENDSHIP.power.name
 
 // Rings of light that run away over the floor, and a golden curtain coming down.
-export function createShine() {
+function createShine() {
   const gold = (opacity) => new THREE.MeshBasicMaterial({ color: 0xffd65c, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
   const flat = { cast: false, receive: false }
   const rings = [0, 1, 2].map(() => mesh(new THREE.RingGeometry(0.86, 1, 64).rotateX(-Math.PI / 2), gold(0), [0, 0.03, 0], [0, 0, 0], flat))

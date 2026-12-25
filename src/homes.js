@@ -4,7 +4,7 @@
 export const homeOf = (jobs) => (Object.values(jobs).includes('done') ? 'family' : 'room')
 
 // Whoever called last, if anybody ever did.
-export const lastCaller = (jobs) => Object.keys(jobs).at(-1) ?? null
+const lastCaller = (jobs) => Object.keys(jobs).at(-1) ?? null
 
 // Some houses are two places: the outside, and an inside you can only get to from there.
 const INSIDE = { floorunder: 'aquarium', slasher: 'treehouse' }

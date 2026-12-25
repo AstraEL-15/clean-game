@@ -12,7 +12,7 @@ export const PINK = 0xff9dc8
 export const GLOW = 0xffd98a
 
 // Where they hang, seen from the middle of the trunk. at: the middle of the floor. The front looks south.
-export const CABINS = {
+const CABINS = {
   den: { at: [-3.1, 3.2, 0.9], wide: 2.8, deep: 2.3, tall: 1.75, lean: 0.05, roof: 0x5a3f7c },
   kitchen: { at: [3.2, 4.2, 0.75], wide: 2.6, deep: 2.2, tall: 1.6, lean: -0.06, roof: 0x3f5a7c },
   bedroom: { at: [-2.45, 6.5, 0.35], wide: 2.4, deep: 2, tall: 1.5, lean: -0.07, roof: 0x3f7c6a },

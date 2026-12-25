@@ -4,19 +4,19 @@ import { BANANO, CANDICE } from './content.js'
 
 const who = (name, pitch, given, eaten) => ({ name, pitch, given: [given], eaten })
 
-export const CRACKER = who('Safe Cracker', 410, 'Shh. I am the safest cracker in town. I can open ANY safe. I can also be eaten.', [
+const CRACKER = who('Safe Cracker', 410, 'Shh. I am the safest cracker in town. I can open ANY safe. I can also be eaten.', [
   'Left... left... right... *crunch* ...I am IN!', 'You will never get me to tal-- *crunch*', 'I did it for the CRUMBS, officer-- *crunch*',
 ])
 export const KELP = who('Kelp Yourself', 205, 'STOP. Breathe. You are ENOUGH. You are also a bit hungry. KELP YOURSELF.', [
   'Every ending is a new begin-- *crunch*', 'Believe in your SALT-- *crunch*', 'I am not being eaten. I am being CHOSEN-- *crunch*',
 ])
-export const DONUT = who('Holey Donut', 365, 'Bless you, child. I am very holey. It is right there in the middle.', [
+const DONUT = who('Holey Donut', 365, 'Bless you, child. I am very holey. It is right there in the middle.', [
   'I forgive you, child. You have jam on y-- *chomp*', 'There is a great emptiness in me. It is SUPPOSED to be th-- *chomp*', 'I am going to a better place. It is your BELLY-- *chomp*',
 ])
-export const FINGERS = who('Finger Food', 150, 'Need a hand? We are three fingers. It is a start.', [
+const FINGERS = who('Finger Food', 150, 'Need a hand? We are three fingers. It is a start.', [
   'Snap! Goes the-- *snap*', 'We were always very close. We were on the same HAND-- *snap*', 'Do not worry. They are almonds. Probably almo-- *snap*',
 ])
-export const PATCH = who('Patch', 520, 'I am a plaster. I am very stuck-up. Do not touch the soft part.', [
+const PATCH = who('Patch', 520, 'I am a plaster. I am very stuck-up. Do not touch the soft part.', [
   'An ELBOW? I was made for KNEES!', 'Fine. I am attached to you now. PHYSICALLY.', 'Nobody rips me off. NOBODY.',
 ])
 
@@ -35,16 +35,16 @@ export const TREAT_WORDS = {
 }
 
 // Clean's own body has opinions, too.
-export const RUMBLE = { name: 'Rumblestiltskin', pitch: 82, lines: [
+const RUMBLE = { name: 'Rumblestiltskin', pitch: 82, lines: [
   'GRRRMBL. Guess my NAME! ...It is HUNGRY. My name is HUNGRY.', 'Hello! Down here! Your STOMACH! We need to talk about LUNCH!', 'I could spin gold out of STRAW. Or eat it. I would eat STRAW.',
 ] }
 export const HAIR = { name: 'Hair Apparent', pitch: 600, lines: [
   'One day, all of this soap will be MINE.', 'I am on the soap now. Kneel.', 'My cousins are coming too. All of them.',
 ] }
-export const BUMP = { name: 'Humpty Bumpty', pitch: 290, lines: [
+const BUMP = { name: 'Humpty Bumpty', pitch: 290, lines: [
   'I had a great FALL! Did you see it? It was GREAT!', 'All the king\'s horses said: put some ICE on it.', 'That corner was my best SIDE!',
 ] }
-export const SHIVER = { name: 'Jack Crackle', pitch: 720, lines: ['B-b-b-brrr! I am c-c-cracking UP!'] }
+const SHIVER = { name: 'Jack Crackle', pitch: 720, lines: ['B-b-b-brrr! I am c-c-cracking UP!'] }
 
 // The first time something is wrong with him: who says so, and what helps.
 export const TROUBLES = {

@@ -14,7 +14,7 @@ const WAITS = V(0, 1.45, -2.35) // where the halo hangs, if he left before he go
 const HOOK = V(WATT.x + 0.95, 4.35, WATT.z + 0.3) // and where it has always been: on Master Watt's ear
 const FALLS = 1.15 // seconds from his ear to Clean's
 
-export function spareHalo() {
+function spareHalo() {
   const gold = new THREE.MeshBasicMaterial({ color: 0xffe07a })
   const glow = new THREE.MeshBasicMaterial({ color: 0xffd45a, transparent: true, opacity: 0.28, blending: THREE.AdditiveBlending, depthWrite: false })
   const flat = { cast: false, receive: false }

@@ -42,7 +42,7 @@ export const POOL_MOODS = {
 }
 
 // He lives in the wet bit. He thinks he owns the wet bit.
-export const CROAKLEY = {
+const CROAKLEY = {
   name: 'Croakley',
   pitch: 112,
   whileCleaning: [
@@ -75,7 +75,7 @@ const LINER = {
 }
 
 // Green, everywhere she wasn't sitting. grew: she sat there for a long time, and somebody's chewing gum came loose.
-export function makeSlime(seed, size, grew) {
+function makeSlime(seed, size, grew) {
   const random = randomFrom(seed * 41 + 5)
   const { width, height } = size
   const seat = { x: width / 2, y: height * 0.63, r: grew ? 0.45 : 0.33 }
@@ -104,7 +104,7 @@ export function makeSlime(seed, size, grew) {
   }
 }
 // Everything that was in the pool and is now in the grass. grew: also everything that was in HER.
-export function makeWeed(seed, size, grew) {
+function makeWeed(seed, size, grew) {
   const random = randomFrom(seed * 43 + 3)
   const { width, height } = size
   const puddles = blobs(Array.from({ length: grew ? 13 : 9 }, (_, i) => ({ x: ((i * 0.381) % 1) * (width - 0.6) + 0.3, y: ((i * 0.618) % 1) * (height - 0.6) + 0.3, radius: 0.24 + random() * 0.24, wobble: random() * 6 })))

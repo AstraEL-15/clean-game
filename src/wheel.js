@@ -6,7 +6,7 @@ const NEAR = 26 // pixels from the middle in which he means none of them
 const FAR = 92 // and how far the pointer gets, so it never takes long to come back
 
 // Which slice of the wheel a direction is in, with the first one on top, or -1 in the middle.
-export const sliceAt = (x, y, count) => (Math.hypot(x, y) < NEAR || !count ? -1 : Math.round((Math.atan2(x, -y) / (Math.PI * 2)) * count + count) % count)
+const sliceAt = (x, y, count) => (Math.hypot(x, y) < NEAR || !count ? -1 : Math.round((Math.atan2(x, -y) / (Math.PI * 2)) * count + count) % count)
 
 const dots = (amount) => Array.from({ length: 5 }, (_, i) => `<i${amount * 5 > i + 0.01 ? ' class="on"' : ''}></i>`).join('')
 

@@ -328,7 +328,7 @@ export function makeGermPuddles(seed) {
 
 // The germs had a party on the rug. They spelled something in confetti.
 const CONFETTI = ['ACHOO', 'PARTY', 'WOOHOO']
-export function makeConfetti(seed) {
+function makeConfetti(seed) {
   const random = randomFrom(seed * 9 + 31)
   const { width, height } = PARTY_RUG
   const crumbs = []
@@ -347,7 +347,7 @@ export function makeConfetti(seed) {
 }
 
 // Nine years of breathing on the inside of a bubble. She wrote for help, but from her side.
-export function makeFog(seed) {
+function makeFog(seed) {
   const random = randomFrom(seed * 17 + 5)
   const between = (a, b) => a + random() * (b - a)
   const { width, height } = BUBBLE

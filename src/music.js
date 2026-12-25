@@ -5,7 +5,7 @@ export const note = (steps, base = 261.6) => base * 2 ** (steps / 12)
 // Who is still plugged in, for the loudest lullaby in town. By the cabin the plug is in.
 export const BAND = new Set(['den', 'kitchen', 'bedroom', 'stage'])
 export const BANG = 0.46 // seconds between two of his nods
-export const CHORDS = [[0, 4, 7], [9, 12, 16], [5, 9, 12], [7, 11, 14]]
+const CHORDS = [[0, 4, 7], [9, 12, 16], [5, 9, 12], [7, 11, 14]]
 const OO = [[300, 1.8], [870, 0.8]]
 const BRASS = [[620, 1.5], [1400, 0.9]]
 const FUZZ = [[260, 1.7], [720, 0.9]]

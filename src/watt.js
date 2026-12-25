@@ -97,7 +97,7 @@ export function createWatt() {
 }
 
 // Something with a handle. She says it takes after her.
-export function createBlessed() {
+function createBlessed() {
   const [gold, white] = [toon(0xffe07a, { rim: 1, grain: 0.05, emissive: 0xffc93f, emissiveIntensity: 0.35 }), paint(0xffffff, 0.8)]
   const plume = new THREE.SphereGeometry(0.05, 12, 8).scale(0.55, 2.3, 0.3).translate(0, 0.1, 0)
   const root = group(

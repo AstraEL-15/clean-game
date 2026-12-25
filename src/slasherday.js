@@ -20,7 +20,7 @@ const knitting = () => group(
 const mug = () => group(mesh(new THREE.CylinderGeometry(0.07, 0.055, 0.12, 20), paint(0xffffff, 0.7)), mesh(new THREE.TorusGeometry(0.035, 0.011, 7, 16), paint(0xffffff, 0.7), [0.085, 0, 0]), mesh(box(0.05, 0.045, 0.012, 0.01), paint(0xff5f93), [0, 0, 0.066]))
 const loaf = () => mesh(lumpy(box(0.17, 0.12, 0.24, 0.05), 0.012, 14), paint(0xd9954a, 0.4, 0.6), [0, 0.03, 0.07])
 // The biggest scissors in town. They're for ONE thread.
-export function createShears() {
+function createShears() {
   const [steel, red] = [paint(0xd6deee, 1, 0.1), paint(0xe0304a, 0.8)]
   const half = (side) => {
     const blade = new THREE.Shape()

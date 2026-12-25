@@ -1,13 +1,13 @@
 // Clean's family house: can everybody get everywhere, and does it get nicer?
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { BEDROOM, DRAWING, FAMILY_CASH, FAMILY_HOUSE, HER_WAY, HIS_WAY, LEMOM_HABITS, LIVING, SODA_HABITS, fixed } from '../src/familyhouse.js'
+import { BEDROOM, DRAWING, FAMILY_CASH, FAMILY_HOUSE, HER_WAY, LEMOM_HABITS, LIVING, SODA_HABITS, fixed } from '../src/familyhouse.js'
 import { checkHouse, explore } from './explore.js'
 
 const { ground, roomAt } = FAMILY_HOUSE
 const { has, near, wander } = checkHouse('family house', FAMILY_HOUSE, {
   from: [1.3, 7.8], levels: { living: [0, 3] }, cash: FAMILY_CASH,
-  residents: { Lemom: { habits: LEMOM_HABITS, size: HER_WAY }, 'Soda Pop': { habits: SODA_HABITS, size: HIS_WAY } },
+  residents: { Lemom: { habits: LEMOM_HABITS, size: HER_WAY }, 'Soda Pop': { habits: SODA_HABITS, size: HER_WAY } },
   setup: () => ({ surfaces: [], things: [{ id: 'sock 1', goes: 'basket', at: [1, 0.2, 1] }], room: FAMILY_HOUSE }),
 })
 

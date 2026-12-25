@@ -14,7 +14,7 @@ const WIDE = 1.55 // and for good
 const [W, D, H] = [0.86, 0.52, 0.36]
 
 // Eleven years old, very round, and full of advice. She has never been let out to give any.
-export function createPearl() {
+function createPearl() {
   const shine = toon(0xfff4fb, { rim: 1, grain: 0.05, emissive: 0xffc6ea, emissiveIntensity: 0.28 })
   const ink = new THREE.MeshBasicMaterial({ color: 0x4a2a5e })
   const gold = toon(0xffc21a, { rim: 1 })

@@ -8,7 +8,7 @@ const paint = (color, over, amount) => (amount ? color.map((c, i) => c + (over[i
 const soft = (x, y, width, height, seed, wide = 0.14) => smooth(0, wide, Math.min(x, y, width - x, height - y) + (cloudy(x * 4, y * 4 + seed) - 0.6) * 0.24)
 
 // One big sneeze, and then somebody tried to wipe it off with all of her arms at once.
-export function makeInk(seed, { width, height }) {
+function makeInk(seed, { width, height }) {
   const random = randomFrom(seed * 31 + 7)
   const between = (a, b) => a + random() * (b - a)
   const middle = [width * between(0.36, 0.44), height * between(0.36, 0.44)]
@@ -47,7 +47,7 @@ export function makeInk(seed, { width, height }) {
 }
 
 // Sunday dinner, seen from below.
-export function makeFlakes(seed, size) {
+function makeFlakes(seed, size) {
   const random = randomFrom(seed * 17 + 13)
   const { width, height } = size
   const crumbs = []
@@ -71,7 +71,7 @@ export function makeFlakes(seed, size) {
 }
 
 // His bed got as far as this. You can see where it turned around to look back.
-export function makeSand(seed, size) {
+function makeSand(seed, size) {
   const random = randomFrom(seed * 11 + 19)
   const { width, height } = size
   const inWriting = scratched(writeInDust('SHHH', width / 2 - 0.78, height - 0.68, 0.42, random), 0.04)
@@ -99,7 +99,7 @@ export function makeSand(seed, size) {
 
 // Remy's diary. He writes down everything he wants to remember, and then he forgets where.
 const REMINDERS = [['I AM REMY', 'HELLO ME', 'NO WAY OUT'], ['REMY IS ME', 'LOOK UP', 'WHO WROTE THIS'], ['HELLO REMY', 'EAT LUNCH', 'ATE LUNCH']]
-export function makeNotes(seed, { width, height }) {
+function makeNotes(seed, { width, height }) {
   const random = randomFrom(seed * 5 + 29)
   const inks = [[214, 62, 40], [226, 120, 20], [34, 118, 132]]
   const letters = 'ACEFGHILMNOPRSTUWY '
@@ -124,7 +124,7 @@ export function makeNotes(seed, { width, height }) {
 }
 
 // Soup, on its way to somewhere better.
-export function makeSoup(seed, size) {
+function makeSoup(seed, size) {
   const random = randomFrom(seed * 37 + 3)
   const { width, height } = size
   const broth = blobs(Array.from({ length: 12 }, (_, i) => ({ x: ((i * 0.381) % 1) * (width - 0.5) + 0.25, y: ((i * 0.618) % 1) * (height - 0.5) + 0.25, radius: 0.2 + random() * 0.22, wobble: random() * 6 })))
@@ -148,7 +148,7 @@ export function makeSoup(seed, size) {
   }
 }
 // It hit the wall first, and then it ran UP.
-export function makeSplash(seed, { width, height }) {
+function makeSplash(seed, { width, height }) {
   const random = randomFrom(seed * 41 + 23)
   const between = (a, b) => a + random() * (b - a)
   const splats = Array.from({ length: 6 }, (_, i) => ({ x: ((i + 0.5) / 6) * width + between(-0.1, 0.1), y: height * between(0.55, 0.86), radius: between(0.1, 0.19), wobble: between(0, 6) }))
@@ -173,7 +173,7 @@ export function makeSplash(seed, { width, height }) {
 }
 
 // Everything that came out of him, on its way past the wall. grew: that was a lot.
-export function makeFroth(seed, { width, height }, grew) {
+function makeFroth(seed, { width, height }, grew) {
   const random = randomFrom(seed * 47 + 5)
   const between = (a, b) => a + random() * (b - a)
   const bubbles = Array.from({ length: grew ? 62 : 40 }, () => ({ x: between(0.1, width - 0.1), y: between(0.1, height - 0.1), r: between(0.04, grew ? 0.17 : 0.12) }))
@@ -195,7 +195,7 @@ export function makeFroth(seed, { width, height }, grew) {
   }
 }
 // All that air. Algie had never felt so good.
-export function makeMeadow(seed, size, grew) {
+function makeMeadow(seed, size, grew) {
   const random = randomFrom(seed * 53 + 17)
   const { width, height } = size
   const tufts = blobs(Array.from({ length: grew ? 22 : 13 }, (_, i) => ({ x: ((i * 0.381) % 1) * (width - 0.4) + 0.2, y: ((i * 0.618) % 1) * (height - 0.4) + 0.2, radius: 0.18 + random() * 0.24, wobble: random() * 6 })))

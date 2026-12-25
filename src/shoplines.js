@@ -61,14 +61,14 @@ export const PIERRE = who('Pierre Pressure', 240, ['Do it. Press the trigger. EV
   ],
   done: ['VOILA! I am weeping. It is only water. It is ALWAYS only water.', 'FINI! Somebody frame it! Frame the whole DRIVEWAY!'],
 })
-export const TOOTS = who('Toots', 460, ['PFFFFRT. ...That was the SOFA.', 'Pardon me! Pardon YOU! Pardon EVERYBODY!', 'I was silent once. That was WORSE.', 'It is not rude. It is AIR. With opinions.'])
-export const GNELSON = who('Gnelson', 150, ['I did NOT move. I have never moved. Stop blinking so much.', 'I guard this garden. Mostly from YOU.', 'The G is silent. So am I. Until midnight.', 'You turned your back on me. Interesting choice.'])
+const TOOTS = who('Toots', 460, ['PFFFFRT. ...That was the SOFA.', 'Pardon me! Pardon YOU! Pardon EVERYBODY!', 'I was silent once. That was WORSE.', 'It is not rude. It is AIR. With opinions.'])
+const GNELSON = who('Gnelson', 150, ['I did NOT move. I have never moved. Stop blinking so much.', 'I guard this garden. Mostly from YOU.', 'The G is silent. So am I. Until midnight.', 'You turned your back on me. Interesting choice.'])
 export const FLO = who('Flo Mingo', 520, ['I have been on this leg since TUESDAY.', 'Which leg? THIS leg! ...Oh no. I forgot which one is mine.', 'I am not pink. I am RAW GLAMOUR.', 'Yoga is just standing, honey. But EXPENSIVE.'])
-export const IVY = who('Ivy League', 390, ['I went to Hortivard. I graduated top of my GRASS.', 'Water me. No, not like that. With RESPECT.', 'I photosynthesize. What do YOU do?', 'Whisper to me. I only take compliments in Latin.'])
-export const CRISPIN = who('Crispin', 480, ['DING! Ooh! I scared MYSELF!', 'Light brown? Dark brown? I only do SURPRISE.', 'I have crumbs in places I cannot reach.', 'Bread goes in SCARED and comes out TOUGH. Like us.'])
-export const BLOBERT = who('Blobert', 120, ['Bloooop. ...That was a thought.', 'I had an idea... it floated... up... and now it is... two ideas.', 'Time is a bubble... it goes up... and then it is wet...', 'Do not rush me... I have been awake... since the seventies...'])
-export const SHIMMY = who('Shimmy', 640, ['Hit me! HIT ME AGAIN! Everybody DANCE!', 'I am eighty percent mirror and twenty percent PARTY!', 'Do not look at me! Look at YOU! In ME! Two hundred times!', 'The floor is LAVA! The good kind! The DANCING kind!'])
-export const POLINA = who('Trampolina', 440, ['Boing? Boing. BOING!', 'Everybody walks all over me, and I LOVE it!', 'I always bounce back. ALWAYS. It is all I have.', 'You are heavier than you look! That was a COMPLIMENT!'])
+const IVY = who('Ivy League', 390, ['I went to Hortivard. I graduated top of my GRASS.', 'Water me. No, not like that. With RESPECT.', 'I photosynthesize. What do YOU do?', 'Whisper to me. I only take compliments in Latin.'])
+const CRISPIN = who('Crispin', 480, ['DING! Ooh! I scared MYSELF!', 'Light brown? Dark brown? I only do SURPRISE.', 'I have crumbs in places I cannot reach.', 'Bread goes in SCARED and comes out TOUGH. Like us.'])
+const BLOBERT = who('Blobert', 120, ['Bloooop. ...That was a thought.', 'I had an idea... it floated... up... and now it is... two ideas.', 'Time is a bubble... it goes up... and then it is wet...', 'Do not rush me... I have been awake... since the seventies...'])
+const SHIMMY = who('Shimmy', 640, ['Hit me! HIT ME AGAIN! Everybody DANCE!', 'I am eighty percent mirror and twenty percent PARTY!', 'Do not look at me! Look at YOU! In ME! Two hundred times!', 'The floor is LAVA! The good kind! The DANCING kind!'])
+const POLINA = who('Trampolina', 440, ['Boing? Boing. BOING!', 'Everybody walks all over me, and I LOVE it!', 'I always bounce back. ALWAYS. It is all I have.', 'You are heavier than you look! That was a COMPLIMENT!'])
 
 export const GOODS_WHO = {
   'power washer': PIERRE, 'whoopee cushion': TOOTS, 'garden gnome': GNELSON, 'lawn flamingo': FLO, 'magic plant': IVY, toaster: CRISPIN, 'bubble lamp': BLOBERT, 'mirror ball': SHIMMY, trampoline: POLINA,

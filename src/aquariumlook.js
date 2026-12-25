@@ -91,7 +91,7 @@ const caustic = () => new THREE.ShaderMaterial({
 export const ripple = (dt, calm) => (ripples.value += dt * (calm ? 0.06 : 0.42))
 
 // Bubbles on their way up. spouts: [x, y, z, how many a second]. They pop at the ceiling, or wherever high says.
-export function createBubbles(root, spouts, { most = 40, high = HIGH - 0.05 } = {}) {
+function createBubbles(root, spouts, { most = 40, high = HIGH - 0.05 } = {}) {
   const heap = moving(new THREE.InstancedMesh(new THREE.SphereGeometry(1, 14, 10), new THREE.MeshBasicMaterial({ color: 0xe6fffb, transparent: true, opacity: 0.5, depthWrite: false }), most))
   heap.frustumCulled = heap.castShadow = heap.receiveShadow = false
   heap.renderOrder = 3

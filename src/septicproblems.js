@@ -10,7 +10,7 @@ const soft = (x, y, { width, height }, seed, wide = 0.14) => smooth(0, wide, Mat
 const centered = (text, width, top, size, random) => writeInDust(text, (width - text.length * size * 0.86) / 2 + size * 0.08, top, size, random)
 
 // Autumn, and somebody who thought raked sand was a notebook.
-export function makeLeaves(seed, size) {
+function makeLeaves(seed, size) {
   const random = randomFrom(seed * 13 + 5)
   const { width, height } = size
   const text = ['HI SAND', 'I SAT HERE', 'NOT ZEN'][seed % 3]
@@ -43,7 +43,7 @@ export function makeLeaves(seed, size) {
 }
 
 // It isn't moss, it's a beard. There's a mustache, too.
-export function makeMoss(seed, size) {
+function makeMoss(seed, size) {
   const random = randomFrom(seed * 43 + 9)
   const { width, height } = size
   const [cx, cy] = [width / 2, height * 0.34]
@@ -68,7 +68,7 @@ export function makeMoss(seed, size) {
 
 // Whatever Glass-andra saw this morning, and all the soap that ever dried on her.
 const FORTUNES = [['YOU WILL', 'WIPE THIS'], ['I SEE', 'A SHOE'], ['NOT NOW', 'I AM FOG']]
-export function makeSteam(seed, size) {
+function makeSteam(seed, size) {
   const random = randomFrom(seed * 61 + 3)
   const { width, height } = size
   const lines = FORTUNES[seed % FORTUNES.length]
@@ -86,7 +86,7 @@ export function makeSteam(seed, size) {
 }
 
 // One bath bomb. It said "relaxing" on the box.
-export function makeFizz(seed, size) {
+function makeFizz(seed, size) {
   const random = randomFrom(seed * 71 + 13)
   const { width, height } = size
   const middle = [width * (0.42 + random() * 0.16), height * (0.42 + random() * 0.16)]
@@ -114,7 +114,7 @@ export function makeFizz(seed, size) {
 }
 
 // They watch their movies upside down, and they never find out where the popcorn went.
-export function makePopcorn(seed, size) {
+function makePopcorn(seed, size) {
   const random = randomFrom(seed * 83 + 7)
   const { width, height } = size
   const crumbs = []
@@ -140,7 +140,7 @@ export function makePopcorn(seed, size) {
 }
 
 // The best seats in the house. You can see where everybody hangs.
-export function makeBalcony(seed, size) {
+function makeBalcony(seed, size) {
   const { width, height } = size
   const webs = makeWebs(seed + 5, size)
   const bats = [[0.25, 0.5], [0.5, 0.42], [0.76, 0.52]].map(([x, y]) => [x * width, y * height])
@@ -154,7 +154,7 @@ export function makeBalcony(seed, size) {
 }
 
 // Dinner for eleven. grew: and that was the big one.
-export function makeRice(seed, size, grew) {
+function makeRice(seed, size, grew) {
   const random = randomFrom(seed * 97 + 21)
   const { width, height } = size
   const [cx, cy] = [width * 0.5, height * 0.46]
@@ -184,7 +184,7 @@ export function makeRice(seed, size, grew) {
 }
 
 // He was rather a good flight, actually.
-export function makeTea(seed, size, grew) {
+function makeTea(seed, size, grew) {
   const random = randomFrom(seed * 59 + 31)
   const between = (a, b) => a + random() * (b - a)
   const { width, height } = size

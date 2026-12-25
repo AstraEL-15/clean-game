@@ -118,7 +118,7 @@ function cornShape(middle, floor) {
   }
 }
 // Black, all over the wall, except where somebody was standing. grew: there was butter involved.
-export function makeSoot(seed, size, grew) {
+function makeSoot(seed, size, grew) {
   const random = randomFrom(seed * 31 + 7)
   const { width, height } = size
   const stood = cornShape(width * 0.53, height + 0.12)
@@ -144,7 +144,7 @@ export function makeSoot(seed, size, grew) {
   }
 }
 // Foam, everywhere he aimed. And everywhere he didn't.
-export function makeFoam(seed, size, grew) {
+function makeFoam(seed, size, grew) {
   const random = randomFrom(seed * 37 + 11)
   const { width, height } = size
   const puddles = blobs(Array.from({ length: 11 }, (_, i) => ({ x: ((i * 0.381) % 1) * (width - 0.5) + 0.25, y: ((i * 0.618) % 1) * (height - 0.5) + 0.25, radius: 0.18 + random() * 0.17, wobble: random() * 6 })))

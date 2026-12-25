@@ -10,7 +10,7 @@ const soft = (x, y, { width, height }, seed, wide = 0.14) => smooth(0, wide, Mat
 const centered = (text, width, top, size, random) => writeInDust(text, (width - text.length * size * 0.86) / 2 + size * 0.08, top, size, random)
 
 // A sweater, a sock and a sail, all at once, and he sneezed.
-export function makeFluff(seed, size) {
+function makeFluff(seed, size) {
   const random = randomFrom(seed * 17 + 3)
   const { width, height } = size
   const inWriting = scratched(centered(['WOOL', 'PURL', 'SORRY'][seed % 3], width, height * 0.36, 0.52, random), 0.06)
@@ -36,7 +36,7 @@ export function makeFluff(seed, size) {
 }
 
 // He plans birthdays with his whole hand, and he was having a jam sandwich.
-export function makeString(seed, size) {
+function makeString(seed, size) {
   const random = randomFrom(seed * 37 + 11)
   const between = (a, b) => a + random() * (b - a)
   const { width, height } = size
@@ -69,7 +69,7 @@ const gingerbread = (x, y) => Math.min(
   toSegment(x, y, [-0.09, 0.2], [-0.26, 0.62]) - 0.12, toSegment(x, y, [0.09, 0.2], [0.3, 0.58]) - 0.12,
 )
 // It's raspberry. He tripped over a raisin.
-export function makeJam(seed, size) {
+function makeJam(seed, size) {
   const random = randomFrom(seed * 53 + 7)
   const between = (a, b) => a + random() * (b - a)
   const { width, height } = size
@@ -94,7 +94,7 @@ export function makeJam(seed, size) {
 }
 
 // He sneezed while he was whisking.
-export function makeBatter(seed, size) {
+function makeBatter(seed, size) {
   const random = randomFrom(seed * 67 + 19)
   const between = (a, b) => a + random() * (b - a)
   const { width, height } = size
@@ -119,7 +119,7 @@ export function makeBatter(seed, size) {
 }
 
 // It wasn't Keith. Keith says so himself.
-export function makeNibbles(seed, size) {
+function makeNibbles(seed, size) {
   const random = randomFrom(seed * 89 + 5)
   const { width, height } = size
   const crumbs = []
@@ -140,10 +140,10 @@ export function makeNibbles(seed, size) {
     },
   }
 }
-export const makeLace = (seed, size) => makeWebs(seed + 9, size)
+const makeLace = (seed, size) => makeWebs(seed + 9, size)
 
 // Four hours of rock and roll, straight out of his hair. grew: and one hour at twelve.
-export function makeSuds(seed, size, grew) {
+function makeSuds(seed, size, grew) {
   const random = randomFrom(seed * 101 + 13)
   const between = (a, b) => a + random() * (b - a)
   const { width, height } = size
@@ -170,7 +170,7 @@ export function makeSuds(seed, size, grew) {
   }
 }
 // And the rest hit the drummer.
-export function makeBill(seed, size, grew) {
+function makeBill(seed, size, grew) {
   const random = randomFrom(seed * 113 + 29)
   const between = (a, b) => a + random() * (b - a)
   const { width, height } = size

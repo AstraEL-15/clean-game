@@ -28,7 +28,7 @@ const shortest = (a) => Math.atan2(Math.sin(a), Math.cos(a))
 // The one thing they can always talk about while it's getting clean.
 const LINES = [0.3, 0.7]
 // was: what was saved. The rest is only for how it is at the start: whose painting it is, and the mud on it.
-export function paintingFor(was) {
+function paintingFor(was) {
   const act = was?.rival?.act
   const mud = makeMud(Number.isInteger(act?.since) ? act.since : 0, SPOT)
   const lines = STOLEN[act?.house]?.smears?.map((text, i) => ({ at: LINES[i], text })) ?? []

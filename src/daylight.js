@@ -5,7 +5,7 @@ import * as THREE from 'three'
 // Everything that's painted reads these by itself. All of them go from 0 to 1.
 export const DARK = { value: 0 }
 export const GOLD = { value: 0 }
-export const ROSY = { value: 0 }
+const ROSY = { value: 0 }
 export const TWINKLE = { value: 0 } // seconds, for the stars
 export const SUN_AT = { value: new THREE.Vector3(0.5, 0.75, 0.43) } // which way the sun is
 export const MOON_AT = { value: new THREE.Vector3(-0.5, 0.6, 0.6) }

@@ -10,7 +10,7 @@ const flat = { cast: false, receive: false }
 const WIDE = 1.38 // radians his jaw drops
 
 // A bar of solid gold, with sunglasses. It's bright in there next to herself.
-export function createGoldie() {
+function createGoldie() {
   const gold = toon(0xffc21a, { rim: 1 })
   const dark = new THREE.MeshBasicMaterial({ color: COLORS.ink })
   const soap = group(

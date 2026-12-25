@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createSession } from '../src/session.js'
 import { CAR, WARES, howFar, milestones } from '../src/wares.js'
-import { FAMILY_CASH, FAMILY_HOUSE, GOODS, HER_WAY, HIS_WAY, LEMOM_HABITS, SODA_HABITS, goodsBox } from '../src/familyhouse.js'
+import { FAMILY_CASH, FAMILY_HOUSE, GOODS, HER_WAY, LEMOM_HABITS, SODA_HABITS, goodsBox } from '../src/familyhouse.js'
 import { JOBS, PROBLEMS } from '../src/jobs.js'
 import { TREATS } from '../src/pocket.js'
 import { letsIn, nextStop } from '../src/homes.js'
@@ -170,6 +170,6 @@ test('there is a spot at home for everything he can buy, and none of them are in
 // The same house, only fuller: nobody may get stuck behind a gnome.
 checkHouse('family house with everything in it', FAMILY_HOUSE, {
   from: [1.3, 7.8], levels: { living: [0, 3] }, cash: FAMILY_CASH, extra: spots.filter(({ hangs }) => !hangs).map(({ id }) => goodsBox(id)),
-  residents: { Lemom: { habits: LEMOM_HABITS, size: HER_WAY }, 'Soda Pop': { habits: SODA_HABITS, size: HIS_WAY } },
+  residents: { Lemom: { habits: LEMOM_HABITS, size: HER_WAY }, 'Soda Pop': { habits: SODA_HABITS, size: HER_WAY } },
   setup: () => ({ surfaces: [], things: [{ id: 'sock 1', goes: 'basket', at: [1, 0.2, 1] }], room: FAMILY_HOUSE }),
 })

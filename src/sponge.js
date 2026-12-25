@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { Mouth } from './cast.js'
 import { GooglyEye, Spring, box, group, mesh, toon } from './look.js'
 
-export const ABSORBA = {
+const ABSORBA = {
   name: 'Absorba', pitch: 262,
   poked: ['Mmh. Very ABSORBING conversation. Go on.', 'Squeeze me and I tell you what they had for DINNER.', "I've soaked up a lot in this kitchen. Mostly SECRETS. Some gravy.", 'Yellow side for plates. Green side for ENEMIES.'],
   wiped: ["You wipe ME? That's like tickling a comedian."], sprayed: ['Ahh. Room service.', 'Keep going. I can hold four of those.'],

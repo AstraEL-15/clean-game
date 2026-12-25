@@ -8,7 +8,7 @@ import { POOL_TROUBLE } from './pooltrouble.js'
 import { across, blobs, cloudy, distance, randomFrom, scratched, smooth, writeInDust } from './messes.js'
 
 // The bunnies made of dust. They have a mayor.
-export const HAREOLD = {
+const HAREOLD = {
   name: 'Mayor Hareold',
   pitch: 480,
   whileCleaning: [
