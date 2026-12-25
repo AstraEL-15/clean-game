@@ -7,6 +7,7 @@ import { cellAt, comb, createGrid, describe, fizz, howClean, press, remember, re
 import { createEmergency } from './emergency.js'
 import { createMeetings } from './meetings.js'
 import { createPerfection } from './perfection.js'
+import { createPhone } from './phone.js'
 import { TREATS } from './pocket.js'
 import { THANKS, createRival } from './rival.js'
 import { worksFor } from './homes.js'
@@ -19,10 +20,6 @@ import { TOOLS, createWorker, plain, recall } from './worker.js'
 
 const FINISHES_ITSELF_AT = 0.95
 const HARDLY = 0.003 // square meters a second: polishing this little isn't tiring
-// The phone, in seconds.
-const RINGS_AFTER = 4
-const RINGS_FOR = 14
-const CALLS_AGAIN_AFTER = 14 // days
 const STAYS_UP = 90 // seconds somebody is awake for, once they're up in the middle of the night
 const KISSED_BETTER = 0.5 // how much of a bruise a friend takes away
 const STUCK_AT = 0.3 // how much of the rag must be on dry stickiness before it won't budge
@@ -128,42 +125,15 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
   }
   surfaces.forEach(lay)
   const found = new Set((Array.isArray(own.found) ? own.found : []).filter((id) => typeof id === 'string'))
-  let ringing = null // { id, left } while somebody is calling
-  let quiet = RINGS_AFTER // seconds until the phone may ring
-  // The day somebody last called, by who it was. One call is enough: whoever he missed, he can call back.
-  const called = new Map(Object.entries(plain(own.called)).filter(([, when]) => Number.isInteger(when)).map(([id, when]) => [id, Math.min(when, day)]))
-  const rested = (id) => !called.has(id) || day - called.get(id) >= CALLS_AGAIN_AFTER
-  // Somebody new comes first. After that, somebody who left him a note on the board, if the phone has been quiet for long enough.
-  const missed = () => calls.find(({ id }) => called.has(id) && !jobs[id] && ringing?.id !== id)?.id ?? null
-  function caller() {
-    const fresh = calls.find(({ id, after }) => Math.max(...[...crew.values()].map((one) => one.practice)) >= after && !jobs[id])
-    if (fresh) return rested(fresh.id) ? fresh.id : null
-    if (![...called.keys()].every(rested)) return null
-    return calls.map(({ id }) => id).filter((id) => perfection.note(id) && !stolen(id)).sort((a, b) => (called.get(a) ?? 0) - (called.get(b) ?? 0))[0] ?? null
-  }
-
+  const phone = createPhone({
+    calls, tell, was: own.called, today: () => day,
+    practice: () => Math.max(...[...crew.values()].map((one) => one.practice)),
+    taken: (id) => Boolean(jobs[id]),
+    noted: (id) => perfection.note(id) && !stolen(id),
+  })
   function listen(dt) {
-    if (ringing) {
-      if ((ringing.left -= dt) > 0 || led.town) return
-      did(FIRST, 'missed')
-      stopsRinging()
-      return
-    }
-    if (led.town) return
-    if ((quiet -= dt) > 0 || isNight()) return
-    const next = caller()
-    if (!next) return
-    did(FIRST, 'rings', next)
-    rings(next)
-  }
-  function rings(id) {
-    called.set(id, day)
-    ringing = { id, left: RINGS_FOR }
-    tell({ type: 'ringing', call: id })
-  }
-  function stopsRinging() {
-    if (ringing) tell({ type: 'missed', call: ringing.id })
-    ringing = null
+    const happened = phone.pass(dt, { decides: !led.town, night: isNight() })
+    if (happened) did(FIRST, ...happened)
   }
 
   const calmed = (task) => [...emergencies.values()].find((each) => each.task === task)?.look(day)
@@ -302,7 +272,7 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
   // What everybody here shares, and what the town remembers when they go somewhere else.
   const ofTown = () => ({
     jobs: { ...jobs }, solved: [...solved], ...perfection.save(), found: [...found], blessings: { on: [...blessed] }, trouble: Object.fromEntries([...emergencies].map(([id, each]) => [id, each.save()])), today: { ...today },
-    day, clock: clock.save(), sneaks, called: Object.fromEntries(called), out: meetings.save(), rival: rival.save(), boss: boss.save(),
+    day, clock: clock.save(), sneaks, called: phone.save(), out: meetings.save(), rival: rival.save(), boss: boss.save(),
   })
   const stalls = () => [...grids.values()].filter(({ deep }) => deep)
   // How much of his stall is under fruit, from 0 to 1.
@@ -528,10 +498,10 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
     swamped: () => boss.swamp(stall),
     beaten: () => boss.beat(stall),
 
-    rings: (who, [id]) => rings(id),
-    missed: () => stopsRinging(),
+    rings: (who, [id]) => phone.rings(id),
+    missed: () => phone.stops(),
     answer(who, [id]) {
-      ringing = null
+      phone.answer()
       jobs[id] ??= 'accepted'
     },
     dawn(who, [now, was]) {
@@ -572,7 +542,7 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
       today.done = plain(town.today).done ?? 0
       if (isOver(today.problem)) today.problem = null
       clock = createClock(town.clock)
-      for (const [id, when] of Object.entries(plain(town.called))) called.set(id, when)
+      phone.recalls(town.called)
       meetings = createMeetings(town.out, random)
       rival = rivalFrom(town.rival)
       if (plain(town.boss).beaten && !boss.save().beaten) boss = createBoss(town.boss, random)
@@ -812,14 +782,13 @@ export function createSession({ surfaces, things, room, snacks = [], calls = [],
       pass: (dt, { paused = false, load = 0 } = {}) => me.pass(dt, { paused, load, wet: underwater }),
 
       // Who is calling right now, or null.
-      phone: () => ringing?.id ?? null,
+      phone: phone.now,
       // Whose call he missed, or null.
-      missed,
+      missed: phone.missed,
       // Picks up, or calls back, and takes the job if there is one. Says who it is, or null.
       answer() {
-        const id = ringing?.id ?? missed()
+        const id = phone.answer()
         if (!id) return null
-        ringing = null
         jobs[id] ??= 'accepted'
         did(who, 'answer', id)
         return id
