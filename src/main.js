@@ -24,7 +24,7 @@ import { createSlasherPlace } from './slasher.js'
 import { createTemplePlace } from './temple.js'
 import { CAR, howFar } from './wares.js'
 import { ASLEEP, SHH } from './nightlines.js'
-import { NOON, setDaylight } from './daylight.js'
+import { setDaylight } from './daylight.js'
 import { homeOf, houseOf, letsIn, wakesUpAt } from './homes.js'
 import { createAftermath } from './aftermath.js'
 import { createAim } from './aim.js'
@@ -37,14 +37,14 @@ import { createSidekick } from './sidekick.js'
 import { createFlop, fetchPhysics } from './flop.js'
 import { LENS, createClean } from './clean.js'
 import { createParticles } from './particles.js'
+import { SUDS, createProjector } from './projector.js'
 import { createJet } from './jet.js'
 import { createJobList } from './joblist.js'
 import { PIERRE } from './shoplines.js'
 import { MERRY } from './slasherlines.js'
 import { createSound } from './sound.js'
 import { createScreen } from './screen.js'
-import { createCinema } from './cinema.js'
-import { DAYDREAM, INVITED, LESSONS, THE_END } from './story.js'
+import { INVITED, LESSONS } from './story.js'
 import { STANDS_OUT } from './filth.js'
 import { createKeys } from './keys.js'
 import { createSettingsPage, sizeText } from './settings-page.js'
@@ -101,7 +101,7 @@ const screen = createScreen({
   settings,
   onStart: () => play(),
   onWatch: () => watch(),
-  onSkip: () => endStory(),
+  onSkip: () => projector.end(),
   onStartOver: startOver,
   onSetting(name, value, changed) {
     settings[name] = value
@@ -486,6 +486,7 @@ function keepOwn() {
 const untouched = () => at === 'room' && !mess && !session.practice() && !told.size
 
 const page = createSettingsPage({ keys: keyboard, onKeys: () => keys.clear(), keep: () => started && save() })
+// Puts the right words in the menu. Everybody gets it, and somebody new gets one that gives nothing away.
 function describe() {
   screen.novice(!session.knowsStory())
   page.novice(!session.knowsStory())
@@ -522,91 +523,44 @@ function startOver() {
   if (seen) session.hearStory()
   opening = createOpening()
   lessons = null
-  welcome()
+  describe()
 }
 
 // --- The story ---------------------------------------------------------------
 
-let show = null // { film, on: 'playing' or 'ending', time, from, opens, back } while there is one. back: he was in the middle of playing
-let curtain = 0 // seconds until the suds have opened on the room again
-let comesBack = false // and whether he goes on where he was then
-let regrabs = false // the mouse got away while he couldn't help it, so the next click takes it back
-// Everybody gets the menu. Somebody new gets one that gives nothing away.
-const welcome = () => describe()
-function roll(about = {}) {
-  sound.start()
-  show = { on: 'playing', time: 0, opens: 0, back: false, ...about, film: createCinema({ sound, screen, calm, renderer, wobble: () => settings.wobble }) }
-  screen.menu(false)
-  screen.story(true)
-  document.activeElement?.blur()
-}
-// From the menu.
-function watch() {
-  if (show || dream || trip || curtain) return // the suds are busy
-  roll()
-}
-// Over, or skipped. Either way he knows it now.
-function endStory() {
-  if (!show || show.on === 'ending') return
-  screen.hush()
-  Object.assign(show, { from: show.film.suds, on: 'ending', time: 0 })
-  sound.mood('home')
-  if (session.knowsStory()) return
-  session.hearStory()
-  save()
-}
-function project(dt) {
-  const { film } = show
-  setDaylight(NOON) // every film is shot by daylight
-  if (show.on === 'playing') {
-    film.update(dt)
-    if (show.opens > 0) screen.trip(Math.max(0, (show.opens -= dt)) / SUDS, DAYDREAM)
-    if (film.over) endStory()
-  }
-  if (together.on) {
-    // His friends go on without him.
+const projector = createProjector(game, {
+  renderer, describe, calm: () => calm, wobble: () => settings.wobble,
+  stops() {
+    letGo()
+    playing = false
+  },
+  // His friends go on without him.
+  meanwhile(dt) {
+    if (!together.on) return
     session.pass(dt, { paused: true, goesOn: true, waits: together.waits })
     together.pass(dt, { tool, free: false, reach: null })
-  }
-  if (show?.on !== 'ending') return
-  show.time += dt
-  const closed = show.from + show.time / 0.35
-  screen.trip(Math.min(1, closed), THE_END)
-  if (closed < 1 || show.time < 1.7) return
-  film.close()
-  comesBack = show.back
-  show = null
-  curtain = SUDS
-  if (!comesBack) describe()
-}
-function reveal(dt) {
-  curtain = Math.max(0, curtain - dt)
-  screen.trip(curtain / SUDS)
-  if (curtain) return
-  screen.story(false)
-  if (comesBack && document.hasFocus()) {
-    comesBack = false
+  },
+  carriesOn() {
     playing = true
     if (!locked) grabMouse()
     home.wakes?.()
     const left = unfinished()
-    return screen.hint(left.length ? nextUp(left) : home.words.allDone, 8)
-  }
-  if (comesBack) describe()
-  comesBack = false
-  screen.menu(true)
-  screen.ready()
+    screen.hint(left.length ? nextUp(left) : home.words.allDone, 8)
+  },
+})
+const watch = () => void (trip || projector.watch()) // or the suds are busy
+function daydream() {
+  projector.daydream()
+  together.tell('dreams')
 }
 
 // --- Somebody new ------------------------------------------------------------
 
-const SNIFF = 1.1 // seconds with his nose in the rag
 let opening = createOpening()
 let lessons = null // { where, all }: what he still gets told, at home or at a friend's
 let strolled = 0
 let patience = 4 // seconds he may read something else before a hint for beginners pushes in
 let handy = false // he used his hand just now
-let dream = null // seconds since his thoughts wandered off
 const isNew = () => !session.knowsStory() && !together.guest && at === 'room'
 const shines = () => Object.keys(home.chores).filter((id) => session.cleanliness(id) === 1).length
 const tooEarly = () => !together.guest && at === 'room' && !mess && tooSoon({ knows: session.knowsStory(), jobs: Object.keys(session.jobs()).length, done: shines(), practice: session.practice() })
@@ -633,25 +587,6 @@ function sorts() {
   if (!now.includes(tool)) choose('rag')
   game.showTools()
 }
-// That rag smells like something. He's off to when it all started.
-function daydream() {
-  letGo()
-  playing = false
-  dream = 0
-  const nose = new THREE.Vector3()
-  clean.reachFor(() => camera.localToWorld(nose.set(0.02, -0.13, -0.3)), SNIFF + SUDS)
-  sound.sniff()
-  screen.dismissHint()
-  together.tell('dreams')
-}
-function dozesOff(dt) {
-  dream += dt
-  screen.trip(Math.min(1, Math.max(0, dream - SNIFF) / SUDS), DAYDREAM)
-  if (dream < SNIFF + SUDS + 1.9) return
-  dream = null
-  roll({ back: true, opens: SUDS })
-}
-
 // --- The phone, the job's list and getting there ----------------------------
 
 let onCall = null // the job somebody is on the phone about
@@ -676,7 +611,6 @@ function answer() {
   save()
 }
 
-const SUDS = 0.55 // seconds for the suds to close in, and to open up again
 const READING = 1.1 // seconds to read what it says on the suds
 let outings = Math.floor(Math.random() * OUTINGS.length)
 let trip = null // { to, time, there } while he's on his way
@@ -692,17 +626,12 @@ function setOff(to) {
 }
 // A friend's town, or back to his own. pockets(): what he brings, if that isn't simply everything.
 function whisk(to, words, pockets) {
-  if (show) {
-    show.film.close()
-    show = null
-    screen.story(false)
-  }
+  projector.close()
   treats.putBack()
   stopScrubbing()
   keys.clear()
   sound.start()
   sound.door()
-  dream = null
   playing = started = true
   screen.menu(false)
   document.activeElement?.blur()
@@ -860,6 +789,7 @@ const SQUIRT = 0.17 // seconds between squirts while you hold the trigger
 
 // --- Input ---------------------------------------------------------------
 
+let regrabs = false // the mouse got away while he couldn't help it, so the next click takes it back
 // Taking the mouse can be refused. Then the hand follows the cursor and the screen edges turn you, until the next click.
 function grabMouse() {
   regrabs = true
@@ -1129,7 +1059,7 @@ document.addEventListener('pointerlockchange', () => {
   locked = document.pointerLockElement === renderer.domElement
   if (!had || locked) return
   // Esc gets the mouse back and never arrives as a key.
-  if (show?.on === 'playing') return void (document.hasFocus() && endStory())
+  if (projector.playing) return void (document.hasFocus() && projector.end())
   pause()
 })
 addEventListener('blur', () => {
@@ -1149,7 +1079,7 @@ addEventListener('mousemove', (event) => {
   clean.turn(limit(event.movementX) * 0.0021 * settings.speed, limit(event.movementY) * 0.0021 * settings.speed)
 })
 renderer.domElement.addEventListener('mousedown', (event) => {
-  if (show) return show.on === 'playing' && show.film.next()
+  if (projector.show) return projector.playing && projector.next()
   if (regrabs && free() && !locked && event.button === 0) grabMouse()
   if (screen.wheel.open) return treats.choose()
   if (event.button === 2) return useHand()
@@ -1210,7 +1140,7 @@ addEventListener('wheel', (event) => {
 addEventListener('contextmenu', (event) => event.preventDefault())
 addEventListener('keydown', (event) => {
   const code = keyboard.means(event.code)
-  if (show?.on === 'playing') return watching(event)
+  if (projector.playing) return watching(event)
   if (!playing || event.metaKey || event.ctrlKey || event.altKey) return
   if (code === 'Escape') return pause()
   if (event.code === 'Tab') event.preventDefault()
@@ -1270,12 +1200,12 @@ function pointOut() {
 }
 function watching(event) {
   const code = keyboard.means(event.code)
-  if (code === 'Escape') return endStory()
+  if (code === 'Escape') return projector.end()
   const pressing = event.target.closest?.('button') // the Skip button takes its own keys
   if (event.repeat || pressing || event.metaKey || event.ctrlKey || event.altKey) return
   if (!['KeyE', 'Space', 'Enter', 'ArrowRight'].includes(code)) return
   event.preventDefault()
-  show.film.next()
+  projector.next()
 }
 addEventListener('keyup', (event) => {
   const code = keyboard.means(event.code)
@@ -1731,7 +1661,7 @@ let slow = 0
 let lastNag = 0
 let promotion = null // { rank, wait } a promotion about to be announced
 pickUpWhereWeLeftOff()
-welcome()
+describe()
 
 function tick(dt) {
   const hour = session.clock()
@@ -1886,14 +1816,9 @@ renderer.setAnimationLoop((now) => {
   const real = (now - last) / 1000
   last = now
   const dt = Math.min(0.05, Math.max(0.001, real))
-  if (show) project(dt)
-  else {
-    if (curtain) reveal(dt)
-    if (dream !== null) dozesOff(dt)
-    if (!show) tick(dt)
-  }
-  if (show) renderer.render(show.film.scene, show.film.camera)
-  else renderer.render(home.scene, camera)
+  if (projector.pass(dt)) tick(dt)
+  const { scene, camera: seen } = projector.show?.film ?? { scene: home.scene, camera }
+  renderer.render(scene, seen)
   // If this computer struggles, trade a little sharpness for smoothness.
   slow = real > 0.024 && real < 0.2 ? slow + 1 : Math.max(0, slow - 2)
   if (slow > 90 && sharpness > 1) {
@@ -1927,16 +1852,12 @@ if (['localhost', '127.0.0.1'].includes(location.hostname)) {
     get home() { return home },
     get at() { return at },
     get trip() { return trip },
-    get show() { return show },
-    get dream() { return dream },
+    get show() { return projector.show },
+    get dream() { return projector.dream },
     daydream, watch,
     // Runs the story by hand, the way the screen would.
     play(seconds, fps = 60) {
-      for (let i = 0; i < seconds * fps; i++) {
-        if (show) project(1 / fps)
-        else if (dream !== null) dozesOff(1 / fps)
-        else if (curtain) reveal(1 / fps)
-      }
+      for (let i = 0; i < seconds * fps; i++) if (projector.busy) projector.pass(1 / fps)
     },
     keyboard, memory, records, answer, together, sidekick, flop, setOff, goToBed, cash, haul, treats, jet, water, nose, serenade,
     // What the crosshair is on right now.
