@@ -4,6 +4,11 @@ import http from 'node:http'
 import { readFile } from 'node:fs/promises'
 import { extname, join, normalize } from 'node:path'
 
+const start = Date.now()
+// Says something, and after how many seconds.
+export const log = (...a) => console.log(((Date.now() - start) / 1000).toFixed(1) + 's', ...a)
+export const wait = (seconds) => new Promise((go) => setTimeout(go, seconds * 1000))
+
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' }
 export async function serve(root = join(import.meta.dirname, '../..')) {
   const server = http.createServer(async (request, response) => {

@@ -1,8 +1,5 @@
 // One robot goes limp, and another one slides, drags and rubs him. Or one falls out of a tree house. Or runs out of soap somewhere deep. node tests/robot/flop.mjs two|fall|deep [folder for pictures]
-import { launch, serve, sitDown } from './player.mjs'
-const start = Date.now()
-const log = (...a) => console.log(((Date.now() - start) / 1000).toFixed(1) + 's', ...a)
-const wait = (seconds) => new Promise((go) => setTimeout(go, seconds * 1000))
+import { launch, log, serve, sitDown, wait } from './player.mjs'
 const [, , what = 'two', pics] = process.argv
 const { url } = await serve()
 const browser = await launch()

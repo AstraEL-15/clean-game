@@ -1,8 +1,5 @@
 // Two robots watch everybody who lives somewhere: are they in the same spot on both computers? node tests/robot/folk.mjs <place,place>
-import { launch, serve, sitDown } from './player.mjs'
-const start = Date.now()
-const log = (...a) => console.log(((Date.now() - start) / 1000).toFixed(1) + 's', ...a)
-const wait = (seconds) => new Promise((go) => setTimeout(go, seconds * 1000))
+import { launch, log, serve, sitDown, wait } from './player.mjs'
 const { url } = await serve()
 const browser = await launch()
 const jobs = Object.fromEntries(['family', 'germaphobe', 'shop', 'floorunder', 'septic', 'slasher'].map((id) => [id, 'done']))

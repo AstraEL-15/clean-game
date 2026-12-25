@@ -1,8 +1,6 @@
 // Two robots walk through every place in the game, in opposite directions, and count whatever breaks. node tests/robot/tour.mjs
 import assert from 'node:assert/strict'
-import { launch, serve, sitDown } from './player.mjs'
-const start = Date.now()
-const log = (...a) => console.log(((Date.now() - start) / 1000).toFixed(1) + 's', ...a)
+import { launch, log, serve, sitDown } from './player.mjs'
 const { url } = await serve()
 const browser = await launch()
 const jobs = Object.fromEntries(['family', 'germaphobe', 'shop', 'floorunder', 'septic', 'slasher'].map((id) => [id, 'done']))

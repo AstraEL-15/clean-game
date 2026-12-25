@@ -1,8 +1,6 @@
 // Two robots, each in a browser of their own on this computer, over the real network. node tests/robot/pair.mjs [folder for pictures]
-import { launch, serve, sitDown } from './player.mjs'
+import { launch, log, serve, sitDown } from './player.mjs'
 const pictures = process.argv[2]
-const start = Date.now()
-const log = (...a) => console.log(((Date.now() - start) / 1000).toFixed(1) + 's', ...a)
 const { url, close } = await serve()
 const browser = await launch()
 const [ellie, sam] = await Promise.all(['ellie', 'sam'].map((name) => sitDown(browser, url, name)))

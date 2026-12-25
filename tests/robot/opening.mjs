@@ -1,8 +1,5 @@
 // The first minutes of somebody new: alone, or invited by a friend and back home afterwards. node tests/robot/opening.mjs alone|again|invited|both [folder for pictures]
-import { launch, serve, sitDown } from './player.mjs'
-const start = Date.now()
-const log = (...a) => console.log(((Date.now() - start) / 1000).toFixed(1) + 's', ...a)
-const wait = (seconds) => new Promise((go) => setTimeout(go, seconds * 1000))
+import { launch, log, serve, sitDown, wait } from './player.mjs'
 const [, , what = 'alone', pics] = process.argv
 const { url } = await serve()
 const browser = await launch()

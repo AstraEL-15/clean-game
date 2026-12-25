@@ -1,10 +1,9 @@
 // The real game over real networks. One robot invites, robots on other computers join, everybody wipes, one leaves, the inviter ends it.
 // node tests/robot/far.mjs host|guest <code> [name] [seconds to wait for each other] [how many guests]. Never prints an internet address.
-import { launch, serve, sitDown } from './player.mjs'
+import { launch, serve, sitDown, wait } from './player.mjs'
 const [role, code, name = role, patience = '150', guests = '3'] = process.argv.slice(2)
 const start = Date.now()
 const log = (...a) => console.log(`${name} ${((Date.now() - start) / 1000).toFixed(1)}s`, ...a)
-const wait = (seconds) => new Promise((go) => setTimeout(go, seconds * 1000))
 const { url } = await serve()
 const browser = await launch()
 const pockets = { version: 1, at: 'room', story: true, practice: 5, money: role === 'host' ? 20 : 7, told: [['first night', 0]], jobs: {} }

@@ -1,8 +1,6 @@
 // Whatever can go wrong with nobody around: playing alone asks nothing of the network, and every kind of trouble is said out loud. node tests/robot/alone.mjs [folder of an older version, to bring its save]
 import assert from 'node:assert/strict'
-import { launch, serve, sitDown } from './player.mjs'
-const start = Date.now()
-const log = (...a) => console.log(((Date.now() - start) / 1000).toFixed(1) + 's', ...a)
+import { launch, log, serve, sitDown } from './player.mjs'
 const { url } = await serve()
 const browser = await launch()
 const pockets = { version: 1, at: 'room', story: true, practice: 5, money: 20, told: [['first night', 0]], jobs: { germaphobe: 'accepted' } }

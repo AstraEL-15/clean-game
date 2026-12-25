@@ -1,9 +1,6 @@
 // Two robots and one night: somebody goes to bed, waits, gets up again, and it's only morning once they're both in. Then one of them looks at another window for a while. node tests/robot/bed.mjs [folder]
 import assert from 'node:assert/strict'
-import { launch, serve, sitDown } from './player.mjs'
-const start = Date.now()
-const log = (...a) => console.log(((Date.now() - start) / 1000).toFixed(1) + 's', ...a)
-const wait = (seconds) => new Promise((go) => setTimeout(go, seconds * 1000))
+import { launch, log, serve, sitDown, wait } from './player.mjs'
 const { url } = await serve()
 const browser = await launch()
 const pockets = { version: 1, at: 'family', story: true, practice: 30, money: 100, told: [['first night', 0]], jobs: { germaphobe: 'done' }, day: 5, clock: { at: 700 } }

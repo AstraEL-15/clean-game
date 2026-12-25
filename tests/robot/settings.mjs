@@ -1,8 +1,5 @@
 // The settings page: keys, bigger text, dirt that stands out, less motion, a save code for another computer, and a phone. node tests/robot/settings.mjs keys|looks|more|code|phone [folder for pictures]
-import { launch, serve, sitDown } from './player.mjs'
-const start = Date.now()
-const log = (...a) => console.log(((Date.now() - start) / 1000).toFixed(1) + 's', ...a)
-const wait = (seconds) => new Promise((go) => setTimeout(go, seconds * 1000))
+import { launch, log, serve, sitDown, wait } from './player.mjs'
 const [, , what = 'keys', pics] = process.argv
 const { url } = await serve()
 const browser = await launch()

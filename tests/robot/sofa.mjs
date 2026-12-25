@@ -1,9 +1,6 @@
 // Two robots carry Sofia to the pool, through all the doors, and one of them runs ahead once. Or one drags her there alone. node tests/robot/sofa.mjs together|alone [folder for pictures]
 import assert from 'node:assert/strict'
-import { launch, serve, sitDown } from './player.mjs'
-const start = Date.now()
-const log = (...a) => console.log(((Date.now() - start) / 1000).toFixed(1) + 's', ...a)
-const wait = (seconds) => new Promise((go) => setTimeout(go, seconds * 1000))
+import { launch, log, serve, sitDown, wait } from './player.mjs'
 const { url } = await serve()
 const browser = await launch()
 const jobs = Object.fromEntries(['family', 'germaphobe'].map((id) => [id, 'done']))

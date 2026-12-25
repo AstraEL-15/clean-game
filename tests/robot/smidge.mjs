@@ -1,8 +1,5 @@
 // A robot meets Smidge, sends him around the back room, and carries Sofia to the pool with him. Then a friend comes in, and he has to stay home. node tests/robot/smidge.mjs meets|sofa|friend|night|looks [folder for pictures]
-import { launch, serve, sitDown } from './player.mjs'
-const start = Date.now()
-const log = (...a) => console.log(((Date.now() - start) / 1000).toFixed(1) + 's', ...a)
-const wait = (seconds) => new Promise((go) => setTimeout(go, seconds * 1000))
+import { launch, log, serve, sitDown, wait } from './player.mjs'
 const [, , what = 'meets', pics] = process.argv
 const { url } = await serve()
 const browser = await launch()

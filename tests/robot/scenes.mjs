@@ -1,9 +1,7 @@
 // Two robots in one house: one of them starts every kind of trouble, and the other one ends it. node tests/robot/scenes.mjs <house> <place> [folder for pictures]
-import { launch, serve, sitDown } from './player.mjs'
+import { launch, log as print, serve, sitDown, wait } from './player.mjs'
 const [house, place, pictures] = process.argv.slice(2)
-const start = Date.now()
-const log = (...a) => console.log(((Date.now() - start) / 1000).toFixed(1) + 's', house, ...a)
-const wait = (seconds) => new Promise((go) => setTimeout(go, seconds * 1000))
+const log = (...a) => print(house, ...a)
 const { url } = await serve()
 const browser = await launch()
 const jobs = Object.fromEntries(['family', 'germaphobe', 'floorunder', 'septic', 'slasher'].map((id) => [id, 'done']))

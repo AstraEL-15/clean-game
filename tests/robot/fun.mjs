@@ -1,9 +1,6 @@
 // Two robots do everything a friend can see: tools, bin, sitting in the menu, pointing, a full house, wrong codes. Pictures of it all. node tests/robot/fun.mjs <folder>
-import { launch, serve, sitDown } from './player.mjs'
+import { launch, log, serve, sitDown, wait } from './player.mjs'
 const out = process.argv[2]
-const start = Date.now()
-const log = (...a) => console.log(((Date.now() - start) / 1000).toFixed(1) + 's', ...a)
-const wait = (seconds) => new Promise((go) => setTimeout(go, seconds * 1000))
 const { url } = await serve()
 const browser = await launch()
 const pockets = { version: 1, at: 'room', story: true, practice: 30, money: 100, told: [['first night', 0]], jobs: { germaphobe: 'accepted' }, day: 5, clock: { at: 200 }, spray: true }

@@ -1,10 +1,7 @@
 // Two robots go separate ways, meet again, sleep, and go home. Says what's wrong, if anything is. node tests/robot/ways.mjs
 import assert from 'node:assert/strict'
-import { launch, serve, sitDown } from './player.mjs'
+import { launch, log, serve, sitDown, wait } from './player.mjs'
 const HER = '/src/herhouse.js'
-const start = Date.now()
-const log = (...a) => console.log(((Date.now() - start) / 1000).toFixed(1) + 's', ...a)
-const wait = (seconds) => new Promise((go) => setTimeout(go, seconds * 1000))
 const { url } = await serve()
 const browser = await launch()
 const pockets = { version: 1, at: 'family', story: true, practice: 30, money: 100, told: [['first night', 0]], jobs: { family: 'done', germaphobe: 'accepted' }, day: 5, clock: { at: 200 } }

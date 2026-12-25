@@ -1,9 +1,6 @@
 // Three robots talk to each other. Their microphones play a steady tone, so it can be measured how loud each one arrives. node tests/robot/voices.mjs [folder for pictures]
 import assert from 'node:assert/strict'
-import { launch, serve, sitDown } from './player.mjs'
-const start = Date.now()
-const log = (...a) => console.log(((Date.now() - start) / 1000).toFixed(1) + 's', ...a)
-const wait = (seconds) => new Promise((go) => setTimeout(go, seconds * 1000))
+import { launch, log, serve, sitDown, wait } from './player.mjs'
 // Whoever is asked for a microphone gives a tone. window.refuses: says no.
 const tone = () => {
   window.asked = 0
