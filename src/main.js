@@ -27,6 +27,7 @@ import { ASLEEP, SHH } from './nightlines.js'
 import { NOON, setDaylight } from './daylight.js'
 import { homeOf, houseOf, letsIn, placesOf, wakesUpAt, worksFor } from './homes.js'
 import { createAftermath } from './aftermath.js'
+import { createAim } from './aim.js'
 import { createBlessing } from './blessing.js'
 import { createNose } from './nose.js'
 import { createSerenade } from './serenade.js'
@@ -63,7 +64,6 @@ const FOLLOW = { rag: 34, vacuum: 15, duster: 13, washer: 16 } // how closely ea
 const REACTION = { rag: 'wiped', spray: 'sprayed', vacuum: 'vacuumed', duster: 'dusted', washer: 'washed' }
 // What somebody says about the tool he's holding. Not everybody has thought about being hosed down.
 const reaction = (who) => (tool === 'washer' && !who.washed ? 'sprayed' : REACTION[tool])
-const FAR = 5.2 // meters that the water still has some strength left
 const FULL_WORD = { rag: 'dirty', vacuum: 'full', duster: 'full' }
 // Every place there is, by the name it's saved under. He starts in the first one.
 const PLACES = { room: createBackRoom, family: createFamilyPlace, germaphobe: createGermaphobePlace, floorunder: createFloorunderPlace, aquarium: createAquariumPlace, septic: createTemplePlace, slasher: createSlasherPlace, treehouse: createTreehousePlace, town: createTownPlace, shop: createShopPlace }
@@ -204,7 +204,6 @@ const add = (who, kind) => screen.add(who, nextLine(who, kind))
 
 // What every place needs from the game.
 const mouthAt = new THREE.Vector3()
-const between = new THREE.Ray()
 const game = {
   add, camera, cash, clean, particles, screen, sound, say, world,
   session: () => session,
@@ -256,12 +255,7 @@ const game = {
   waterer: () => waterer(),
   // What he's holding, and whether there's a wall or a closed door between two spots.
   tool: () => tool,
-  wallBetween(from, to) {
-    between.origin.copy(from)
-    const far = between.direction.copy(to).sub(from).length()
-    between.direction.divideScalar(far)
-    return sight(between) < far
-  },
+  wallBetween: (from, to) => aim.wallBetween(from, to),
   wearArm: () => spare.wear(true),
   // Clean can hold something else again.
   handsFree: () => clean.hold(tool),
@@ -301,21 +295,11 @@ const game = {
     return [id, { who: place.who, find: place.find, middle: () => place.toWorld(middle, 0.1), celebrate: (spot) => place.celebrate(spot ?? middle) }]
   })),
 }
-// How far it is to whatever is straight ahead of Clean, up to a bit more than an arm's length.
-function roomAhead() {
-  const [dx, dz] = [-Math.sin(clean.look.yaw), -Math.cos(clean.look.yaw)]
-  const inTheWay = home.blocks?.(clean.body.y) ?? home.colliders
-  const { minX, maxX, minZ, maxZ } = home.plan.bounds
-  for (let far = 0.2; far < 1; far += 0.05) {
-    const [x, z] = [clean.body.x + dx * far, clean.body.z + dz * far]
-    if (x < minX || x > maxX || z < minZ || z > maxZ || inTheWay.some((c) => x > c.minX && x < c.maxX && z > c.minZ && z < c.maxZ)) return far
-  }
-  return 1
-}
-const haul = createHaul(game, crew, roomAhead)
+const aim = createAim(game, { further: () => spare.further, others: () => sidekick.pokeables })
+const { sight, lookedAt, pokeTarget, someoneBefore, landing, thingBefore, roomBounds, water } = aim
+const haul = createHaul(game, crew, aim.roomAhead)
 const sidekick = (game.sidekick = createSidekick(game, {
-  crew,
-  lookedAt: (ray, reach) => lookedAt(ray, reach),
+  crew, lookedAt,
   loose: (ray, reach) => thingBefore(ray, session.things(), reach),
   inside: (x, z, y) => (home.blocks?.(y) ?? home.colliders).some((c) => x > c.minX && x < c.maxX && z > c.minZ && z < c.maxZ)
     || (home.shut?.() ?? []).some(({ min, max }) => x > min.x - 0.2 && x < max.x + 0.2 && z > min.z - 0.2 && z < max.z + 0.2 && y < max.y && y > min.y - 0.5),
@@ -356,7 +340,7 @@ const able = () => free() && !screen.talking && !clean.visiting && !home.riding 
 const nose = (game.nose = createNose(game, {
   crew, able: () => able() && !serenade.busy, holding: () => tool,
   idle: () => able() && !serenade.busy && !screen.busy && home.ready() && !session.emergency(session.chosen())?.underway && !home.busy,
-  aimed: (ray, reach) => lookedAt(ray, reach),
+  aimed: lookedAt,
 }))
 const serenade = (game.serenade = createSerenade(game, { crew, able: () => able() && !nose.busy }))
 const spare = createSpareArm(crew, camera)
@@ -402,7 +386,7 @@ function enter(name, { through = false, pockets } = {}) {
   const from = at
   at = name
   home = built[name] ??= PLACES[name](game)
-  layout = layOut(home.plan)
+  aim.enter()
   home.scene.add(crew)
   camera.far = home.far ?? 110
   camera.updateProjectionMatrix()
@@ -799,12 +783,7 @@ const together = createTogether({
   },
   describe: () => !playing && describe(),
   refresh: () => refresh(),
-  // How many walls and shut doors there are between him and a spot.
-  wallsTo(spot) {
-    const far = spot.distanceTo(camera.position)
-    earshot.set(camera.position, spot.clone().sub(camera.position).normalize())
-    return [...layout.partitions, ...(home.shut?.() ?? [])].filter((area) => earshot.intersectBox(area, wallAt) && wallAt.distanceTo(earshot.origin) < far).length
-  },
+  wallsTo: aim.wallsTo,
 })
 function travel(dt) {
   trip.time += dt
@@ -1012,33 +991,6 @@ function other() {
   screen.hint(SWAPPED[kind], 4)
 }
 
-// How far you can see that way before there's a wall or a closed door. Nobody reaches through those.
-const wallAt = new THREE.Vector3()
-const earshot = new THREE.Ray()
-function sight(ray) {
-  let far = Infinity
-  for (const area of [...layout.partitions, ...(home.shut?.() ?? [])]) if (ray.intersectBox(area, wallAt)) far = Math.min(far, wallAt.distanceTo(ray.origin))
-  return far
-}
-
-// What you're pointing at: a cleanable surface, or someone in front of it.
-function lookedAt(ray, reach) {
-  let best = null
-  const far = sight(ray)
-  for (const [id, place] of Object.entries(home.places)) {
-    const spot = ['dust', 'fog'].includes(place.mess) ? place.aim(ray, reach ?? (tool === 'rag' ? 2.6 + spare.further : undefined)) : place.mess === 'grime' ? place.aim(ray, tool === 'washer' ? FAR : 2.6) : place.aim(ray)
-    if (!spot) continue
-    const along = place.toWorld(spot).distanceTo(ray.origin)
-    if (place.patch && layout.furniture.some((solid) => !solid.water && ray.intersectBox(solid, wallAt) && wallAt.distanceTo(ray.origin) < along - 0.2)) continue // there's something in front of it, and it isn't water
-    if (along < far && (!best || along < best.along)) best = { id, spot, along }
-  }
-  return best
-}
-function someoneBefore(hit, ray) {
-  const target = pokeTarget(ray, tool === 'washer' ? FAR : undefined)
-  return target && (!hit || target.along < hit.along) ? target : null
-}
-
 // Whether this someone would clean the held tool, and it needs it.
 const helps = (someone) => Boolean(someone?.thing.cleans?.includes(tool)) && session.fullness(tool) > 0.03 && (tool === 'rag' || session.binFullness() < 1)
 
@@ -1098,51 +1050,8 @@ function curbJob(ray) {
 
 // --- The free hand: grab, throw, and make the bed ---
 
-const cube = ({ minX, maxX, minZ, maxZ, top, bottom = 0, water }) => Object.assign(new THREE.Box3(new THREE.Vector3(minX, bottom, minZ), new THREE.Vector3(maxX, top, maxZ)), { water })
-// Where thrown things can come down in this place.
-function layOut({ basket, bed, bounds, solids, partitions = [] }) {
-  const { x, z, radius, rim } = basket
-  return {
-    targets: { basket: cube({ minX: x - radius, maxX: x + radius, minZ: z - radius, maxZ: z + radius, top: rim }), ...(bed && { bed: cube(bed) }) },
-    walls: cube({ ...bounds, top: bounds.height }),
-    furniture: solids.map(cube),
-    partitions: partitions.map(cube),
-  }
-}
-let layout
 let thrown = null // { id, told } the last thing to leave the hand
 let throws = 0
-
-// Where a throw in this direction should come down, and which box it's meant for.
-function landing(ray) {
-  let best = { at: ray.intersectBox(layout.walls, new THREE.Vector3()) ?? ray.at(2, new THREE.Vector3()), on: null }
-  let along = best.at.distanceTo(ray.origin)
-  const consider = (area, on) => {
-    const at = ray.intersectBox(area, new THREE.Vector3())
-    if (!at || at.distanceTo(ray.origin) >= along) return
-    along = at.distanceTo(ray.origin)
-    best = { at, on }
-  }
-  for (const [on, area] of Object.entries(layout.targets)) consider(area, on)
-  for (const area of [...layout.furniture, ...(home.shut?.() ?? [])]) consider(area, null)
-  return best
-}
-
-// The loose thing you're pointing at, if it's close enough to grab.
-const spot = new THREE.Vector3()
-function thingBefore(ray, things, reach = 3) {
-  let best = null
-  const far = Math.min(reach, sight(ray))
-  for (const thing of things) {
-    if (thing.state === 'away' || thing.state === 'held') continue
-    spot.set(thing.x, thing.y, thing.z)
-    const along = spot.clone().sub(ray.origin).dot(ray.direction)
-    const miss = ray.distanceToPoint(spot)
-    if (along < 0 || along > far || miss > (thing.goes === 'bed' ? 0.3 : 0.24)) continue
-    if (!best || miss + along * 0.1 < best.score) best = { thing, score: miss + along * 0.1 }
-  }
-  return best?.thing ?? null
-}
 
 // What the free hand would do here: { words, run }. grabs: the loose thing it would pick up.
 function handJob(ray) {
@@ -1179,15 +1088,6 @@ function pickUpBin() {
 let binNews = 0 // seconds the arrow keeps pointing at a bin that just filled up
 const plainly = (id) => id.replace(/ \d+$/, '') // nobody grabs "the tissue 3"
 
-// The walls around him right now. In a house, that's the room he's in.
-const roomBounds = () => {
-  const { bounds, height, rooms, roomAt } = home.plan
-  const room = rooms?.[roomAt(clean.body.x, clean.body.z, clean.body.y)]
-  if (!room) return bounds
-  const { floor = 0, tall = height } = room
-  return { ...room, floor, height: floor + tall }
-}
-
 function useHand() {
   handy = true
   if (free() && screen.asking) return screen.hurry()
@@ -1218,7 +1118,7 @@ function checkHits(things) {
   if (!thrown || thrown.told) return
   const thing = things.find((each) => each.id === thrown.id)
   if (thing.state !== 'flying') return
-  spot.set(thing.x, thing.y, thing.z)
+  const spot = nearby.set(thing.x, thing.y, thing.z)
   const target = (home.targets ?? home.pokeables).find((each) => !each.gone && each.center.distanceTo(spot) < each.radius + 0.06)
   if (!target || home.belongs(thing, target)) return
   thrown.told = true
@@ -1454,19 +1354,6 @@ function gazeRay() {
   return raycaster.ray
 }
 
-function pokeTarget(ray, reach = 2.9 + spare.further) {
-  let best = null
-  const far = Math.min(reach, sight(ray) + 0.25) // people stand right up against walls
-  for (const thing of [...home.pokeables, ...sidekick.pokeables]) {
-    if (thing.gone) continue
-    const center = thing.center
-    const along = center.clone().sub(ray.origin).dot(ray.direction)
-    if (along < 0 || along > far || ray.distanceToPoint(center) > thing.radius || home.sees?.(thing) === false) continue
-    if (!best || along < best.along) best = { thing, along, center }
-  }
-  return best
-}
-
 // Pokes someone, or goes for them with a long tool.
 function bother({ thing, along }, ray) {
   if (tool === 'vacuum') sound.slurp()
@@ -1521,60 +1408,6 @@ const nearby = new THREE.Vector3()
 
 // --- The power washer ---
 
-const water = { to: new THREE.Vector3(), normal: new THREE.Vector3(), hits: false, someone: null }
-const UP = new THREE.Vector3(0, 1, 0)
-// Which way a box faces, at a spot on the outside of it.
-function facing({ min, max }, at, out) {
-  let near = Infinity
-  for (const axis of ['x', 'y', 'z']) {
-    for (const [side, wall] of [[-1, min], [1, max]]) {
-      const off = Math.abs(at[axis] - wall[axis])
-      if (off >= near) continue
-      near = off
-      out.set(0, 0, 0)[axis] = side
-    }
-  }
-  return out
-}
-// Where the water would go: onto the mess, onto somebody, or onto whatever is behind that.
-function hose(ray, hit, someone, spot) {
-  water.someone = someone
-  water.hits = true
-  if (hit && !someone) {
-    const place = home.places[hit.id]
-    water.to.copy(place.toWorld(spot ?? hit.spot, 0.01))
-    water.normal.copy(place.normal?.(hit.spot) ?? UP)
-    return
-  }
-  if (someone) {
-    water.to.copy(ray.origin).addScaledVector(ray.direction, someone.along * 0.92)
-    water.normal.copy(ray.direction).negate()
-    return
-  }
-  let far = FAR + 1.6
-  water.hits = false
-  for (const area of [...layout.partitions, ...layout.furniture, ...(home.shut?.() ?? [])]) {
-    if (!ray.intersectBox(area, wallAt)) continue
-    const along = wallAt.distanceTo(ray.origin)
-    if (along >= far) continue
-    far = along
-    water.hits = true
-    facing(area, wallAt, water.normal)
-  }
-  // The floor, whatever shape that has.
-  const { ground } = home.plan
-  for (let along = 0.4; along < far; along += 0.15) {
-    water.to.copy(ray.origin).addScaledVector(ray.direction, along)
-    if (water.to.y > (ground?.(water.to.x, water.to.z, clean.body.y) ?? 0)) continue
-    const over = ray.direction.y < -0.02 ? ((ground?.(water.to.x, water.to.z, clean.body.y) ?? 0) - water.to.y) / -ray.direction.y : 0
-    far = Math.max(0.3, along - over)
-    water.hits = true
-    water.normal.copy(UP)
-    break
-  }
-  water.to.copy(ray.origin).addScaledVector(ray.direction, far)
-}
-const overhead = (place) => place.normal?.([0, 0]).y < -0.5
 // Whoever makes the water: she's on his back if he took her out, and can't keep quiet either.
 const waterer = () => (session.kind('washer') === 'evil' ? MERRY : PIERRE)
 // Pierre can't keep quiet while he's working.
@@ -1602,51 +1435,6 @@ function soak(dt, hit) {
   } else if (hit && refusal(hit.id)) complain(hit.id)
   else return
   lastSoaking = time
-}
-
-// Under water, a long tool just floats along in front of him, until it bumps into something.
-function floats(ray) {
-  const at = camera.position.clone().addScaledVector(ray.direction, 0.5)
-  const step = ray.direction.clone().multiplyScalar(0.07)
-  for (let i = 0; i < 12; i++) {
-    at.add(step)
-    if (!layout.furniture.some((solid) => solid.containsPoint(at))) continue
-    at.sub(step)
-    break
-  }
-  return at.addScaledVector(nearby.set(Math.cos(clean.look.yaw), 0, -Math.sin(clean.look.yaw)), 0.16).setY(at.y - 0.16)
-}
-// Where the end of a long tool goes when it isn't cleaning.
-function restingReach(ray, hit, fits) {
-  const inTheWay = home.blocks?.(clean.body.y) ?? home.colliders
-  const bounds = tool === 'vacuum' ? home.plan.bounds : roomBounds() // the vacuum rolls through doorways, and bumps into walls by itself
-  const inRoom = (at) => at.set(
-    Math.min(bounds.maxX - 0.1, Math.max(bounds.minX + 0.1, at.x)),
-    Math.min(bounds.height - 0.06, Math.max((bounds.floor ?? 0) + 0.01, at.y)),
-    Math.min(bounds.maxZ - 0.1, Math.max(bounds.minZ + 0.1, at.z)),
-  )
-  if (fits) return { at: home.places[hit.id].toWorld(hit.spot, tool === 'duster' ? 0.24 : 0), grounded: true, above: overhead(home.places[hit.id]) }
-  const someone = scrub.on && someoneBefore(hit, ray)
-  if (someone) return { at: inRoom(ray.origin.clone().addScaledVector(ray.direction, someone.along * 0.85)), grounded: false }
-  if (scrub.on && hit && home.places[hit.id].mess !== 'cobwebs' && home.places[hit.id].mess !== 'crumbs') return { at: home.places[hit.id].toWorld(hit.spot, 0.06), grounded: false }
-  const ahead = new THREE.Vector3(-Math.sin(clean.look.yaw), 0, -Math.cos(clean.look.yaw))
-  if (home.water && tool !== 'duster') return { at: inRoom(floats(ray)), grounded: false }
-  if (tool === 'duster') {
-    const at = camera.position.clone().addScaledVector(ray.direction, 1.05).addScaledVector(new THREE.Vector3(-ahead.z, 0, ahead.x), 0.34)
-    at.y += 0.27
-    return { at: inRoom(at), grounded: false }
-  }
-  // The vacuum rolls along the floor and stops at furniture.
-  const down = ray.direction.y < -0.02 ? (clean.body.y + 0.02 - ray.origin.y) / ray.direction.y : 9
-  const far = Math.min(1.9, Math.max(0.75, down < 9 ? down * Math.hypot(ray.direction.x, ray.direction.z) : 1.4))
-  const at = clean.body.clone()
-  for (let step = 0; step < 24; step++) {
-    const next = at.clone().addScaledVector(ahead, far / 24)
-    if (inTheWay.some((c) => next.x > c.minX - 0.1 && next.x < c.maxX + 0.1 && next.z > c.minZ - 0.1 && next.z < c.maxZ + 0.1)) break
-    at.copy(next)
-  }
-  at.y = (home.plan.ground?.(at.x, at.z, clean.body.y) ?? 0) + 0.01 // it rolls up and down stairs, too
-  return { at: inRoom(at), grounded: true }
 }
 
 // --- What his soap has to say ---
@@ -1754,7 +1542,7 @@ function tick(dt) {
 
     if (tool === 'washer') {
       place.splash?.(spot, jet.lands ? 0.36 : 0)
-      hose(ray, hit, null, spot)
+      aim.hose(ray, hit, null, spot)
     }
     if (tool === 'washer' ? jet.lands : clean.contact > 0.5) {
       const was = session.cleanliness(id)
@@ -1818,7 +1606,7 @@ function tick(dt) {
   const running = free() && scrub.on && tool === 'vacuum'
   const hosing = free() && scrub.on && tool === 'washer'
   if (tool === 'washer') {
-    if (!wipe) hose(ray, hit, scrub.on ? someoneBefore(hit, ray) : null)
+    if (!wipe) aim.hose(ray, hit, scrub.on ? someoneBefore(hit, ray) : null)
     if (hosing && jet.lands) soak(dt, hit)
     if (hosing && wipe) pierreWorks(dt)
   }
@@ -1941,7 +1729,7 @@ function tick(dt) {
     if (event.type === 'splash') {
       const { x, y, z } = session.things().find(({ id }) => id === event.thing)
       sound.sploort()
-      particles.bubbles(spot.set(x, y, z), 14, 0.7)
+      particles.bubbles(nearby.set(x, y, z), 14, 0.7)
     }
     if (event.type === 'landed') {
       home.landed(event)
@@ -2056,7 +1844,7 @@ function tick(dt) {
     aimAt: tool === 'washer' ? water.to : tool === 'spray' && free() ? (hit ? home.places[hit.id].toWorld(hit.spot) : ray.origin.clone().addScaledVector(ray.direction, 2.2)) : null,
     reach: wipe ? { at: wipe.at, grounded: true, above: wipe.normal?.y < -0.5 }
       : emptying ? { at: emptying.into.mouth.clone().setY(emptying.into.mouth.y + 0.3 + (calm ? 0 : 0.05 * Math.sin(time * 38))), grounded: false }
-        : restingReach(ray, hit, fits),
+        : aim.restingReach(ray, hit, fits, scrub.on),
     running: running || Boolean(emptying && tool === 'vacuum'),
     full: fullness,
     carry: Boolean(session.held() || home.holding),
@@ -2069,7 +1857,7 @@ function tick(dt) {
     onStep() {
       if (!home.wet?.()) return sound.footstep()
       sound.drip()
-      particles.bubbles(spot.copy(clean.body).setY(clean.body.y + 0.3), 4, 0.5)
+      particles.bubbles(nearby.copy(clean.body).setY(clean.body.y + 0.3), 4, 0.5)
     },
     onLand: (fell, going) => {
       if (home.falls?.(fell, keys.has('Space'))) return
