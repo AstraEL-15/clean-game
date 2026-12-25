@@ -191,7 +191,7 @@ export function createBigDay(game, { house, count, roots, her, life, day, bodies
   }
 
   return {
-    words,
+    words, news: BIG_DAY.news, still: BIG_DAY.still,
     pokeable: vault.pokeable,
     invited,
     // Whether she has better things to do than her usual rounds.

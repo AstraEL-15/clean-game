@@ -3,7 +3,6 @@ import * as THREE from 'three'
 import { DORIAN, DORIS, GARAGE, HALLWAY, HER_HABITS, HER_HOUSE, HER_SIZE, ISADORA, KNOX, LIVING_ROOM, MISTY, OUTSIDE, RINSEWORTH, UPSTAIRS } from './herhouse.js'
 import { DUMPLING, LUCINDA, ROLANDA, SNOREEN, THE_TAPS } from './herlines.js'
 import { DUSTIN, GERMAPHOBE, JOBS, PARTY_RUG, RUGBERT, SPRITZ, TABLETHA, VLAD } from './jobs.js'
-import { BIG_DAY } from './bigday.js'
 import { createBin } from './bin.js'
 import { createGermaphobe } from './bubble.js'
 import { createCoffeeTable } from './coffeetable.js'
@@ -37,6 +36,8 @@ import { createBathroom, createBedroom, createLanding } from './upstairs.js'
 import { createSmallTalk } from './smalltalk.js'
 import { createHighFive } from './highfive.js'
 import { createSofaTrip } from './sofatrip.js'
+import { createThanks } from './thanks.js'
+import { createSoil, createTroubles } from './troubles.js'
 
 const JOB = JOBS.germaphobe
 
@@ -57,7 +58,7 @@ function hats() {
 }
 
 export function createGermaphobePlace(game) {
-  const { camera, cash, clean, particles, screen, sound, say, session, world } = game
+  const { cash, clean, particles, screen, sound, say, session, world } = game
   const scene = new THREE.Scene()
   scene.background = new THREE.Color(0x55c8f5)
   // Every room is its own group, so the ones you can't see don't have to be drawn.
@@ -131,7 +132,6 @@ export function createGermaphobePlace(game) {
 
   // The first job is in here. Every other problem has its own room.
   const first = { table, rug, bubble: her }
-  const messes = Object.fromEntries(JOB.problems.flatMap(({ id: problem, patches }) => patches.map((mess) => [mess.id, { ...mess, problem }])))
   const patches = Object.fromEntries(JOB.problems.flatMap(({ room, patches: messes }) => messes.map((mess) => {
     const patch = createPatch({ ...mess, ...TROUBLE[mess.id]() })
     patch.onCrumb = game.crumb
@@ -140,11 +140,10 @@ export function createGermaphobePlace(game) {
     return [mess.id, patch]
   })))
   const places = { ...first, ...patches }
-  let made = {} // what each mess looks like. grown: after an emergency that got as big as it gets.
-  const soil = (id) => {
-    const big = session().emergency(messes[id]?.problem)?.grew
-    places[id].soil(session().dirtPicture(id), session().ruined(id) ? made.mess.glitter : (big && made.grown[id]) || made.mess[id], session().cleanliness(id) === 1)
-  }
+  const troubles = createTroubles(game, JOB)
+  const { again, messes, perMess, pickLine, problem, stillOpen, withTask } = troubles
+  const dirt = createSoil(game, places, messes)
+  const { soil } = dirt
   const fire = createKitchenFire(game, { scene, roots, here: () => here(), soil, heat: rooms.kitchen.heat })
   const binTop = new THREE.Vector3(basket.x, basket.rim + 0.1, basket.z)
   const pokeables = [
@@ -192,14 +191,7 @@ export function createGermaphobePlace(game) {
   const curbTop = curb.center.clone().setY(1.3)
   const frontDoor = new THREE.Vector3(HALLWAY.maxX + 0.35, 1.5, OUTSIDE.path.z)
   const done = () => session().jobs()[JOB.id] === 'done'
-  const problem = (id) => JOB.problems.find((each) => each.id === id)
-  const problemWith = (task) => JOB.problems.find(({ tasks }) => tasks.some(({ id }) => id === task))
-  // The one that came back, if any: { problem, round }.
-  const again = () => session().trouble(JOB.id)
-  const pickLine = ({ id, pick, picks }) => (again()?.problem === id ? picks[(again().round - 1) % picks.length] : pick)
-  const stillOpen = () => session().problems(JOB.id).filter(({ solved }) => !solved)
   const firstPay = () => game.awaited() && session().doneToday() === 1 // somebody at home wants to hear about that
-  const nextOf = (lines) => lines[session().doneToday() % lines.length]
   const whereIs = (problemId) => { // the middle of a problem's room
     const { room, spot } = problem(problemId)
     return spot ? new THREE.Vector3(...spot) : inside.middle(room)
@@ -209,9 +201,6 @@ export function createGermaphobePlace(game) {
   // She only lets him start once he has her tools.
   // Whoever comes along with a friend uses that friend's.
   const ready = () => JOB.lends.every((tool) => session().pockets().kept.includes(tool) || (game.visiting() && session().tools().includes(tool)))
-  let repeats = 0 // how often he has solved something twice
-  let cooled = false // whether his good work just calmed her down
-  let greeted = false
   let leaving = false // paid, and maybe wondering where the way out was
   let scold = 0 // seconds until she'll mention the running again
   let seeking = 0 // seconds left of pointing at what's still dirty
@@ -264,7 +253,7 @@ export function createGermaphobePlace(game) {
   }
   // After his first job there, everything else that's wrong comes out.
   function shows() {
-    for (const { patches: list } of JOB.problems) for (const { id } of list) if (session().has(id)) soil(id)
+    for (const id of Object.keys(messes)) if (session().has(id)) soil(id)
     for (const drama of Object.values(dramas)) drama.show()
     rooms.garage.beach(patches.splats.there)
     sound.reveal()
@@ -310,7 +299,6 @@ export function createGermaphobePlace(game) {
     const events = { reveal: [reveal], lend: gifts() }
     // Whatever she already gave him, she doesn't give twice.
     if (ready()) return
-    greeted = true
     screen.converse(GERMAPHOBE.meeting.flatMap((step) => events[step] ?? [line(step)]), {
       onEnd() {
         screen.hint(words.next.table, 12)
@@ -326,7 +314,7 @@ export function createGermaphobePlace(game) {
     if (!ready()) meet()
     else if (fire.urgent) say(GERMAPHOBE, 'fire')
     else if (pool.chat() && Math.random() < 0.6) say(GERMAPHOBE, pool.chat())
-    else if (bigDay.invited()) (screen.say(GERMAPHOBE, BIG_DAY.still), bigDay.invite())
+    else if (bigDay.invited()) (screen.say(GERMAPHOBE, bigDay.still), bigDay.invite())
     else if (!raging() && talk.start(whatNow)) return
     else if (!done() || !stillOpen().length) say(GERMAPHOBE, !done() ? 'waiting' : session().celebrated(JOB.id) ? 'perfect' : 'chat')
     else {
@@ -350,7 +338,6 @@ export function createGermaphobePlace(game) {
     if (next) screen.hint(words.next[next.id], 9)
   }
 
-  const each = (say) => Object.fromEntries(JOB.problems.flatMap(({ patches: messes }) => messes.map((mess) => [mess.id, say(mess)])))
   const tasks = (kind) => Object.fromEntries(JOB.problems.flatMap((problem) => problem.tasks.filter((task) => task[kind]).map((task) => [task.id, task[kind]])))
   const words = {
     fresh: { title: 'Somebody needs you', blurb: '', go: 'Go in' },
@@ -360,7 +347,7 @@ export function createGermaphobePlace(game) {
       table: 'Tabletha needs spray, then the rag. Press <kbd>2</kbd>, then <kbd>1</kbd>',
       rug: 'Confetti needs the vacuum. Press <kbd>3</kbd>',
       bubble: 'Bubbles need the rag. Press <kbd>1</kbd>',
-      ...each(({ mess }) => (mess === 'crumbs' ? 'That needs the vacuum. Press <kbd>3</kbd>' : 'That needs the rag. Press <kbd>1</kbd>. If it is sticky, spray it first')),
+      ...perMess(({ mess }) => (mess === 'crumbs' ? 'That needs the vacuum. Press <kbd>3</kbd>' : 'That needs the rag. Press <kbd>1</kbd>. If it is sticky, spray it first')),
     },
     next: {
       table: 'The coffee table is crawling! Press <kbd>2</kbd> to spray the slime, then <kbd>1</kbd> to wipe',
@@ -368,7 +355,7 @@ export function createGermaphobePlace(game) {
       laundry: 'Suspicious tissues everywhere! Press <kbd>E</kbd> to grab one, then <kbd>E</kbd> to throw it in Dustin Bin',
       curb: 'Dustin Bin is FULL! Press <kbd>E</kbd> to pick him up. He goes out to the curb, by the garden gate',
       bubble: 'Now her bubble. Press <kbd>1</kbd> and wipe off the fog',
-      ...each(({ next }) => next),
+      ...perMess(({ next }) => next),
       ...tasks('next'),
     },
     legend: {
@@ -377,7 +364,7 @@ export function createGermaphobePlace(game) {
       laundry: '<b style="color:#ff9d52">Orange</b>: press <kbd>E</kbd>.',
       curb: '<b style="color:#ffffff">Dustin Bin</b>: out to the curb.',
       bubble: '<b style="color:#4df2ff">Blue</b>: rag. <b style="color:#ff7db0">Pink</b>: spray, then rag.',
-      ...each(({ mess }) => (mess === 'crumbs' ? '<b style="color:#ffd21f">Yellow</b>: vacuum.' : '<b style="color:#4df2ff">Blue</b>: rag. <b style="color:#ff7db0">Pink</b>: spray, then rag.')),
+      ...perMess(({ mess }) => (mess === 'crumbs' ? '<b style="color:#ffd21f">Yellow</b>: vacuum.' : '<b style="color:#4df2ff">Blue</b>: rag. <b style="color:#ff7db0">Pink</b>: spray, then rag.')),
       ...tasks('legend'),
     },
     pick: 'So many disasters, so little time. Press <kbd>Tab</kbd> to pick one, or just start cleaning',
@@ -401,6 +388,23 @@ export function createGermaphobePlace(game) {
     wayOut: 'Go out of the garden gate',
     follow: 'Ms. Germaphobe is in the living room. Follow the arrow! Doors open by themselves',
   }
+
+  const thanks = createThanks(game, {
+    who: GERMAPHOBE, troubles, talk, best: bigDay,
+    pays() {
+      sound.bloop()
+      sound.register()
+      her.bloop()
+      // Out in the garden, it comes flying out of the front door. If she's in another room, it comes around the corner.
+      return game.payUp(handsOver())
+    },
+    after() {
+      leaving = !stillOpen().length || firstPay()
+      if (talk.boils) return whatNow(true)
+      if (talk.close) return invite()
+      screen.hint(words.allDone, 14)
+    },
+  })
 
   return {
     scene, places, pokeables, words, sleepers: [GERMAPHOBE], dozes, shake: () => target.react(), ready,
@@ -469,7 +473,7 @@ export function createGermaphobePlace(game) {
     // What matters now: the problem he picked, and the first job for as long as it isn't finished.
     toDo: () => [...(problem(session().chosen())?.tasks ?? []), ...JOB.tasks].map(({ id }) => id).filter((id) => !patches[id] || session().has(id)),
     // Everything that gets to celebrate when this was the last of it.
-    party: (task) => (problemWith(task) ?? JOB).tasks.map(({ id }) => id),
+    party: (task) => (withTask(task) ?? JOB).tasks.map(({ id }) => id),
     // The rest of the house stays the way it is when the living room is messed up again.
     keeps: () => session().keep(),
     // One emergency at a time.
@@ -487,7 +491,7 @@ export function createGermaphobePlace(game) {
 
     open(seed) {
       const { mess, grown, ...setup } = JOB.open(seed)
-      made = { mess, grown }
+      dirt.made(mess, grown)
       return {
         ...setup,
         show() {
@@ -499,10 +503,7 @@ export function createGermaphobePlace(game) {
           const could = HER_HABITS.filter(({ id }) => !taken().includes(id))
           life.settle(pool.stay ?? bigDay.stay ?? (dozes() ? 'nap' : ready() && untidy() !== 'bubble' ? could[Math.floor(Math.random() * could.length)].id : 'count'))
           day.jump()
-          for (const [id, place] of Object.entries(places)) {
-            if (session().has(id)) soil(id)
-            else place.clear()
-          }
+          dirt.show()
           fire.show()
           rooms.garage.beach(patches.splats.there)
           tissues.scatter(session().things())
@@ -529,7 +530,7 @@ export function createGermaphobePlace(game) {
         if (session().chosen()) seeking = 9
         raging()?.seek()
       } else if (bigDay.invited()) {
-        screen.say(GERMAPHOBE, BIG_DAY.still)
+        screen.say(GERMAPHOBE, bigDay.still)
         bigDay.invite()
       } else if (ready() && session().friend(JOB.id).best === 'yes') say(GERMAPHOBE, 'greets')
       else if (ready()) screen.say(GERMAPHOBE, GERMAPHOBE.hello[1])
@@ -583,43 +584,13 @@ export function createGermaphobePlace(game) {
       if (id === 'curb') game.add(DUSTIN, 'emptied')
       if (GERMAPHOBE.taskDone[id]) screen.add(GERMAPHOBE, GERMAPHOBE.taskDone[id][0])
     },
-    paid() {
-      this.thank([...GERMAPHOBE.paying, 'the rest'])
-    },
+    paid: () => thanks.thank([...GERMAPHOBE.paying, shows]),
     solved(id) {
       if (id === 'her garage') rooms.garage.beach(false)
       if (dramas[id] === pool) pool.swims()
-      const { solved, solvedLate = solved } = problem(id)
-      const lines = session().emergency(id)?.turned ? solvedLate : solved
-      if (session().celebrated(JOB.id)) return this.thank(GERMAPHOBE.solvedAgain[repeats++ % GERMAPHOBE.solvedAgain.length])
-      this.thank([...lines, ...(stillOpen().length ? [nextOf(GERMAPHOBE.more)] : BIG_DAY.news)])
+      thanks.solved(id)
     },
-    // His good work did what no song could.
-    calmed: () => (cooled = true),
-    // Whatever she says when something's done, with his pay somewhere in the middle, and then she wants to know everything.
-    thank(steps) {
-      const pay = () => {
-        sound.bloop()
-        sound.register()
-        her.bloop()
-        // Out in the garden, it comes flying out of the front door. If she's in another room, it comes around the corner.
-        return game.payUp(handsOver())
-      }
-      const all = steps.map((step) => (step === 'pay' ? pay : step === 'the rest' ? shows : line(step)))
-      all.splice(steps.indexOf('pay') + 2, 0, ...talk.asking('paid'))
-      if (cooled) all.unshift(line(GERMAPHOBE.cooled[0]))
-      cooled = false
-      screen.converse([() => 0.8, ...all], {
-        now: false,
-        onEnd() {
-          if (bigDay.invited()) return bigDay.invite()
-          leaving = !stillOpen().length || firstPay()
-          if (talk.boils) return whatNow(true)
-          if (talk.close) return invite()
-          screen.hint(words.allDone, 14)
-        },
-      })
-    },
+    calmed: () => thanks.calmed(),
     tired: () => false,
     eating: false,
     snackSpot: () => null,

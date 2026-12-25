@@ -148,7 +148,7 @@ export function createUplifting(game, { house, hall, auntie, dishes, here, onTak
   }
 
   return {
-    words, invited,
+    words, invited, news: UPLIFTING.news, still: UPLIFTING.still,
     get busy() { return stage !== 'rests' },
     get pinned() { return stage === 'rests' ? null : pinned },
     get stay() { return invited() ? 'polish' : undefined },

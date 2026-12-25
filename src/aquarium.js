@@ -4,7 +4,6 @@ import { AQUARIUM, ENTRY, HATCH, LAMP, TUB } from './aquariumhouse.js'
 import { ENID, OCTAVIA_AT_HOME, REMY_AT_HOME } from './aquariumlines.js'
 import { FLOORUNDER } from './flounderlines.js'
 import { JOBS } from './jobs.js'
-import { LIMBO } from './flounderhome.js'
 import { createAquariumBathroom } from './aquariumbathroom.js'
 import { createAquariumBedroom } from './aquariumbedroom.js'
 import { createAquariumGuests } from './aquariumguests.js'
@@ -24,6 +23,8 @@ import { group } from './look.js'
 import { createSnooze } from './snooze.js'
 import { leadsTo } from './homes.js'
 import { ripple } from './aquariumlook.js'
+import { createThanks } from './thanks.js'
+import { createSoil, createTroubles } from './troubles.js'
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
 const JOB = JOBS.floorunder
@@ -65,17 +66,15 @@ export function createAquariumPlace(game) {
   })
   const { here } = inside
 
-  const messes = Object.fromEntries(JOB.problems.flatMap(({ id: problem, patches: each }) => each.map((mess) => [mess.id, { ...mess, problem }])))
   for (const { room, patches: each } of JOB.problems) for (const mess of each) {
     const patch = (patches[mess.id] = createPatch({ ...mess, ...TROUBLE[mess.id](), leans: 0.4 }))
     patch.onCrumb = game.crumb
     roots[room].add(patch.root)
   }
-  let made = {} // what each mess looks like. grown: after an emergency that got as big as it gets
-  const soil = (id) => {
-    const big = session().emergency(messes[id].problem)?.grew
-    patches[id].soil(session().dirtPicture(id), (big && made.grown[id]) || made.mess[id], session().cleanliness(id) === 1)
-  }
+  const troubles = createTroubles(game, JOB)
+  const { again, next: nextTask, perMess, pickLine, problem, stillOpen, withTask } = troubles
+  const dirt = createSoil(game, patches, troubles.messes)
+  const { soil } = dirt
 
   const { enid } = rooms.parlor
   const fish = createFlounder()
@@ -105,22 +104,12 @@ export function createAquariumPlace(game) {
   }
   const pokeables = [...inside.pokeables, enid, target, limbo.pokeable]
   // The bed only talks for itself while it's in the bed.
-  const problem = (id) => JOB.problems.find((each) => each.id === id)
-  const problemWith = (task) => JOB.problems.find(({ tasks }) => tasks.some(({ id }) => id === task))
-  const again = () => session().trouble(JOB.id)
-  const pickLine = ({ id, pick, picks }) => (again()?.problem === id ? picks[(again().round - 1) % picks.length] : pick)
-  const stillOpen = () => session().problems(JOB.id).filter(({ solved }) => !solved)
-  const nextOf = (lines) => lines[session().doneToday() % lines.length]
-  const nextTask = () => problem(session().chosen())?.tasks.find(({ id }) => session().cleanliness(id) < 1)?.id
   const middleOf = (id) => (patches[id] ? patches[id].toWorld([patches[id].size.width / 2, patches[id].size.height / 2], 0.25) : fish.center.clone())
-  const line = (text, speaker = FLOORUNDER) => ({ speaker, text })
 
   const dozes = () => session().asleep(JOB.id) && game.toldBefore('first dive')
   const snooze = createSnooze()
   scene.add(snooze.root)
   let breath = 0 // seconds until he snores again
-  let repeats = 0
-  let cooled = false // whether his good work just calmed him down
   let leaving = false
   let seeking = 0 // seconds left of pointing at what's still dirty
   let fuming = 0 // and of pointing at him
@@ -182,7 +171,7 @@ export function createAquariumPlace(game) {
     if (puff.busy || limbo.busy) return
     fish.poke()
     chatted = 4
-    if (limbo.invited()) return (screen.say(FLOORUNDER, LIMBO.still), limbo.invite())
+    if (limbo.invited()) return (screen.say(FLOORUNDER, limbo.still), limbo.invite())
     if (talk.close && here() !== 'parlor') return (say(FLOORUNDER, 'closer'), invite())
     if (talk.start(whatNow)) return
     if (!stillOpen().length) return say(FLOORUNDER, session().celebrated(JOB.id) ? 'perfect' : 'nothingLeft')
@@ -192,20 +181,19 @@ export function createAquariumPlace(game) {
     if (chosen) seeking = 8
   }
 
-  const each = (tell) => Object.fromEntries(JOB.problems.flatMap(({ patches: list }) => list.map((mess) => [mess.id, tell(mess)])))
   const tasks = (kind) => Object.fromEntries(JOB.problems.flatMap(({ tasks: list }) => list.filter((task) => task[kind]).map((task) => [task.id, task[kind]])))
   const words = {
     fresh: { title: "Inside Mr. Floorunder's", blurb: '', go: 'Dive in' },
     dirty: 'Mr. Floorunder is worried about the walls. And the ceiling. And you.',
     get spotless() { return stillOpen().length ? 'Nothing is dripping. Down here, that is hard to check.' : 'Everything is perfect. He is very worried about that.' },
-    rightTool: each(({ mess }) => ({ crumbs: 'That needs the vacuum. Press <kbd>3</kbd>', grime: 'Water, in the water! Press <kbd>5</kbd>', dust: 'That needs the rag. Press <kbd>1</kbd>. If it is sticky, spray it first, and let the soap scrub' })[mess]),
+    rightTool: perMess(({ mess }) => ({ crumbs: 'That needs the vacuum. Press <kbd>3</kbd>', grime: 'Water, in the water! Press <kbd>5</kbd>', dust: 'That needs the rag. Press <kbd>1</kbd>. If it is sticky, spray it first, and let the soap scrub' })[mess]),
     next: {
-      ...each(({ next }) => next),
+      ...perMess(({ next }) => next),
       ...tasks('next'),
       get puff() { return puff.busy ? problem(LEAK).tasks[0].next : problem(LEAK).tasks[0].before },
     },
     legend: {
-      ...each(({ mess }) => ({ crumbs: '<b style="color:#ffd21f">Yellow</b>: vacuum.', grime: '<b style="color:#4df2ff">Blue</b>: power washer.', dust: '<b style="color:#4df2ff">Blue</b>: rag. <b style="color:#ff7db0">Pink</b>: spray, then rag.' })[mess]),
+      ...perMess(({ mess }) => ({ crumbs: '<b style="color:#ffd21f">Yellow</b>: vacuum.', grime: '<b style="color:#4df2ff">Blue</b>: power washer.', dust: '<b style="color:#4df2ff">Blue</b>: rag. <b style="color:#ff7db0">Pink</b>: spray, then rag.' })[mess]),
       ...tasks('legend'),
     },
     pick: 'Something is wrong in every room. Press <kbd>Tab</kbd> to pick one, or just start cleaning',
@@ -228,6 +216,21 @@ export function createAquariumPlace(game) {
     meet: '',
     wayOut: 'Swim out through the red hatch',
   }
+
+  const thanks = createThanks(game, {
+    who: FLOORUNDER, troubles, talk, best: limbo,
+    pays() {
+      sound.register()
+      fish.poke()
+      return game.payUp(handsOver())
+    },
+    after() {
+      leaving = !stillOpen().length
+      if (talk.boils) return whatNow(true)
+      if (talk.close) return invite()
+      screen.hint(words.allDone, 14)
+    },
+  })
 
   return {
     scene, places: patches, pokeables, words, sleepers: [FLOORUNDER], dozes, ready: () => true,
@@ -278,7 +281,7 @@ export function createAquariumPlace(game) {
     mutter: () => puff.mutter(),
     earshot: (who) => (Object.values(patches).some((patch) => patch.who === who && patch.root.parent === roots[here()]) ? who : day.room() === here() ? FLOORUNDER : who),
     toDo: () => (problem(session().chosen())?.tasks ?? []).map(({ id }) => id).filter((id) => !patches[id] || session().has(id)),
-    party: (task) => (problemWith(task)?.tasks ?? []).map(({ id }) => id),
+    party: (task) => (withTask(task)?.tasks ?? []).map(({ id }) => id),
     keeps: () => session().keep(),
     urgent() {
       say(FLOORUNDER, 'firstThings')
@@ -293,14 +296,11 @@ export function createAquariumPlace(game) {
 
     open(seed) {
       const { mess, grown, ...setup } = JOB.inside.open(seed)
-      made = { mess, grown }
+      dirt.made(mess, grown)
       return {
         ...setup,
         show() {
-          for (const id of Object.keys(patches)) {
-            if (session().has(id)) soil(id)
-            else patches[id].clear()
-          }
+          dirt.show()
           rooms.bedroom.settle()
           ;[leaving, seeking, fuming, chatted, scold] = [false, 0, 0, 0, 0]
           limbo.show()
@@ -319,7 +319,7 @@ export function createAquariumPlace(game) {
         fuming = 14
         return
       }
-      if (limbo.invited()) return (screen.say(FLOORUNDER, LIMBO.still), limbo.invite())
+      if (limbo.invited()) return (screen.say(FLOORUNDER, limbo.still), limbo.invite())
       if (talk.close) return (say(FLOORUNDER, 'closer'), invite())
       if (game.firstTime('first dive')) {
         for (const text of FLOORUNDER.welcome) screen.add(FLOORUNDER, text)
@@ -352,34 +352,8 @@ export function createAquariumPlace(game) {
       if (FLOORUNDER.doneAtHome[id]) screen.add(FLOORUNDER, FLOORUNDER.doneAtHome[id][0])
     },
     paid() {},
-    solved(id) {
-      const { solved, solvedLate = solved } = problem(id)
-      const lines = session().emergency(id)?.turned ? solvedLate : solved
-      if (session().celebrated(JOB.id)) return this.thank(FLOORUNDER.solvedAgain[repeats++ % FLOORUNDER.solvedAgain.length])
-      this.thank([...lines, ...(stillOpen().length ? [nextOf(FLOORUNDER.more)] : LIMBO.news)])
-    },
-    calmed: () => (cooled = true),
-    thank(steps) {
-      const pay = () => {
-        sound.register()
-        fish.poke()
-        return game.payUp(handsOver())
-      }
-      const all = steps.map((step) => (step === 'pay' ? pay : line(step)))
-      all.splice(steps.indexOf('pay') + 2, 0, ...talk.asking('paid'))
-      if (cooled) all.unshift(line(FLOORUNDER.cooled[0]))
-      cooled = false
-      screen.converse([() => 0.8, ...all], {
-        now: false,
-        onEnd() {
-          if (limbo.invited()) return limbo.invite()
-          leaving = !stillOpen().length
-          if (talk.boils) return whatNow(true)
-          if (talk.close) return invite()
-          screen.hint(words.allDone, 14)
-        },
-      })
-    },
+    solved: (id) => thanks.solved(id),
+    calmed: () => thanks.calmed(),
     tired: () => false,
     eating: false,
     snackSpot: () => null,

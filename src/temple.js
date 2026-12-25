@@ -9,7 +9,6 @@ import { JOBS } from './jobs.js'
 import { GOLD, RED, V } from './templelook.js'
 import { HICCUPS } from './septicproblems.js'
 import { TROUBLE } from './septictrouble.js'
-import { UPLIFTING } from './septichome.js'
 import { createBlessingLesson } from './blessing.js'
 import { SUN, createTempleHall } from './templehall.js'
 import { createDishes } from './dishes.js'
@@ -28,6 +27,8 @@ import { createUplifting } from './septicparty.js'
 import { createWellington } from './wellington.js'
 import { ease, group } from './look.js'
 import { leadsTo } from './homes.js'
+import { createThanks } from './thanks.js'
+import { createSoil, createTroubles } from './troubles.js'
 
 const JOB = JOBS.septic
 const DUSTER = JOB.hides
@@ -85,15 +86,15 @@ export function createTemplePlace(game) {
   }
   for (const patch of Object.values(patches)) roots.hall.add(patch.root)
   // And everything that goes wrong behind the doors.
-  const messes = Object.fromEntries(JOB.problems.flatMap(({ id: problem, patches: list }) => list.map((mess) => [mess.id, { ...mess, problem }])))
   for (const { room, patches: list } of JOB.problems) for (const mess of list) {
     patches[mess.id] = createPatch({ leans: 0.4, ...mess, ...TROUBLE[mess.id]() })
     roots[room].add(patches[mess.id].root)
   }
   for (const patch of Object.values(patches)) patch.onCrumb = game.crumb
-  let made = {}
-  let grown = {} // what's left after hiccups that got as big as they get
-  const soil = (id) => patches[id].soil(session().dirtPicture(id), session().ruined(id) ? made.glitter : (messes[id] && session().emergency(messes[id].problem)?.grew && grown[id]) || made[id], session().cleanliness(id) === 1)
+  const troubles = createTroubles(game, JOB)
+  const { again, messes, perMess, pickLine, problem, stillOpen, withTask } = troubles
+  const dirt = createSoil(game, patches, messes)
+  const { soil } = dirt
   const wishes = createLaundry({ basket: { ...TEMPLE.basket, swallows: true }, bed: null }, game.bounced)
   scene.add(wishes.root)
 
@@ -131,14 +132,8 @@ export function createTemplePlace(game) {
   const found = () => session().specials().includes(DUSTER)
   const tasks = JOB.tasks.map(({ id }) => id)
   const first = () => tasks.find((id) => session().cleanliness(id) < 1)
-  const problem = (id) => JOB.problems.find((one) => one.id === id)
-  const problemWith = (task) => JOB.problems.find((one) => one.tasks.some(({ id }) => id === task))
-  const next = () => problem(session().chosen())?.tasks.find(({ id }) => session().cleanliness(id) < 1)?.id ?? first()
+  const next = () => troubles.next() ?? first()
   const spotless = () => !first()
-  const again = () => session().trouble(JOB.id)
-  const pickLine = ({ id, pick, picks }) => (again()?.problem === id ? picks[(again().round - 1) % picks.length] : pick)
-  const stillOpen = () => (done() ? session().problems(JOB.id).filter(({ solved }) => !solved) : [])
-  const nextOf = (lines) => lines[session().doneToday() % lines.length]
   // After his first job there, everything that's wrong behind the doors comes out.
   function shows() {
     for (const id of Object.keys(messes)) if (session().has(id)) soil(id)
@@ -154,12 +149,10 @@ export function createTemplePlace(game) {
   let seeking = 0
   let fuming = 0
   let chatted = 0
-  let cooled = false
   let waving = 0 // seconds she still stands at the door on his first visit
   let lost = 0 // seconds until the next golden feather
   let flights = 0
   let time = 0
-  let repeats = 0
 
   // --- The gong ---
   const middle = hall.gong.middle
@@ -223,7 +216,7 @@ export function createTemplePlace(game) {
     if (hics.busy || uplifting.busy) return
     body.kick(2)
     chatted = 4
-    if (uplifting.invited()) return (screen.say(AUNTIE_SEPTIC, UPLIFTING.still), uplifting.invite())
+    if (uplifting.invited()) return (screen.say(AUNTIE_SEPTIC, uplifting.still), uplifting.invite())
     if (talk.start(whatNow)) return
     if (!done()) {
       say(AUNTIE_SEPTIC, next() && AUNTIE_SEPTIC[auntie.doing] ? auntie.doing : 'hello')
@@ -245,7 +238,6 @@ export function createTemplePlace(game) {
     say(today.who, today.clean ? 'clean' : today.who[today.doing] ? today.doing : 'poked')
   }
 
-  const perMess = (tell) => Object.fromEntries(JOB.problems.flatMap(({ patches: list }) => list.map((mess) => [mess.id, tell(mess)])))
   const words = {
     fresh: { title: "Auntie Septic's temple", blurb: '', go: 'Go in' },
     dirty: 'The main hall is waiting. It is very good at waiting.',
@@ -298,6 +290,22 @@ export function createTemplePlace(game) {
   }
 
   const doorTop = V(FRONT.x, 2, HALL.maxZ - 0.25)
+  function pays(from) {
+    sound.register()
+    body.kick(3)
+    return game.payUp(from)
+  }
+  const thanks = createThanks(game, {
+    who: AUNTIE_SEPTIC, troubles, talk, best: uplifting,
+    pays: () => pays(inside.wayTo(handsOver())),
+    after() {
+      leaving = !stillOpen().length
+      if (talk.boils) return whatNow(true)
+      if (talk.close) return invite()
+      screen.hint(words.allDone, 14)
+    },
+  })
+
   return {
     scene, places: patches, pokeables, words, sleepers: [AUNTIE_SEPTIC], dozes, ready: () => true,
     targets: pokeables, bin: well, plan: TEMPLE, colliders: [], blocks: (y) => TEMPLE.blocks(y), far: 60,
@@ -346,7 +354,7 @@ export function createTemplePlace(game) {
     },
     earshot: (who) => (messes[Object.keys(patches).find((id) => patches[id].who === who && messes[id])] || auntie.root.visible ? who : AUNTIE_SEPTIC),
     toDo: () => [...(problem(session().chosen())?.tasks.map(({ id }) => id) ?? []), ...tasks].filter((id) => !patches[id] || session().has(id)),
-    party: (task) => (problemWith(task) ?? JOB).tasks.map(({ id }) => id),
+    party: (task) => (withTask(task) ?? JOB).tasks.map(({ id }) => id),
     keeps: () => session().keep(),
     urgent() {
       say(AUNTIE_SEPTIC, 'firstThings')
@@ -360,19 +368,16 @@ export function createTemplePlace(game) {
     },
 
     open(seed) {
-      const { mess, grown: bigger, ...setup } = JOB.open(seed)
-      made = mess
-      grown = bigger
+      const { mess, grown, ...setup } = JOB.open(seed)
+      dirt.made(mess, grown)
       return {
         ...setup,
         show() {
-          for (const id of Object.keys(patches)) {
-            if (session().has(id)) soil(id)
-            else patches[id].clear()
-          }
+          dirt.show()
+          thanks.calmed(false)
           wishes.scatter(session().things())
           clean.light.reset()
-          ;[leaving, seeking, fuming, chatted, cooled, waving, lost, ringing] = [false, 0, 0, 0, false, 0, 1, null]
+          ;[leaving, seeking, fuming, chatted, waving, lost, ringing] = [false, 0, 0, 0, 0, 1, null]
           uplifting.show()
           hall.lit(done() && spotless(), true)
           auntie.life.settle(hics.stay ?? uplifting.stay ?? (dozes() ? 'meditate' : game.toldBefore('temple welcome') ? (done() ? ['rake', 'tea', 'soak', 'meditate', 'echo', 'polish', 'trim'] : ['tea', 'polish', 'meditate', 'trim'])[session().day() % (done() ? 7 : 4)] : 'wish'))
@@ -401,7 +406,7 @@ export function createTemplePlace(game) {
         fuming = 14
         return
       }
-      if (uplifting.invited()) return (screen.say(AUNTIE_SEPTIC, UPLIFTING.still), uplifting.invite())
+      if (uplifting.invited()) return (screen.say(AUNTIE_SEPTIC, uplifting.still), uplifting.invite())
       if (hics.urgent) return (say(AUNTIE_SEPTIC, 'calls'), screen.hint(words.next.hics, 12))
       if (talk.close) return (say(AUNTIE_SEPTIC, 'closer'), invite())
       if (!done() || !spotless()) {
@@ -429,22 +434,13 @@ export function createTemplePlace(game) {
       body.kick(4)
     },
     paid() {
-      const pay = () => {
-        sound.register()
-        body.kick(3)
-        return game.payUp(handsOver())
-      }
       const shine = () => {
         hall.lit(true)
         sound.finished()
         particles.stars(V(0, 3.6, -3.6), 70, 3)
         return 2.1
       }
-      const steps = AUNTIE_SEPTIC.payday.map((step) => (step === 'pay' ? pay : line(step)))
-      steps.splice(steps.indexOf(pay) + 2, 0, ...talk.asking('paid'))
-      if (cooled) steps.unshift(line(AUNTIE_SEPTIC.cooled[0]))
-      cooled = false
-      screen.converse([() => 0.8, shine, ...steps, line(WATT_WHO.lit[0], WATT_WHO), shows, line(AUNTIE_SEPTIC.paidRest[0])], {
+      screen.converse([() => 0.8, shine, ...thanks.says(AUNTIE_SEPTIC.payday, () => pays(handsOver())), line(WATT_WHO.lit[0], WATT_WHO), shows, line(AUNTIE_SEPTIC.paidRest[0])], {
         now: false,
         onEnd() {
           leaving = !stillOpen().length
@@ -455,34 +451,9 @@ export function createTemplePlace(game) {
     },
     solved(id) {
       if (id === 'the bell tower') [rooms.tower.ring(), sound.gong(true)]
-      const { solved, solvedLate = solved } = problem(id)
-      const lines = session().emergency(id)?.turned ? solvedLate : solved
-      if (session().celebrated(JOB.id)) return this.thank(AUNTIE_SEPTIC.solvedAgain[repeats++ % AUNTIE_SEPTIC.solvedAgain.length])
-      this.thank([...lines, ...(stillOpen().length ? [nextOf(AUNTIE_SEPTIC.more)] : UPLIFTING.news)])
+      thanks.solved(id)
     },
-    calmed: () => (cooled = true),
-    // Whatever she says when something's done, with his pay somewhere in the middle.
-    thank(steps) {
-      const pay = () => {
-        sound.register()
-        body.kick(3)
-        return game.payUp(inside.wayTo(handsOver()))
-      }
-      const all = steps.map((step) => (step === 'pay' ? pay : line(step)))
-      all.splice(steps.indexOf('pay') + 2, 0, ...talk.asking('paid'))
-      if (cooled) all.unshift(line(AUNTIE_SEPTIC.cooled[0]))
-      cooled = false
-      screen.converse([() => 0.8, ...all], {
-        now: false,
-        onEnd() {
-          if (uplifting.invited()) return uplifting.invite()
-          leaving = !stillOpen().length
-          if (talk.boils) return whatNow(true)
-          if (talk.close) return invite()
-          screen.hint(words.allDone, 14)
-        },
-      })
-    },
+    calmed: () => thanks.calmed(),
 
     // far: how far he can see before there's a wall.
     hand(ray, far) {
@@ -549,7 +520,6 @@ export function createTemplePlace(game) {
         ringing = null
       }
       const near = (one) => Math.hypot(one.life.at.x - clean.body.x, one.life.at.z - clean.body.z) < 5.5 && drawn.includes(TEMPLE.roomAt(one.life.at.x, one.life.at.z, 0))
-      const talks = screen.talking && mouth.speaker === AUNTIE_SEPTIC
       const greets = waving > 0
       const news = auntie.update(dt, t, {
         loud: near(auntie), world, mouth, visitor: clean.body, held: !greets && ((screen.talking && mouth.speaker === AUNTIE_SEPTIC) || chatted > 0 || talk.listening || talk.spotted.staring || (fuming > 0 && talk.boils)), stay: hics.stay ?? uplifting.stay ?? (dozes() ? 'meditate' : undefined), dozes: dozes(),

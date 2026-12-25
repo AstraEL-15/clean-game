@@ -17,6 +17,7 @@ import { createWords } from './townland.js'
 import { leadsTo, wantedBy } from './homes.js'
 import { createSpotted } from './spotted.js'
 import { melt } from './melt.js'
+import { createSoil } from './troubles.js'
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
 const JOB = JOBS.slasher
@@ -62,8 +63,7 @@ export function createSlasherPlace(game) {
   const lid = createPatch({ who: JUSTIN, size: LID, at: [LID.x, LID.y, LID.z + 0.05], faces: 0, mess: 'dust' })
   slabs.onCrumb = game.crumb
   const places = { slabs, shed, lid }
-  let made = {}
-  const soil = (id) => places[id].soil(session().dirtPicture(id), session().ruined(id) ? made.glitter : made[id], session().cleanliness(id) === 1)
+  const dirt = createSoil(game, places)
   const wool = createLaundry(YARD, game.bounced)
   scene.add(slabs.root, shed.root, lid.root, wool.root)
   const man = createSlasherDay({ world, particles, sound })
@@ -365,11 +365,11 @@ export function createSlasherPlace(game) {
 
     open(seed) {
       const { mess, grown, ...setup } = JOB.open(seed)
-      made = mess
+      dirt.made(mess)
       return {
         ...setup,
         show() {
-          for (const id of Object.keys(places)) soil(id)
+          dirt.show()
           wool.scatter(session().things())
           ;[show, chatted, leaving, seeking, waited, quietly, laughs, washed, ripe, wiping] = [null, 0, false, 0, 0, 7, 0, 0, null, null]
           man.life.settle(dozes() ? 'knit' : done() ? ['knit', 'sing', 'ducks', 'hug', 'coffee'][session().day() % 5] : 'sing')

@@ -25,6 +25,7 @@ import { leadsTo, wantedBy } from './homes.js'
 import { melt } from './melt.js'
 import { sign } from './sterile.js'
 import { sunshine } from './walls.js'
+import { createSoil } from './troubles.js'
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
 const JOB = JOBS.floorunder
@@ -135,8 +136,7 @@ export function createFloorunderPlace(game) {
   const glass = createPatch({ who: OPHELIA, size: GLASS, at: [GLASS.x, GLASS.y, FRONT + 0.03], faces: 0, mess: 'grime' })
   drive.onCrumb = game.crumb
   const places = { drive, glass }
-  let made = {}
-  const soil = (id) => places[id].soil(session().dirtPicture(id), session().ruined(id) ? made.glitter : made[id], session().cleanliness(id) === 1)
+  const dirt = createSoil(game, places)
   const { bin: binAt } = OUTSIDE
   const ricky = createBin({ who: RICKY, at: [binAt.x, binAt.z], turn: -1.35, paint: 0x2f9be0, trim: 0x1f6fb0, extras: arrows() })
   const papers = createLaundry({ ...FLOUNDER_HOUSE, basket: { ...FLOUNDER_HOUSE.basket, swallows: true } }, game.bounced)
@@ -495,12 +495,11 @@ export function createFloorunderPlace(game) {
 
     open(seed) {
       const { mess, grown, ...setup } = JOB.open(seed)
-      made = mess
+      dirt.made(mess)
       return {
         ...setup,
         show() {
-          soil('drive')
-          soil('glass')
+          dirt.show()
           papers.scatter(session().things())
           ;[waited, blinked, meeting, startled, standing, slid, whee, hinted, leaving, seeking] = [0, false, false, 2, 0, 9, 0, 12, false, 0]
           hosedAt.set(99, 0, 99)

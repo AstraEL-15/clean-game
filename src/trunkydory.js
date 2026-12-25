@@ -22,6 +22,8 @@ import { createWords } from './townland.js'
 import { ease } from './look.js'
 import { leadsTo } from './homes.js'
 import { melt } from './melt.js'
+import { createThanks } from './thanks.js'
+import { createSoil, createTroubles } from './troubles.js'
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
 const JOB = JOBS.slasher
@@ -63,16 +65,15 @@ export function createTreehousePlace(game) {
 
   // --- Everything that goes wrong up there ---
   const patches = {}
-  const messes = {}
-  for (const { id: problem, patches: list } of JOB.problems) for (const mess of list) {
-    messes[mess.id] = { ...mess, problem }
+  for (const { patches: list } of JOB.problems) for (const mess of list) {
     patches[mess.id] = createPatch({ leans: 0.4, ...mess, ...TROUBLE[mess.id]() })
     patches[mess.id].onCrumb = game.crumb
     scene.add(patches[mess.id].root)
   }
-  let made = {}
-  let grown = {}
-  const soil = (id) => patches[id].soil(session().dirtPicture(id), (session().emergency(messes[id].problem)?.grew && grown[id]) || made[id], session().cleanliness(id) === 1)
+  const troubles = createTroubles(game, JOB)
+  const { again, next, perMess, pickLine, problem, stillOpen, withTask } = troubles
+  const dirt = createSoil(game, patches, troubles.messes)
+  const { soil } = dirt
 
   const man = createSlasherHome({ world, particles, sound, onSwing: () => !screen.busy && say(MR_SLASHER, 'wheee', false) })
   man.rocks = () => (rooms.sat ? rooms.rock ?? 0 : 0)
@@ -97,13 +98,6 @@ export function createTreehousePlace(game) {
   }
   const pokeables = [...household.pokeables, etta, himself]
 
-  const problem = (id) => JOB.problems.find((one) => one.id === id)
-  const problemWith = (task) => JOB.problems.find((one) => one.tasks.some(({ id }) => id === task))
-  const next = () => problem(session().chosen())?.tasks.find(({ id }) => session().cleanliness(id) < 1)?.id
-  const again = () => session().trouble(JOB.id)
-  const pickLine = ({ id, pick, picks }) => (again()?.problem === id ? picks[(again().round - 1) % picks.length] : pick)
-  const stillOpen = () => session().problems(JOB.id).filter(({ solved }) => !solved)
-  const nextOf = (lines) => lines[session().doneToday() % lines.length]
   const dozes = () => session().asleep(JOB.id) && game.toldBefore('treehouse welcome')
   // He stays where he is on a big day, so nobody has to run after him.
   const staying = () => encore.stay ?? concert.stay ?? (dozes() ? 'rock' : talk.close ? 'sorry' : undefined)
@@ -120,9 +114,7 @@ export function createTreehousePlace(game) {
   let seeking = 0
   let fuming = 0
   let chatted = 0
-  let cooled = false
   let waving = 0 // seconds he still stands at the edge on the first visit
-  let repeats = 0
   let caught = 0
   let later = []
 
@@ -184,7 +176,6 @@ export function createTreehousePlace(game) {
     if (chosen) seeking = 9
   }
 
-  const perMess = (tell) => Object.fromEntries(Object.values(messes).map((mess) => [mess.id, tell(mess)]))
   const words = {
     fresh: { title: "Mr. Slasher's tree house", blurb: '', go: 'Go up' },
     dirty: 'Four cabins, no stairs, and one net. The net gets used a LOT.',
@@ -227,6 +218,26 @@ export function createTreehousePlace(game) {
     one.body.rotation.x = 0.08
   } }
 
+  // He brings his pay himself.
+  function comes() {
+    const cabin = here()
+    return cabin === 'net' || man.cabin === cabin || encore.busy ? 0.6 : man.comesTo(COMES[cabin]) * 0.86
+  }
+  const thanks = createThanks(game, {
+    who: MR_SLASHER, troubles, talk, best: concert,
+    pays() {
+      sound.register()
+      body.kick(3)
+      return game.payUp(handsOver())
+    },
+    after() {
+      leaving = !stillOpen().length
+      if (talk.boils) return whatNow(true)
+      if (talk.close) return invite()
+      screen.hint(words.allDone, 14)
+    },
+  })
+
   return {
     scene, places: patches, pokeables, words, sleepers: [MR_SLASHER], dozes, ready: () => true,
     targets: pokeables, bin: etta, plan: TREE_HOUSE, colliders: [], blocks: (y) => TREE_HOUSE.blocks(y), far: 120,
@@ -266,7 +277,7 @@ export function createTreehousePlace(game) {
     // Only whoever is in the same cabin says that he's still waiting.
     earshot: (who) => (Object.keys(patches).some((id) => patches[id].who === who && cabinAt(middleOf(id)) === here()) ? who : MR_SLASHER),
     toDo: () => (problem(session().chosen())?.tasks ?? []).map(({ id }) => id).filter((id) => !patches[id] || session().has(id)),
-    party: (task) => (problemWith(task)?.tasks ?? []).map(({ id }) => id),
+    party: (task) => (withTask(task)?.tasks ?? []).map(({ id }) => id),
     keeps: () => session().keep(),
     urgent() {
       say(MR_SLASHER, 'firstThings')
@@ -280,19 +291,16 @@ export function createTreehousePlace(game) {
     },
 
     open(seed) {
-      const { mess, grown: bigger, ...setup } = JOB.inside.open(seed)
-      made = mess
-      grown = bigger
+      const { mess, grown, ...setup } = JOB.inside.open(seed)
+      dirt.made(mess, grown)
       return {
         ...setup,
         show() {
-          for (const id of Object.keys(patches)) {
-            if (session().has(id)) soil(id)
-            else patches[id].clear()
-          }
+          dirt.show()
+          thanks.calmed(false)
           climb.reset()
           later = []
-          ;[leaving, seeking, fuming, chatted, cooled, waving, turned, since] = [false, 0, 0, 0, false, 0, 0, 9]
+          ;[leaving, seeking, fuming, chatted, waving, turned, since] = [false, 0, 0, 0, 0, 0, 9]
           jury.birds.forEach((bird) => bird.hush())
           etta.jump('net')
           concert.show()
@@ -344,39 +352,8 @@ export function createTreehousePlace(game) {
       body.kick(4)
     },
     paid() {},
-    solved(id) {
-      const { solved, solvedLate = solved } = problem(id)
-      const lines = session().emergency(id)?.turned ? solvedLate : solved
-      if (session().celebrated(JOB.id)) return this.thank(MR_SLASHER.solvedAgain[repeats++ % MR_SLASHER.solvedAgain.length])
-      this.thank([...lines, ...(stillOpen().length ? [nextOf(MR_SLASHER.more)] : concert.news)])
-    },
-    calmed: () => (cooled = true),
-    // Whatever he says when something's done, with the pay somewhere in the middle. He brings it himself.
-    thank(steps) {
-      const comes = () => {
-        const cabin = here()
-        return cabin === 'net' || man.cabin === cabin || encore.busy ? 0.6 : man.comesTo(COMES[cabin]) * 0.86
-      }
-      const pay = () => {
-        sound.register()
-        body.kick(3)
-        return game.payUp(handsOver())
-      }
-      const all = steps.map((step) => (step === 'pay' ? pay : line(step)))
-      all.splice(steps.indexOf('pay') + 2, 0, ...talk.asking('paid'))
-      if (cooled) all.unshift(line(MR_SLASHER.cooled[0]))
-      cooled = false
-      screen.converse([() => 0.7, comes, ...all], {
-        now: false,
-        onEnd() {
-          if (concert.invited()) return concert.invite()
-          leaving = !stillOpen().length
-          if (talk.boils) return whatNow(true)
-          if (talk.close) return invite()
-          screen.hint(words.allDone, 14)
-        },
-      })
-    },
+    solved: (id) => thanks.solved(id, [() => 0.7, comes]),
+    calmed: () => thanks.calmed(),
 
     // --- Going up, and going down ---
     get riding() { return climbs() },

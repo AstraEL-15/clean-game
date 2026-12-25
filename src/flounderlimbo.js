@@ -192,7 +192,7 @@ export function createLimbo(game, { house, count, root, fish, day, guests, here,
   }
 
   return {
-    words,
+    words, news: LIMBO.news, still: LIMBO.still,
     pokeable: chest.pokeable,
     invited,
     get busy() { return stage !== 'rests' },
