@@ -38,6 +38,8 @@ export function createCash(crew, onArrive) {
   const shell = new THREE.SphereGeometry(0.27, 32, 24)
 
   return {
+    // How much of it is still in the air.
+    get owed() { return flying.reduce((sum, { worth }) => sum + worth, 0) },
     // Showers money out of a spot. Fives are bills, ones are coins.
     pay(from, amount) {
       const worths = [...Array(Math.floor(amount / 5)).fill(5), ...Array(amount % 5).fill(1)]

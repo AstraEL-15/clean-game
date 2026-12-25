@@ -128,13 +128,9 @@ const particles = createParticles(crew)
 const jet = createJet(crew, particles)
 const pointer3d = createPointer()
 crew.add(pointer3d.root)
-let owed = 0 // money that is still in the air
 let wages = 0 // what a customer is about to pay him, once she's done talking
 let meal = null // and the snack that comes with it
-const cash = createCash(crew, (worth) => {
-  owed = Math.max(0, owed - worth)
-  sound.coin(worth)
-})
+const cash = createCash(crew, (worth) => sound.coin(worth))
 const world = (still = {
   camera, particles, sound, calm, lookAt: new THREE.Vector3(), gaze: new THREE.Vector3(), session: () => session,
   near: (spot, within = 2.8) => Math.hypot(clean.body.x - spot.x, clean.body.z - spot.z) < within,
@@ -218,10 +214,7 @@ const game = {
     particles.bubbles(at, 3, 0.5)
   },
   // Money flies out of a spot and into Clean's pocket. Says how long that takes.
-  pocket(from, amount) {
-    owed += amount
-    return cash.pay(from, amount)
-  },
+  pocket: (from, amount) => cash.pay(from, amount),
   // Hands over his pay the same way.
   payUp(from) {
     const amount = wages
@@ -503,7 +496,7 @@ function startOver() {
   screen.hush()
   onCall = null
   cash.catchAll()
-  owed = wages = 0
+  wages = 0
   started = false
   enter('room')
   // Nobody has to see the film twice. It's in the menu for whoever wants to.
@@ -607,7 +600,7 @@ const trips = createTrips(game, {
   rests, together: () => together,
   enters(to, brings) {
     cash.catchAll()
-    owed = wages = 0
+    wages = 0
     const pockets = brings?.() ?? together.pockets(session.theirs()) ?? session.pockets()
     screen.hush()
     screen.dismissHint()
@@ -1537,6 +1530,7 @@ function papers(dt, mouth) {
   const missed = JOBS[session.missed()]
   const line = caller ?? onCall ?? missed
   screen.phone(line ? { name: line.who.name, ringing: Boolean(caller), missed: line === missed && !onCall, talking: Boolean(onCall) && mouth.open > 0 } : null)
+  const { owed } = cash
   const note = jobList.note({ onCall, wages, owed, mess })
   screen.list(note && { ...note, blessed: session.blessed().includes(houseOf(at)) })
   const purse = session.money() || Object.keys(session.jobs()).length ? session.money() - owed - wages : null
