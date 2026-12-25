@@ -1,6 +1,7 @@
 // Her house is perfect: she comes out of her bubble on purpose, everybody dances, and a safe finally opens his mouth.
 import * as THREE from 'three'
 import { BIG_DAY, GOLDIE, VAULTAIRE } from './bigday.js'
+import { createGuard } from './guard.js'
 import { HALLWAY, LIVING_ROOM, OUTSIDE } from './herhouse.js'
 import { GERMAPHOBE, SOFIA } from './jobs.js'
 import { clamp, group, lumpy, mesh, mix, smooth, toon } from './look.js'
@@ -45,15 +46,18 @@ export function createBigDay(game, { house, count, roots, her, life, day, bodies
   roots.outside.add(medal)
 
   const invited = () => session().perfect(house) && !session().celebrated(house)
-  const treasure = () => session().treasure(house)
-  const solved = () => (session().jobs()[house] === 'done' ? 1 : 0) + session().problems(house).filter((problem) => problem.solved).length
-  const safe = Object.defineProperty({ ...VAULTAIRE }, 'poked', { enumerable: true, get: () => VAULTAIRE[{ locked: 'locked', open: 'offers', taken: 'empty' }[treasure()]] })
-  vault.pokeable.who = safe
-  const { react } = vault.pokeable
-  vault.pokeable.react = (now) => {
-    react(now)
-    if (treasure() === 'locked') screen.hint(`Vaultaire opens when every problem in the house is solved. <b>${solved()} of ${count}</b> lamps are on`, 7)
-  }
+  const { guard: safe, treasure, ...soap } = createGuard(game, {
+    house, count, chest: vault, inside: vault.soap, who: VAULTAIRE, room: 'living', here, onTaken,
+    closed: (lit) => `Vaultaire opens when every problem in the house is solved. ${lit} lamps are on`,
+    prize: {
+      name: 'Golden Soap',
+      wear: () => screen.golden(true),
+      says() {
+        for (const text of GOLDIE.out) screen.add(GOLDIE, text)
+      },
+      hint: 'From now on, your energy lasts half as long again',
+    },
+  })
 
   let stage = 'rests' // or 'talks', 'leaps', 'dances', 'returns', 'blows'
   let since = 0
@@ -170,26 +174,6 @@ export function createBigDay(game, { house, count, roots, her, life, day, bodies
     root.rotation.set(0, life.yaw, 0)
     day.jump()
   }
-  function take() {
-    if (!session().claim(house)) return
-    clean.reachFor(() => vault.soap.getWorldPosition(V()), 0.5)
-    sound.reveal()
-    screen.dismissHint()
-    vault.release(() => camera.localToWorld(V(-0.42, -0.3, -0.75)), () => {
-      sound.fanfare()
-      screen.golden(true)
-      screen.award('Golden Soap', 'You found the')
-      clean.cheer()
-      const near = camera.localToWorld(V(0, -0.05, -1.1))
-      particles.stars(near, 40, 1.2)
-      particles.bubbles(near, 26, 1.2)
-      for (const text of GOLDIE.out) screen.add(GOLDIE, text)
-      screen.hint('The <b>Golden Soap</b> is yours! From now on, your energy lasts half as long again', 14)
-    })
-    game.save()
-    onTaken()
-  }
-
   return {
     words, news: BIG_DAY.news, still: BIG_DAY.still,
     pokeable: vault.pokeable,
@@ -202,8 +186,7 @@ export function createBigDay(game, { house, count, roots, her, life, day, bodies
     tint: party.tint,
     show() {
       party.hang(session().celebrated(house))
-      vault.set(treasure() === 'open', treasure() !== 'taken')
-      vault.light(solved())
+      soap.show()
       medal.visible = session().celebrated(house)
       this.reset()
     },
@@ -222,12 +205,7 @@ export function createBigDay(game, { house, count, roots, her, life, day, bodies
     invite() {
       screen.hint(words.invited, 14)
     },
-    hand(ray) {
-      if (!vault.waiting || treasure() !== 'open' || screen.talking || here() !== 'living') return null
-      const spot = vault.soap.getWorldPosition(V())
-      const along = spot.clone().sub(ray.origin).dot(ray.direction)
-      return along > 0 && along < 2.9 && ray.distanceToPoint(spot) < 0.3 ? { words: 'take the Golden Soap', run: take } : null
-    },
+    hand: soap.hand,
     guide() {
       if (stage !== 'rests' || screen.talking) return null
       if (invited()) return here() === 'living' ? her.center.setY(1.56) : V(0.9, 1.5, 1.2)
@@ -241,9 +219,7 @@ export function createBigDay(game, { house, count, roots, her, life, day, bodies
       if (stage === 'rests') {
         if (invited() && !screen.talking && here() === 'living' && life.doing === 'count' && life.there) begin()
       } else dance(dt, t)
-      vault.light(solved())
-      vault.talking = mouth.speaker === safe ? mouth.open : 0
-      vault.chatter = mouth.speaker === GOLDIE ? mouth.open : 0
+      soap.update(mouth, GOLDIE)
       if (drawn.includes('living')) vault.update(dt, t, { calm: world.calm, lookAt: world.lookAt, hop: beat, particles })
       if (session().celebrated(house)) medal.visible = true
       return beat

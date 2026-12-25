@@ -6,6 +6,7 @@ import { FLOORUNDER } from './flounderlines.js'
 import { LIMBO } from './flounderhome.js'
 import { BEAT, createParty } from './party.js'
 import { Spring, clamp, ease, group, mesh, mix, smooth, toon } from './look.js'
+import { createGuard } from './guard.js'
 import { FLIES } from './keeper.js'
 import { createChester } from './chester.js'
 import { moving } from './melt.js'
@@ -32,7 +33,7 @@ function limboStick() {
 
 // fish, day: Mr. Floorunder, and what he does on other days. dancers: whoever else hops, as functions to call on every beat.
 export function createLimbo(game, { house, count, root, fish, day, guests, here, dancers, onTaken }) {
-  const { camera, clean, particles, screen, sound, session, world } = game
+  const { clean, particles, screen, sound, session, world } = game
   const { parlor } = AQUARIUM.rooms
   const party = createParty({ bounds: parlor, height: HIGH, ball: [-1.55, 3.2], sign: { words: 'NO WORRIES', at: [-0.2, 2.75, parlor.minZ + 0.08], width: 3 } })
   const chest = createChester({
@@ -47,15 +48,20 @@ export function createLimbo(game, { house, count, root, fish, day, guests, here,
   root.add(party.root, chest.body, poles)
 
   const invited = () => session().perfect(house) && !session().celebrated(house)
-  const treasure = () => session().treasure(house)
-  const solved = () => (session().jobs()[house] === 'done' ? 1 : 0) + session().problems(house).filter((problem) => problem.solved).length
-  const chester = Object.defineProperty({ ...CHESTER }, 'poked', { enumerable: true, get: () => CHESTER[{ locked: 'locked', open: 'offers', taken: 'empty' }[treasure()]] })
-  chest.pokeable.who = chester
-  const { react } = chest.pokeable
-  chest.pokeable.react = (now) => {
-    react(now)
-    if (treasure() === 'locked') screen.hint(`Treasure Chester opens when every problem in the house is solved. <b>${solved()} of ${count}</b> of his pearls are lit`, 7)
+  const chat = () => {
+    for (const text of PEARL.out) screen.add(PEARL, text)
+    screen.add(REMY_AT_HOME, LIMBO.castle)
   }
+  const { treasure, ...pearl } = createGuard(game, {
+    house, count, chest, inside: chest.pearl, who: CHESTER, room: 'parlor', here, onTaken,
+    closed: (lit) => `Treasure Chester opens when every problem in the house is solved. ${lit} of his pearls are lit`,
+    prize: {
+      name: 'Pearl of Wisdom',
+      wear: () => screen.wise(true),
+      says: () => (stage === 'pays' ? (afterwards = chat) : chat()), // he might still be talking
+      hint: 'From now on, every tool holds half as much again before it is full',
+    },
+  })
 
   let afterwards = null // what the others say once he's done
   let stage = 'rests' // or 'talks', 'comes', 'goes', 'wins', 'dances', 'pays'
@@ -138,7 +144,7 @@ export function createLimbo(game, { house, count, root, fish, day, guests, here,
         pay()
         return 0.7
       },
-      () => (take(), FLIES + 1.4),
+      () => (pearl.take(), FLIES + 1.4),
       line(LIMBO.him),
       line(LIMBO.bonus),
     ], { onEnd: rest })
@@ -162,31 +168,6 @@ export function createLimbo(game, { house, count, root, fish, day, guests, here,
     afterwards?.()
     afterwards = null
   }
-  function take() {
-    if (!session().claim(house)) return
-    clean.reachFor(() => chest.pearl.getWorldPosition(V()), 0.5)
-    sound.reveal()
-    screen.dismissHint()
-    chest.release(() => camera.localToWorld(V(-0.42, -0.3, -0.75)), () => {
-      sound.fanfare()
-      screen.wise(true)
-      screen.award('Pearl of Wisdom', 'You found the')
-      clean.cheer()
-      const near = camera.localToWorld(V(0, -0.05, -1.1))
-      particles.stars(near, 40, 1.2)
-      particles.bubbles(near, 26, 1.2)
-      const chat = () => {
-        for (const text of PEARL.out) screen.add(PEARL, text)
-        screen.add(REMY_AT_HOME, LIMBO.castle)
-      }
-      if (stage === 'pays') afterwards = chat // he's still talking
-      else chat()
-      screen.hint('The <b>Pearl of Wisdom</b> is yours! From now on, every tool holds half as much again before it is full', 14)
-    })
-    game.save()
-    onTaken()
-  }
-
   return {
     words, news: LIMBO.news, still: LIMBO.still,
     pokeable: chest.pokeable,
@@ -199,8 +180,7 @@ export function createLimbo(game, { house, count, root, fish, day, guests, here,
     show() {
       this.reset()
       party.hang(session().celebrated(house))
-      chest.set(treasure() === 'open', treasure() !== 'taken')
-      chest.light(solved())
+      pearl.show()
     },
     showAll() {
       party.showAll()
@@ -218,12 +198,7 @@ export function createLimbo(game, { house, count, root, fish, day, guests, here,
     invite() {
       screen.hint(words.invited, 14)
     },
-    hand(ray) {
-      if (!chest.waiting || treasure() !== 'open' || screen.talking || here() !== 'parlor') return null
-      const spot = chest.pearl.getWorldPosition(V())
-      const along = spot.clone().sub(ray.origin).dot(ray.direction)
-      return along > 0 && along < 2.9 && ray.distanceToPoint(spot) < 0.3 ? { words: 'take the Pearl of Wisdom', run: take } : null
-    },
+    hand: pearl.hand,
     guide() {
       if (stage !== 'rests' || screen.talking) return null
       if (invited()) return here() === 'parlor' ? fish.center.clone().setY(1.75) : V(-1.5, 1.5, 2.6)
@@ -240,9 +215,7 @@ export function createLimbo(game, { house, count, root, fish, day, guests, here,
       if (stage === 'rests') {
         if (invited() && !screen.talking && here() === 'parlor') begin()
       } else limbo(dt, t)
-      chest.light(solved())
-      chest.talking = mouth.speaker === chester ? mouth.open : 0
-      chest.chatter = mouth.speaker === PEARL ? mouth.open : 0
+      pearl.update(mouth, PEARL)
       if (drawn.includes('parlor')) chest.update(dt, t, { calm: world.calm, lookAt: world.lookAt, hop: beat, particles })
       return beat
     },
