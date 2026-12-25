@@ -24,11 +24,10 @@ export const fetchPhysics = () => (coming ??= import(RAPIER).then(async (all) =>
 }).catch(() => (coming = null))) // no internet, maybe later
 
 // friends(): who's here and limp: [{ who, name, at }]. tell(what, more): the others hear about it. blocks(y): what's in the way.
-export function createFlop(game, { friends, tell, blocks, settings }) {
+export function createFlop(game, { friends, tell, blocks }) {
   const { clean, particles, screen, sound } = game
   const limp = createLimp()
   const at = new THREE.Vector3()
-  const was = new THREE.Vector3()
   const turn = new THREE.Quaternion()
   const flat = new THREE.Quaternion()
   const up = new THREE.Vector3()
@@ -50,6 +49,9 @@ export function createFlop(game, { friends, tell, blocks, settings }) {
   let looks = 0
   let holds = null // { who, since, told } the friend he's holding on to
   const V = (x, y, z) => ({ x, y, z })
+  const any = (much) => (Math.random() - 0.5) * much
+  const round = (value) => Math.round(value * 100) / 100
+  const ahead = () => [-Math.sin(clean.look.yaw), -Math.cos(clean.look.yaw)]
   const ground = (x, z, y) => game.home().plan.ground?.(x, z, y) ?? 0
 
   function lets() {
@@ -88,7 +90,7 @@ export function createFlop(game, { friends, tell, blocks, settings }) {
     const middle = V(body.x, body.y + 0.72, body.z)
     trunk = world.createRigidBody(physics.RigidBodyDesc.dynamic().setTranslation(middle.x, middle.y, middle.z).setRotation(flat)
       .setLinearDamping(0.5).setAngularDamping(0.8).setLinvel(px, py, pz).setCcdEnabled(true))
-    trunk.setAngvel(V((Math.random() - 0.5) * 5 - pz, (Math.random() - 0.5) * 4, (Math.random() - 0.5) * 5 + px), true)
+    trunk.setAngvel(V(any(5) - pz, any(4), any(5) + px), true)
     // Wet soap.
     world.createCollider(physics.ColliderDesc.roundCuboid(0.15, 0.27, 0.07, 0.06).setFriction(0.05).setRestitution(0.42).setDensity(9).setCollisionGroups(TRUNK), trunk)
     limbs = LIMBS.map(([x, y, long, thick]) => {
@@ -98,8 +100,7 @@ export function createFlop(game, { friends, tell, blocks, settings }) {
       world.createImpulseJoint(physics.JointData.spherical(V(x, y, 0), V(0, long * 0.6, 0)), trunk, limb, true)
       return limb
     })
-    at.set(middle.x, middle.y, middle.z)
-    was.copy(at)
+    at.copy(middle)
     owed = lean = slides = 0
   }
   const kicks = (x, y, z) => {
@@ -107,14 +108,14 @@ export function createFlop(game, { friends, tell, blocks, settings }) {
     const { x: vx, y: vy, z: vz } = trunk.linvel()
     trunk.setLinvel(V(clamp(vx + x, -9, 9), clamp(vy + y, -9, 5), clamp(vz + z, -9, 9)), true)
   }
-  function steps(dt, { calm }) {
+  function steps(dt) {
     const { x: vx, y: vy, z: vz } = trunk.linvel()
     for (owed = Math.min(0.1, owed + dt); owed >= STEP; owed -= STEP) {
       const now = trunk.translation()
       const floor = ground(now.x, now.z, now.y - 0.1)
       const tilt = (dx, dz) => {
-        const up1 = ground(now.x + dx, now.z + dz, now.y) - ground(now.x - dx, now.z - dz, now.y)
-        return Math.abs(up1) > 0.5 ? 0 : up1 / 0.5 // that's an edge, not a hill
+        const climbs = ground(now.x + dx, now.z + dz, now.y) - ground(now.x - dx, now.z - dz, now.y)
+        return Math.abs(climbs) > 0.5 ? 0 : climbs / 0.5 // that's an edge, not a hill
       }
       slope.set(-tilt(0.25, 0), 1, -tilt(0, 0.25)).normalize()
       flat.setFromUnitVectors(straight, slope)
@@ -132,9 +133,11 @@ export function createFlop(game, { friends, tell, blocks, settings }) {
       // Through the floor is not a place.
       const then = trunk.translation()
       const least = ground(then.x, then.z, then.y + 0.3) + 0.08
-      if (then.y < least - 0.3) trunk.setTranslation(V(then.x, least + 0.15, then.z), true), trunk.setLinvel(V(vx, 0.5, vz), true)
+      if (then.y < least - 0.3) {
+        trunk.setTranslation(V(then.x, least + 0.15, then.z), true)
+        trunk.setLinvel(V(vx, 0.5, vz), true)
+      }
     }
-    was.copy(at)
     at.copy(trunk.translation())
     turn.copy(trunk.rotation())
     const is = trunk.linvel()
@@ -167,9 +170,18 @@ export function createFlop(game, { friends, tell, blocks, settings }) {
     starts(push)
     game.sidekick?.hears({ type: 'flopped' })
   }
+  // Back on his feet, right where he is.
+  function getsUp() {
+    if (trunk) {
+      clean.body.set(at.x, ground(at.x, at.z, at.y), at.z)
+      sound.pop()
+    }
+    lets()
+    game.handsFree()
+  }
   const ride = { at: new THREE.Vector3(), speed: 0, lean: 0, rattle: 0, grip: null, limp: true }
 
-  const flop = {
+  return {
     get down() { return limp.down },
     get joking() { return limp.joking },
     get state() { return limp.state },
@@ -196,9 +208,9 @@ export function createFlop(game, { friends, tell, blocks, settings }) {
     },
     // On purpose. True if that changed anything.
     lie() {
-      if (limp.limp) return limp.stands() ? (up1(), true) : false
+      if (limp.stands()) return getsUp(), true
       if (!limp.flops()) return false
-      const [dx, dz] = [-Math.sin(clean.look.yaw), -Math.cos(clean.look.yaw)]
+      const [dx, dz] = ahead()
       goesDown([dx * 1.8, 1.6, dz * 1.8])
       sound.whee(0.4)
       sound.sploort()
@@ -207,7 +219,7 @@ export function createFlop(game, { friends, tell, blocks, settings }) {
     },
     // E, while he's down.
     stands() {
-      if (limp.stands()) return up1(), true
+      if (limp.stands()) return getsUp(), true
       if (limp.limp) screen.hint('Your soap is all gone. Only a friend with a rag can get you up', 5)
       return false
     },
@@ -215,7 +227,7 @@ export function createFlop(game, { friends, tell, blocks, settings }) {
     falls(meters, velocity) {
       const bruise = limp.falls(meters)
       if (!bruise || limp.limp) return bruise
-      goesDown([velocity.x * 1.1 + (Math.random() - 0.5), 3.4, velocity.z * 1.1 + (Math.random() - 0.5)])
+      goesDown([velocity.x * 1.1 + any(1), 3.4, velocity.z * 1.1 + any(1)])
       sound.whee(0.5)
       particles.bubbles(clean.body, 26, 1.2)
       particles.stars(spot.copy(clean.body).setY(clean.body.y + 0.8), 14, 0.7)
@@ -224,8 +236,8 @@ export function createFlop(game, { friends, tell, blocks, settings }) {
     hop() {
       if (!limp.limp || wriggles > 0 || !trunk) return
       wriggles = 0.7
-      kicks((Math.random() - 0.5) * 1.4, 3.6, (Math.random() - 0.5) * 1.4)
-      trunk.setAngvel(V((Math.random() - 0.5) * 14, (Math.random() - 0.5) * 6, (Math.random() - 0.5) * 14), true)
+      kicks(any(1.4), 3.6, any(1.4))
+      trunk.setAngvel(V(any(14), any(6), any(14)), true)
       sound.boing()
     },
     // A friend did something to him: see the bottom of this file.
@@ -252,7 +264,7 @@ export function createFlop(game, { friends, tell, blocks, settings }) {
       rubbed = 0
     },
     // walk: which way he'd like to go. soap: how much is left, from 0 to 1.
-    update(dt, { walk, soap, calm, free }) {
+    update(dt, { walk, soap, free }) {
       // If he might fall, better have it ready.
       if (!physics && !coming && (looks -= dt) < 0) {
         looks = 0.6
@@ -270,14 +282,14 @@ export function createFlop(game, { friends, tell, blocks, settings }) {
           screen.hint('That was the last of your soap. You can still look around, talk and wriggle. A friend with a rag can get you foamy again', 12)
         }
         if (type === 'revived') {
-          up1()
+          getsUp()
           game.session().foam?.(0.25)
           sound.ahh()
           particles.bubbles(at, 40, 1.4)
           screen.hint('Foamy again! Find yourself some soap, quick', 6)
         }
       }
-      if (!limp.down && world) up1()
+      if (!limp.down && world) getsUp()
       if (limp.down && !world && physics) starts([0, 0, 0])
       if (!world) return
       wriggles = Math.max(0, wriggles - dt)
@@ -288,10 +300,10 @@ export function createFlop(game, { friends, tell, blocks, settings }) {
         const [s, c] = [Math.sin(clean.look.yaw), Math.cos(clean.look.yaw)]
         kicks((walk.x * c + walk.z * s) * 1.05, 1.5, (walk.z * c - walk.x * s) * 1.05)
         const spin = trunk.angvel()
-        trunk.setAngvel(V(spin.x + (Math.random() - 0.5) * 5, spin.y + (Math.random() - 0.5) * 5, spin.z + (Math.random() - 0.5) * 5), true)
+        trunk.setAngvel(V(spin.x + any(5), spin.y + any(5), spin.z + any(5)), true)
         sound.squeak(2 + Math.random() * 3)
       }
-      steps(dt, { calm })
+      steps(dt)
     },
     // How much his legs disagree with him, from 0 to 1.
     unsteady: (soap) => (limp.down ? 0 : unsteady(soap)),
@@ -319,8 +331,8 @@ export function createFlop(game, { friends, tell, blocks, settings }) {
       const { who, since } = holds
       holds = null
       if (since > 0.28) return
-      const [dx, dz] = [-Math.sin(clean.look.yaw), -Math.cos(clean.look.yaw)]
-      tell('shove', [who, dx * 6.2, dz * 6.2].map((value) => (typeof value === 'number' ? Math.round(value * 100) / 100 : value)))
+      const [dx, dz] = ahead()
+      tell('shove', [who, round(dx * 6.2), round(dz * 6.2)])
       clean.fling()
       sound.whoosh()
       sound.squeaky()
@@ -334,7 +346,8 @@ export function createFlop(game, { friends, tell, blocks, settings }) {
         if (!is || Math.hypot(is.at.x - clean.body.x, is.at.z - clean.body.z) > 4) holds = null
         else if (holds.since > 0.28 && (holds.told -= dt) <= 0) {
           holds.told = 0.12
-          tell('drag', [holds.who, clean.body.x - Math.sin(clean.look.yaw) * 1.05, clean.body.z - Math.cos(clean.look.yaw) * 1.05].map((value) => (typeof value === 'number' ? Math.round(value * 100) / 100 : value)))
+          const [dx, dz] = ahead()
+          tell('drag', [holds.who, round(clean.body.x + dx * 1.05), round(clean.body.z + dz * 1.05)])
         }
       }
       if (rubs && (looks -= dt) <= 0) {
@@ -345,14 +358,4 @@ export function createFlop(game, { friends, tell, blocks, settings }) {
       }
     },
   }
-  // Back on his feet, right where he is.
-  function up1() {
-    if (trunk) {
-      clean.body.set(at.x, ground(at.x, at.z, at.y), at.z)
-      sound.pop()
-    }
-    lets()
-    game.handsFree()
-  }
-  return flop
 }

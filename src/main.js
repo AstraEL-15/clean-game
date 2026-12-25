@@ -1720,7 +1720,7 @@ function tick(dt) {
     clean.turn(edge((cursor.x / innerWidth) * 2 - 1) * pace, edge((cursor.y / innerHeight) * 2 - 1) * pace * 0.7)
   }
   if (!playing && !started) clean.look.yaw = calm ? 0.1 : Math.sin(time * 0.35) * 0.1
-  flop.update(free() || flop.down ? dt : 0, { walk, soap: session.soap().left, calm, free: free() })
+  flop.update(free() || flop.down ? dt : 0, { walk, soap: session.soap().left, free: free() })
   if (flop.down) Object.assign(walk, { x: 0, z: 0, up: 0 })
   const ride = flop.ride() ?? home.ride?.(free() ? dt : 0, { push: -walk.z, turn: walk.x, calm, time }) ?? null
 
